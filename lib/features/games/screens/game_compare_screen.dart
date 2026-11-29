@@ -15,12 +15,16 @@ import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_text_field.dart';
 import '../../user/models/user_models.dart';
 import '../models/game_catalog.dart';
 import '../models/game_models.dart';
 import '../utils/game_error_messages.dart';
 import '../utils/game_format.dart';
+import '../utils/minecraft_stats_sort.dart';
+import '../widgets/minecraft_sort_chips.dart';
 import '../widgets/player_picker_sheet.dart';
 
 /// Stellt zwei Spieler anhand ihrer Kennzahlen gegenüber.
@@ -45,6 +49,16 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
 
   bool _hasLoaded = false;
 
+  final TextEditingController _statSearch = TextEditingController();
+  String _statQuery = '';
+  MinecraftStatSort _statSort = MinecraftStatSort.grouped;
+
+  @override
+  void dispose() {
+    _statSearch.dispose();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -57,6 +71,11 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
   @override
   void didUpdateWidget(covariant GameCompareScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.game != widget.game) {
+      _statQuery = '';
+      _statSort = MinecraftStatSort.grouped;
+      _statSearch.clear();
+    }
     if (!listEquals(oldWidget.userIds, widget.userIds) ||
         oldWidget.game != widget.game) {
       _load();
@@ -212,85 +231,243 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
     final sharedHeroes = isMinecraft
         ? const <_SharedHero>[]
         : _sharedHeroes(left, right);
+    final statItems = isMinecraft
+        ? _statCompareItems(left, right)
+        : const <Object>[];
 
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(
-        padding: EdgeInsets.only(bottom: tokens.spaceXl),
-        children: <Widget>[
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-            child: Row(
-              children: <Widget>[
-                Expanded(child: _playerTile(context, left)),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: tokens.spaceSm),
-                  child: DesignText(
-                    'VS',
-                    style: DesignTextStyle.label,
-                    color: tokens.primary,
-                  ),
-                ),
-                Expanded(child: _playerTile(context, right)),
-              ],
-            ),
-          ),
-          SizedBox(height: tokens.spaceMd),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-            child: DesignText(title, style: DesignTextStyle.title),
-          ),
-          SizedBox(height: tokens.spaceMd),
-          DesignCard(
-            child: DesignComparisonTable(
-              columns: <String>[left.displayName, right.displayName],
-              rows: isMinecraft
-                  ? _minecraftRows(left, right)
-                  : _deadlockRows(left, right),
-            ),
-          ),
-          if (isMinecraft)
-            ..._sharedSourceSection(context, left, right)
-          else if (sharedHeroes.isNotEmpty) ...<Widget>[
-            SizedBox(height: tokens.spaceLg),
-            Padding(
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: <Widget>[
+          SliverToBoxAdapter(
+            child: Padding(
               padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-              child: const DesignText(
-                'Gemeinsame Helden',
-                style: DesignTextStyle.subtitle,
-              ),
-            ),
-            SizedBox(height: tokens.spaceSm),
-            DesignCard(
-              child: DesignComparisonTable(
-                columns: <String>[left.displayName, right.displayName],
-                rows: <DesignComparisonRow>[
-                  for (final entry in sharedHeroes)
-                    _row(
-                      entry.heroName,
-                      '${formatPercent(entry.leftWinRate)} (${entry.leftMatches})',
-                      '${formatPercent(entry.rightWinRate)} (${entry.rightMatches})',
-                      entry.leftWinRate,
-                      entry.rightWinRate,
+              child: Row(
+                children: <Widget>[
+                  Expanded(child: _playerTile(context, left)),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: tokens.spaceSm),
+                    child: DesignText(
+                      'VS',
+                      style: DesignTextStyle.label,
+                      color: tokens.primary,
                     ),
+                  ),
+                  Expanded(child: _playerTile(context, right)),
                 ],
               ),
             ),
-          ],
-          SizedBox(height: tokens.spaceLg),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-            child: DesignButton(
-              label: 'Anderen Spieler wählen',
-              icon: Icons.group_rounded,
-              variant: DesignButtonVariant.outlined,
-              fullWidth: true,
-              onPressed: _pickOpponent,
+          ),
+          SliverToBoxAdapter(child: SizedBox(height: tokens.spaceMd)),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+              child: DesignText(title, style: DesignTextStyle.title),
             ),
           ),
+          SliverToBoxAdapter(child: SizedBox(height: tokens.spaceMd)),
+          SliverToBoxAdapter(
+            child: DesignCard(
+              child: DesignComparisonTable(
+                columns: <String>[left.displayName, right.displayName],
+                rows: isMinecraft
+                    ? _minecraftRows(left, right)
+                    : _deadlockRows(left, right),
+              ),
+            ),
+          ),
+          if (isMinecraft)
+            for (final child in _sharedSourceSection(context, left, right))
+              SliverToBoxAdapter(child: child)
+          else if (sharedHeroes.isNotEmpty)
+            for (final child in _sharedHeroSection(context, left, right))
+              SliverToBoxAdapter(child: child),
+          if (isMinecraft)
+            ..._minecraftStatCompareSlivers(context, left, right, statItems),
+          SliverToBoxAdapter(child: SizedBox(height: tokens.spaceLg)),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+              child: DesignButton(
+                label: 'Anderen Spieler wählen',
+                icon: Icons.group_rounded,
+                variant: DesignButtonVariant.outlined,
+                fullWidth: true,
+                onPressed: _pickOpponent,
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(child: SizedBox(height: tokens.spaceXl)),
         ],
       ),
     );
+  }
+
+  /// Vollständige, durchsuch- und sortierbare Liste aller Zähler beider Spieler.
+  List<Widget> _minecraftStatCompareSlivers(
+    BuildContext context,
+    GamePlayer left,
+    GamePlayer right,
+    List<Object> items,
+  ) {
+    final tokens = DesignTheme.of(context);
+    final columns = <String>[left.displayName, right.displayName];
+    return <Widget>[
+      SliverToBoxAdapter(child: SizedBox(height: tokens.spaceLg)),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              DesignText(
+                'Alle Statistiken (${items.whereType<MinecraftStatComparison>().length})',
+                style: DesignTextStyle.subtitle,
+              ),
+              SizedBox(height: tokens.spaceSm),
+              DesignTextField(
+                hint: 'Statistik suchen',
+                controller: _statSearch,
+                prefixIcon: Icons.search_rounded,
+                onChanged: (value) => setState(() => _statQuery = value),
+              ),
+              SizedBox(height: tokens.spaceSm),
+              MinecraftSortChips(
+                selected: _statSort,
+                onChanged: (sort) => setState(() => _statSort = sort),
+              ),
+              if (items.isNotEmpty) ...<Widget>[
+                SizedBox(height: tokens.spaceMd),
+                DesignComparisonHeader(columns: columns),
+              ],
+            ],
+          ),
+        ),
+      ),
+      if (items.isEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.all(tokens.spaceLg),
+            child: DesignText(
+              'Keine Statistik passt zur Suche.',
+              style: DesignTextStyle.body,
+              color: tokens.textLow,
+            ),
+          ),
+        )
+      else
+        SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+          sliver: SliverList.builder(
+            itemCount: items.length,
+            itemBuilder: (context, index) {
+              final item = items[index];
+              if (item is String) {
+                return Padding(
+                  padding: EdgeInsets.only(
+                    top: index == 0 ? 0 : tokens.spaceLg,
+                    bottom: tokens.spaceXs,
+                  ),
+                  child: DesignText(
+                    minecraftCategoryLabel(item),
+                    style: DesignTextStyle.subtitle,
+                  ),
+                );
+              }
+
+              final row = item as MinecraftStatComparison;
+              final previousIsRow =
+                  index > 0 && items[index - 1] is MinecraftStatComparison;
+              return Column(
+                children: <Widget>[
+                  if (previousIsRow) const DesignDivider(),
+                  DesignComparisonRowTile(
+                    columns: columns,
+                    caption: _statSort.isGrouped
+                        ? null
+                        : minecraftCategoryLabel(row.category),
+                    row: DesignComparisonRow(
+                      label: minecraftStatLabel(row.stat),
+                      values: <String>[
+                        formatMinecraftStatValue(
+                          row.category,
+                          row.stat,
+                          row.left,
+                        ),
+                        formatMinecraftStatValue(
+                          row.category,
+                          row.stat,
+                          row.right,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      SliverToBoxAdapter(child: SizedBox(height: tokens.spaceLg)),
+    ];
+  }
+
+  List<Object> _statCompareItems(GamePlayer left, GamePlayer right) {
+    final rows = compareMinecraftStats(
+      left.minecraft ?? const MinecraftStats(),
+      right.minecraft ?? const MinecraftStats(),
+    ).where((row) => matchesMinecraftStat(row.category, row.stat, _statQuery));
+    final sorted = sortedMinecraftComparisons(rows.toList(), _statSort);
+
+    if (!_statSort.isGrouped) return List<Object>.of(sorted);
+
+    final items = <Object>[];
+    String? category;
+    for (final row in sorted) {
+      if (row.category != category) {
+        category = row.category;
+        items.add(category);
+      }
+      items.add(row);
+    }
+    return items;
+  }
+
+  /// Gemeinsame Helden (Deadlock) als eigenständige Sliver-Inhalte.
+  List<Widget> _sharedHeroSection(
+    BuildContext context,
+    GamePlayer left,
+    GamePlayer right,
+  ) {
+    final tokens = DesignTheme.of(context);
+    final sharedHeroes = _sharedHeroes(left, right);
+    if (sharedHeroes.isEmpty) return const <Widget>[];
+    return <Widget>[
+      SizedBox(height: tokens.spaceLg),
+      Padding(
+        padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+        child: const DesignText(
+          'Gemeinsame Helden',
+          style: DesignTextStyle.subtitle,
+        ),
+      ),
+      SizedBox(height: tokens.spaceSm),
+      DesignCard(
+        child: DesignComparisonTable(
+          columns: <String>[left.displayName, right.displayName],
+          rows: <DesignComparisonRow>[
+            for (final entry in sharedHeroes)
+              _row(
+                entry.heroName,
+                '${formatPercent(entry.leftWinRate)} (${entry.leftMatches})',
+                '${formatPercent(entry.rightWinRate)} (${entry.rightMatches})',
+                entry.leftWinRate,
+                entry.rightWinRate,
+              ),
+          ],
+        ),
+      ),
+    ];
   }
 
   List<DesignComparisonRow> _deadlockRows(GamePlayer left, GamePlayer right) {

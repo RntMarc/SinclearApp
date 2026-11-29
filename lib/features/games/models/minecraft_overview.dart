@@ -40,6 +40,7 @@ class MinecraftOverview {
 class MinecraftServerOverview {
   const MinecraftServerOverview({
     required this.serverId,
+    this.address,
     this.worlds = const <String>[],
     this.lastCollectedAt,
     this.playerCount = 0,
@@ -48,6 +49,10 @@ class MinecraftServerOverview {
   });
 
   final String serverId;
+
+  /// Öffentliche Serveradresse (`host[:port]`) für den Live-Status, sofern der
+  /// Betreiber sie in der API konfiguriert hat.
+  final String? address;
   final List<String> worlds;
   final String? lastCollectedAt;
 
@@ -65,6 +70,7 @@ class MinecraftServerOverview {
     final rawRanking = json['ranking'];
     return MinecraftServerOverview(
       serverId: json['serverId'] as String? ?? '',
+      address: json['address'] as String?,
       worlds: rawWorlds is List
           ? rawWorlds.whereType<String>().toList()
           : const <String>[],

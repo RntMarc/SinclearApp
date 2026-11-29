@@ -4,15 +4,22 @@ import '../../../core/network/api_client.dart';
 import '../../auth/services/auth_service.dart';
 import '../models/game_models.dart';
 import '../models/minecraft_overview.dart';
+import '../models/minecraft_server_status.dart';
+import 'minecraft_status_service.dart';
 
 /// Zugriff auf verknüpfte Spiele-Accounts und Spielstatistiken.
 class GamesService {
-  GamesService({required ApiClient api, required AuthService auth})
-    : _api = api,
-      _auth = auth;
+  GamesService({
+    required ApiClient api,
+    required AuthService auth,
+    MinecraftStatusService? minecraftStatus,
+  }) : _api = api,
+       _auth = auth,
+       _minecraftStatus = minecraftStatus ?? MinecraftStatusService();
 
   final ApiClient _api;
   final AuthService _auth;
+  final MinecraftStatusService _minecraftStatus;
 
   /// Die API akzeptiert höchstens 100 Nutzer-IDs pro Batch-Abfrage.
   static const int maxBatchUsers = 100;
@@ -107,6 +114,21 @@ class GamesService {
     return MinecraftOverview.fromJson(
       overview is Map<String, dynamic> ? overview : const <String, dynamic>{},
     );
+  }
+
+  /// Live-Status eines Servers direkt beim Status-Anbieter.
+  ///
+  /// [address] ist die von der API gelieferte öffentliche Adresse
+  /// (`host[:port]`); ohne Adresse gibt es keinen Status. Der Service cached
+  /// kurzzeitig, damit mehrere Widgets denselben Server teilen.
+  Future<MinecraftServerStatus?> minecraftServerStatus(
+    String? address, {
+    bool force = false,
+  }) {
+    if (address == null || address.trim().isEmpty) {
+      return Future<MinecraftServerStatus?>.value();
+    }
+    return _minecraftStatus.fetch(address, force: force);
   }
 
   List<GameAccount> _parseAccounts(Map<String, dynamic> data) {

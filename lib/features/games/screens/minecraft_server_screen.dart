@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:go_router/go_router.dart';
@@ -15,7 +16,9 @@ import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_pulse_dot.dart';
 import '../models/minecraft_overview.dart';
+import '../models/minecraft_server_status.dart';
 import '../utils/game_error_messages.dart';
 import '../utils/game_format.dart';
 import '../widgets/minecraft_overview_tab.dart';
@@ -33,11 +36,18 @@ class MinecraftServerScreen extends StatefulWidget {
   State<MinecraftServerScreen> createState() => _MinecraftServerScreenState();
 }
 
-class _MinecraftServerScreenState extends State<MinecraftServerScreen> {
+class _MinecraftServerScreenState extends State<MinecraftServerScreen>
+    with WidgetsBindingObserver {
   /// Die API-Rangliste ist auf diesen Wert begrenzt; die Summen bleiben voll.
   static const int _rankingLimit = 100;
 
+  /// mcstatus.io aktualisiert seinen Cache alle 5 s; 60 s reichen für eine
+  /// lebende Anzeige und halten die Last klein.
+  static const Duration _statusInterval = Duration(seconds: 60);
+
   MinecraftServerOverview? _server;
+  MinecraftServerStatus? _status;
+  Timer? _statusTimer;
   bool _loading = true;
   bool _hasLoaded = false;
   String? _error;
@@ -47,14 +57,46 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen> {
     super.didChangeDependencies();
     if (!_hasLoaded) {
       _hasLoaded = true;
+      WidgetsBinding.instance.addObserver(this);
       _load();
+      _startStatusTimer();
     }
   }
 
   @override
   void didUpdateWidget(covariant MinecraftServerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.serverId != widget.serverId) _load();
+    if (oldWidget.serverId != widget.serverId) {
+      _status = null;
+      _load();
+      _startStatusTimer();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshStatus();
+      _startStatusTimer();
+      return;
+    }
+    _statusTimer?.cancel();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _statusTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startStatusTimer() {
+    _statusTimer?.cancel();
+    _statusTimer = Timer.periodic(_statusInterval, (_) {
+      if (!mounted) return;
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      _refreshStatus();
+    });
   }
 
   Future<void> _load() async {
@@ -72,6 +114,9 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen> {
         _server = overview.servers.isEmpty ? null : overview.servers.first;
         _loading = false;
       });
+      // Status im Hintergrund aktualisieren; die Statistik soll nicht auf den
+      // Status-Anbieter warten (Timeout bis 8 s).
+      unawaited(_refreshStatus(force: true));
     } catch (e, st) {
       developer.log(
         'Failed to load minecraft server overview',
@@ -85,6 +130,20 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen> {
         _error = gameErrorMessage(e, game: 'minecraft');
       });
     }
+  }
+
+  /// Live-Status direkt beim Anbieter; Fehler lassen die Statistik intakt.
+  Future<void> _refreshStatus({bool force = false}) async {
+    final address = _server?.address;
+    if (address == null || address.isEmpty) {
+      if (_status != null && mounted) setState(() => _status = null);
+      return;
+    }
+
+    final games = AppScope.of(context).games;
+    final status = await games.minecraftServerStatus(address, force: force);
+    if (!mounted) return;
+    setState(() => _status = status);
   }
 
   @override
@@ -126,6 +185,8 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen> {
                           )
                         else ...<Widget>[
                           SizedBox(height: tokens.spaceMd),
+                          if (_status != null) _statusLine(context, _status!),
+                          if (_status != null) SizedBox(height: tokens.spaceSm),
                           _overview(context, _server!),
                           SizedBox(height: tokens.spaceLg),
                           _ranking(context, _server!),
@@ -133,6 +194,36 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen> {
                       ],
                     ),
                   ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusLine(BuildContext context, MinecraftServerStatus status) {
+    final tokens = DesignTheme.of(context);
+    final online = status.online;
+    final label = online
+        ? 'Online · ${formatInt(status.playersOnline)}'
+              '/${formatInt(status.playersMax)} Spieler'
+        : 'Offline';
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+      child: Row(
+        children: <Widget>[
+          if (online)
+            DesignPulseDot(
+              size: 8,
+              color: tokens.success,
+              semanticLabel: 'Server online',
+            )
+          else
+            Icon(Icons.circle_rounded, size: 8, color: tokens.textLow),
+          SizedBox(width: tokens.spaceSm),
+          DesignText(
+            label,
+            style: DesignTextStyle.label,
+            color: online ? tokens.success : tokens.textLow,
           ),
         ],
       ),
@@ -198,6 +289,11 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen> {
   Widget _rankingTile(BuildContext context, MinecraftRankingEntry entry) {
     final tokens = DesignTheme.of(context);
     final linkedUserId = entry.linkedUserId;
+    // ponytail: Das Spieler-Sample des Server-Pings ist oft leer oder gekürzt;
+    // ein fehlender Punkt heißt nicht zwingend "offline". Upgrade: Presence
+    // direkt aus dem Ingest (Plugin meldet die Online-Spieler).
+    final online =
+        _status?.isPlayerOnline(uuid: entry.uuid, name: entry.name) ?? false;
     return DesignListTile(
       leading: Row(
         mainAxisSize: MainAxisSize.min,
@@ -210,10 +306,25 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen> {
               color: entry.rank <= 3 ? tokens.primary : tokens.textLow,
             ),
           ),
-          DesignAvatar(
-            imageUrl: entry.avatarUrl,
-            name: entry.displayName,
-            size: 32,
+          Stack(
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              DesignAvatar(
+                imageUrl: entry.avatarUrl,
+                name: entry.displayName,
+                size: 32,
+              ),
+              if (online)
+                Positioned(
+                  right: -1,
+                  bottom: -1,
+                  child: DesignPulseDot(
+                    size: 8,
+                    color: tokens.success,
+                    semanticLabel: 'Online',
+                  ),
+                ),
+            ],
           ),
         ],
       ),

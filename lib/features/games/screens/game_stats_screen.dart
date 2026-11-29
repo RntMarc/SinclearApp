@@ -22,10 +22,12 @@ import '../models/game_models.dart';
 import '../utils/game_account.dart';
 import '../utils/game_error_messages.dart';
 import '../utils/game_format.dart';
+import '../utils/minecraft_stats_sort.dart';
 import '../widgets/game_heroes_tab.dart';
 import '../widgets/game_matches_tab.dart';
 import '../widgets/game_overview_tab.dart';
 import '../widgets/minecraft_overview_tab.dart';
+import '../widgets/minecraft_sort_chips.dart';
 import '../widgets/minecraft_sources_tab.dart';
 import '../widgets/player_picker_sheet.dart';
 
@@ -53,6 +55,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
   _StatsTab _tab = _StatsTab.overview;
   final TextEditingController _statsSearch = TextEditingController();
   String _statsQuery = '';
+  MinecraftStatSort _statSort = MinecraftStatSort.grouped;
 
   /// Server-Filter für Übersicht und Statistiken (null = global).
   String? _serverFilter;
@@ -72,6 +75,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
       _tab = _StatsTab.overview;
       _statsQuery = '';
       _serverFilter = null;
+      _statSort = MinecraftStatSort.grouped;
       _statsSearch.clear();
     }
     if (oldWidget.userId != widget.userId || oldWidget.game != widget.game) {
@@ -407,6 +411,20 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
           ),
         ),
       ),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            tokens.spaceLg,
+            0,
+            tokens.spaceLg,
+            tokens.spaceSm,
+          ),
+          child: MinecraftSortChips(
+            selected: _statSort,
+            onChanged: (sort) => setState(() => _statSort = sort),
+          ),
+        ),
+      ),
       if (items.isEmpty)
         SliverToBoxAdapter(
           child: Padding(
@@ -445,9 +463,20 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: DesignText(
-                      minecraftStatLabel(entry.stat),
-                      style: DesignTextStyle.body,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        DesignText(
+                          minecraftStatLabel(entry.stat),
+                          style: DesignTextStyle.body,
+                        ),
+                        if (!_statSort.isGrouped)
+                          DesignText(
+                            minecraftCategoryLabel(entry.category),
+                            style: DesignTextStyle.label,
+                            color: tokens.textLow,
+                          ),
+                      ],
                     ),
                   ),
                   SizedBox(width: tokens.spaceSm),
@@ -470,16 +499,14 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
   }
 
   List<Object> _minecraftStatItems(MinecraftStats data) {
-    final query = _statsQuery.trim().toLowerCase();
-    final entries = data.allEntries.where((entry) {
-      if (query.isEmpty) return true;
-      return minecraftStatLabel(entry.stat).toLowerCase().contains(query) ||
-          entry.stat.toLowerCase().contains(query) ||
-          minecraftCategoryLabel(
-            entry.category,
-          ).toLowerCase().contains(query) ||
-          entry.category.toLowerCase().contains(query);
-    }).toList();
+    final entries = sortedMinecraftStats(
+      data.allEntries
+          .where((entry) => matchesMinecraftStatQuery(entry, _statsQuery))
+          .toList(),
+      _statSort,
+    );
+
+    if (!_statSort.isGrouped) return List<Object>.of(entries);
 
     final items = <Object>[];
     String? category;

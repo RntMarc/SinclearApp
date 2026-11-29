@@ -24,63 +24,63 @@ class DesignComparisonRow {
   final bool higherIsBetter;
 }
 
-/// Modellfreier Vergleich zweier oder mehrerer Spalten.
+/// Kopfzeile eines Vergleichs (Spaltennamen ohne Label-Spalte).
 ///
-/// Baut auf [DesignDivider] + [DesignText] und markiert den besseren Wert je
-/// Zeile mit einem Pokal-Icon – zusätzlich zur (nicht alleinigen) Farbe.
-class DesignComparisonTable extends StatelessWidget {
-  const DesignComparisonTable({
-    required this.columns,
-    required this.rows,
-    this.highlightLabel = 'Besser',
-    super.key,
-  });
+/// Öffentlich, damit lazy gerenderte Vergleichslisten (z. B. die vollständige
+/// Minecraft-Statistikliste) dieselbe Kopfzeile wie die Tabelle nutzen können.
+class DesignComparisonHeader extends StatelessWidget {
+  const DesignComparisonHeader({required this.columns, super.key});
 
   final List<String> columns;
-  final List<DesignComparisonRow> rows;
-
-  /// Semantik-/Tooltip-Beschreibung der Hervorhebung.
-  final String highlightLabel;
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    if (columns.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Row(
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            const Spacer(flex: 3),
-            for (final column in columns)
-              Expanded(
-                flex: 2,
-                child: DesignText(
-                  column,
-                  style: DesignTextStyle.label,
-                  color: tokens.textLow,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-          ],
-        ),
-        SizedBox(height: tokens.spaceSm),
-        for (var index = 0; index < rows.length; index++) ...<Widget>[
-          if (index > 0) const DesignDivider(),
-          _row(context, tokens, rows[index]),
-        ],
+        const Spacer(flex: 3),
+        for (final column in columns)
+          Expanded(
+            flex: 2,
+            child: DesignText(
+              column,
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
       ],
     );
   }
+}
 
-  Widget _row(
-    BuildContext context,
-    DesignTokens tokens,
-    DesignComparisonRow row,
-  ) {
+/// Einzelne Vergleichszeile ohne umgebende Tabelle.
+///
+/// Wird von [DesignComparisonTable] und von lazy Listen verwendet.
+class DesignComparisonRowTile extends StatelessWidget {
+  const DesignComparisonRowTile({
+    required this.row,
+    required this.columns,
+    this.highlightLabel = 'Besser',
+    this.caption,
+    super.key,
+  });
+
+  final DesignComparisonRow row;
+  final List<String> columns;
+
+  /// Semantik-/Tooltip-Beschreibung der Hervorhebung.
+  final String highlightLabel;
+
+  /// Optionale zweite Zeile unter dem Label (z. B. die Kategorie), damit
+  /// gleichnamige Zähler unterschieden werden können.
+  final String? caption;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
     final bestIndex = _bestIndex(row);
     final semantics = <String>[
       for (var i = 0; i < columns.length && i < row.values.length; i++)
@@ -88,7 +88,9 @@ class DesignComparisonTable extends StatelessWidget {
     ];
 
     return Semantics(
-      label: '${row.label}: ${semantics.join(', ')}',
+      label:
+          '${row.label}${caption == null ? '' : ' ($caption)'}: '
+          '${semantics.join(', ')}',
       excludeSemantics: true,
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
@@ -96,11 +98,24 @@ class DesignComparisonTable extends StatelessWidget {
           children: <Widget>[
             Expanded(
               flex: 3,
-              child: DesignText(
-                row.label,
-                style: DesignTextStyle.label,
-                color: tokens.textLow,
-                maxLines: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  DesignText(
+                    row.label,
+                    style: DesignTextStyle.label,
+                    color: tokens.textLow,
+                    maxLines: 2,
+                  ),
+                  if (caption != null)
+                    DesignText(
+                      caption!,
+                      style: DesignTextStyle.label,
+                      color: tokens.textLow,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
               ),
             ),
             for (var i = 0; i < columns.length; i++)
@@ -167,5 +182,46 @@ class DesignComparisonTable extends StatelessWidget {
     }
     if (tie || bestIndex < 0) return -1;
     return bestIndex;
+  }
+}
+
+/// Modellfreier Vergleich zweier oder mehrerer Spalten.
+///
+/// Baut auf [DesignDivider] + [DesignText] und markiert den besseren Wert je
+/// Zeile mit einem Pokal-Icon – zusätzlich zur (nicht alleinigen) Farbe.
+class DesignComparisonTable extends StatelessWidget {
+  const DesignComparisonTable({
+    required this.columns,
+    required this.rows,
+    this.highlightLabel = 'Besser',
+    super.key,
+  });
+
+  final List<String> columns;
+  final List<DesignComparisonRow> rows;
+
+  /// Semantik-/Tooltip-Beschreibung der Hervorhebung.
+  final String highlightLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    if (columns.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        DesignComparisonHeader(columns: columns),
+        SizedBox(height: tokens.spaceSm),
+        for (var index = 0; index < rows.length; index++) ...<Widget>[
+          if (index > 0) const DesignDivider(),
+          DesignComparisonRowTile(
+            row: rows[index],
+            columns: columns,
+            highlightLabel: highlightLabel,
+          ),
+        ],
+      ],
+    );
   }
 }

@@ -549,14 +549,22 @@ Helden- und Rang-Bilder kommen als URLs aus der API (Deadlock-Assets); fehlen
 sie, greift der Client auf `Held #id` bzw. die lokale Rang-Tabelle zurück.
 Minecraft-Statistiken werden je Server/Welt ausgeliefert; die Übersicht
 aggregiert sie, der Server-Tab zeigt die Quellen einzeln und der
-Statistiken-Tab listet alle Zähler durchsuchbar und lazy (`SliverList`).
+Statistiken-Tab listet alle Zähler durchsuchbar und lazy (`SliverList`) –
+umschaltbar über `DesignChip`s zwischen **Gruppiert | Name | Wert ↓ | Wert ↑**
+(bei globaler Sortierung steht die Kategorie als Unterzeile).
 Ein `DesignPickerField` neben den Spieler-Aktionen filtert Übersicht und
 Statistiken auf einen Server (Standard: Global). Jede Server-Karte öffnet
 `/karriere/minecraft/server/{serverId}` mit den über alle getrackten Spieler
 summierten Zählern und der Rangliste (auch unverknüpfte Spieler, Daten aus
-`GET /minecraft/sources`). Der Spieler-Vergleich gilt für beide Spiele:
+`GET /minecraft/sources`). Liefert die API eine öffentliche Serveradresse
+(`MINECRAFT_SERVER_ADDRESSES`), zeigt der Client dort und im Server-Tab den
+Live-Status (online/Spielerzahl) und markiert online Spieler in der Rangliste
+mit `DesignPulseDot`; die Status-Requests gehen direkt an `mcstatus.io`, nie
+über die Sinclear-API. Der Spieler-Vergleich gilt für beide Spiele:
 Deadlock über Rang/Helden, Minecraft über aggregierte Kennzahlen plus eine
-Tabelle der gemeinsamen Server/Welten. Dafür werden Ticks (20 Ticks = 1 s) und
+Tabelle der gemeinsamen Server/Welten sowie die vollständige, durchsuch- und
+sortierbare Liste aller Zähler beider Spieler (lazy `SliverList`). Dafür
+werden Ticks (20 Ticks = 1 s) und
 Zentimeter über die Helfer in `utils/game_format.dart` in Dauer bzw.
 Meter/Kilometer umgerechnet.
 Spielzeiten und Match-Daten werden in der effektiven Nutzer-Zeitzone

@@ -3,6 +3,7 @@ import 'package:sinclear_beyond/core/network/api_client.dart';
 import 'package:sinclear_beyond/features/games/models/game_models.dart';
 import 'package:sinclear_beyond/features/games/utils/game_error_messages.dart';
 import 'package:sinclear_beyond/features/games/utils/game_format.dart';
+import 'package:sinclear_beyond/features/games/utils/minecraft_stats_sort.dart';
 
 Map<String, dynamic> _sampleMinecraftStats() {
   return <String, dynamic>{
@@ -172,6 +173,85 @@ void main() {
         ),
         contains('bereits'),
       );
+    });
+  });
+
+  group('Minecraft-Sortierung und Vergleich', () {
+    test('Wert-Sortierung ordnet ab- und aufsteigend', () {
+      final stats = MinecraftStats.fromJson(_sampleMinecraftStats());
+
+      final descending = sortedMinecraftStats(
+        stats.allEntries,
+        MinecraftStatSort.valueDesc,
+      );
+      final ascending = sortedMinecraftStats(
+        stats.allEntries,
+        MinecraftStatSort.valueAsc,
+      );
+
+      expect(
+        descending.first.value,
+        greaterThanOrEqualTo(descending.last.value),
+      );
+      expect(ascending.first.value, lessThanOrEqualTo(ascending.last.value));
+    });
+
+    test('Name-Sortierung nutzt das Anzeige-Label', () {
+      final stats = MinecraftStats.fromJson(_sampleMinecraftStats());
+      final sorted = sortedMinecraftStats(
+        stats.allEntries,
+        MinecraftStatSort.name,
+      );
+
+      final labels = sorted
+          .map((entry) => minecraftStatLabel(entry.stat).toLowerCase())
+          .toList();
+      final expected = List<String>.of(labels)..sort();
+      expect(labels, expected);
+    });
+
+    test('Suche findet Label, Schlüssel und Kategorie', () {
+      const entry = MinecraftStatEntry(
+        category: 'minecraft:mined',
+        stat: 'minecraft:stone',
+        value: 5,
+      );
+
+      expect(matchesMinecraftStatQuery(entry, 'stone'), isTrue);
+      expect(matchesMinecraftStatQuery(entry, 'abgebaute'), isTrue);
+      expect(matchesMinecraftStatQuery(entry, 'minecraft:mined'), isTrue);
+      expect(matchesMinecraftStatQuery(entry, 'zombie'), isFalse);
+      expect(matchesMinecraftStatQuery(entry, '  '), isTrue);
+    });
+
+    test('Vergleich vereinigt Zähler beider Spieler', () {
+      final left = MinecraftStats.fromJson(_sampleMinecraftStats());
+      final right = const MinecraftStats(
+        sources: <MinecraftStatsSource>[
+          MinecraftStatsSource(
+            serverId: 'survival-1',
+            world: 'world',
+            stats: <String, Map<String, int>>{
+              'minecraft:custom': <String, int>{
+                'minecraft:play_time': 1000,
+                'minecraft:deaths': 99,
+              },
+            },
+          ),
+        ],
+      );
+
+      final rows = compareMinecraftStats(left, right);
+      final playTime = rows.firstWhere(
+        (row) => row.stat == 'minecraft:play_time',
+      );
+      final stone = rows.firstWhere((row) => row.stat == 'minecraft:stone');
+
+      expect(playTime.left, 36000);
+      expect(playTime.right, 1000);
+      expect(stone.left, 100);
+      expect(stone.right, 0);
+      expect(playTime.maxValue, 36000);
     });
   });
 }

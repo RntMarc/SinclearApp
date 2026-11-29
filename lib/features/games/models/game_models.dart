@@ -557,12 +557,17 @@ class MinecraftStatsSource {
   const MinecraftStatsSource({
     required this.serverId,
     required this.world,
+    this.address,
     this.collectedAt,
     this.stats = const <String, Map<String, int>>{},
   });
 
   final String serverId;
   final String world;
+
+  /// Öffentliche Serveradresse (`host[:port]`) für den Live-Status, sofern der
+  /// Betreiber sie in der API konfiguriert hat.
+  final String? address;
   final String? collectedAt;
 
   /// `{ "minecraft:custom": { "minecraft:play_time": 14288 } }`
@@ -572,6 +577,7 @@ class MinecraftStatsSource {
     return MinecraftStatsSource(
       serverId: json['serverId'] as String? ?? '',
       world: json['world'] as String? ?? '',
+      address: json['address'] as String?,
       collectedAt: json['collectedAt'] as String?,
       stats: parseMinecraftStats(json['stats']),
     );
