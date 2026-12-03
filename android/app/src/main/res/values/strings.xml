@@ -4,4 +4,9 @@
     <string name="widget_activity_description">Ungelesene Forum-Beiträge auf einen Blick</string>
     <string name="widget_today_description">Die Termine des heutigen Tages</string>
     <string name="widget_trip_description">Die nächste Reise mit Countdown</string>
+    <string name="widget_minecraft_description">Minecraft-Server: Spieler online</string>
+    <string name="widget_minecraft_choose_server">Server wählen</string>
+    <string name="widget_minecraft_no_servers">Noch keine Server bekannt. Öffne die App einmal, damit die Serverliste geladen wird.</string>
+    <string name="widget_minecraft_open_app">App öffnen</string>
+    <string name="widget_minecraft_cancel">Abbrechen</string>
 </resources>

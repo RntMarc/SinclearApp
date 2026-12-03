@@ -51,6 +51,7 @@ class _DashboardWidgetViewState extends State<DashboardWidgetView>
   bool _initialized = false;
   int _lastCount = 0;
   String? _lastSelectedLocationId;
+  String? _lastSelectedServerId;
   WidgetEmptyState? _lastEmptyState;
   int _refreshEpoch = 0;
   late final AnimationController _pulseController;
@@ -86,6 +87,7 @@ class _DashboardWidgetViewState extends State<DashboardWidgetView>
       _initialized = true;
       _lastCount = _config.count;
       _lastSelectedLocationId = _config.selectedLocationId;
+      _lastSelectedServerId = _config.selectedServerId;
       _lastEmptyState = _config.emptyState;
       _load();
     }
@@ -104,6 +106,11 @@ class _DashboardWidgetViewState extends State<DashboardWidgetView>
 
     if (config.selectedLocationId != _lastSelectedLocationId) {
       _lastSelectedLocationId = config.selectedLocationId;
+      shouldRefresh = true;
+    }
+
+    if (config.selectedServerId != _lastSelectedServerId) {
+      _lastSelectedServerId = config.selectedServerId;
       shouldRefresh = true;
     }
 
@@ -126,12 +133,14 @@ class _DashboardWidgetViewState extends State<DashboardWidgetView>
 
   /// Cache anzeigen (falls vorhanden), dann frische Daten holen.
   Future<void> _load() async {
-    final cached = await widget.controller.cache.read(widget.spec.type);
-    if (!mounted) return;
-    if (cached != null && cached.isNotEmpty) {
-      setState(() {
-        _rows = [for (final json in cached) widget.spec.rowFromJson(json)];
-      });
+    if (widget.spec.cacheable) {
+      final cached = await widget.controller.cache.read(widget.spec.type);
+      if (!mounted) return;
+      if (cached != null && cached.isNotEmpty) {
+        setState(() {
+          _rows = [for (final json in cached) widget.spec.rowFromJson(json)];
+        });
+      }
     }
     await refresh();
   }
@@ -156,7 +165,9 @@ class _DashboardWidgetViewState extends State<DashboardWidgetView>
         _rows = rows;
         _error = null;
       });
-      await widget.controller.cache.write(widget.spec.type, rows);
+      if (widget.spec.cacheable) {
+        await widget.controller.cache.write(widget.spec.type, rows);
+      }
     } catch (e) {
       if (!mounted || epoch != _refreshEpoch) return;
       if (_rows == null) {
@@ -196,8 +207,10 @@ class _DashboardWidgetViewState extends State<DashboardWidgetView>
         vertical: tokens.spaceXs,
       ),
       padding: EdgeInsets.all(tokens.spaceMd),
-      onTap: editing
+      onTap: editing && !widget.spec.type.pinned
           ? _openSettings
+          : editing
+          ? null
           : widget.spec.listRoute.isEmpty
           ? null
           : () => context.go(widget.spec.listRoute),
@@ -236,11 +249,12 @@ class _DashboardWidgetViewState extends State<DashboardWidgetView>
     DashboardWidgetConfig config,
     bool editing,
   ) {
+    final pinned = widget.spec.type.pinned;
     return SizedBox(
       height: _headerHeight,
       child: Row(
         children: [
-          if (editing) ...[
+          if (editing && !pinned) ...[
             Icon(Icons.drag_indicator_rounded, size: 18, color: tokens.textLow),
             SizedBox(width: tokens.spaceSm),
           ],
@@ -255,7 +269,7 @@ class _DashboardWidgetViewState extends State<DashboardWidgetView>
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (editing) ...[
+          if (editing && !pinned) ...[
             if (widget.index > 0)
               DesignIconButton(
                 icon: Icons.arrow_upward_rounded,
@@ -402,27 +416,38 @@ class _WidgetSettingsSheetState extends State<_WidgetSettingsSheet> {
   late int _count = widget.config.count;
   late WidgetEmptyState _emptyState = widget.config.emptyState;
   String? _selectedLocationId;
-  List<_WeatherLocationOption> _weatherLocations = [];
+  String? _selectedServerId;
+  List<_SelectionOptionData> _weatherLocations = [];
+  List<_SelectionOptionData> _minecraftServers = [];
   bool _loadingLocations = false;
   bool _locationsLoaded = false;
+  bool _loadingServers = false;
+  bool _serversLoaded = false;
 
   bool get _isWeather => widget.config.type == DashboardWidgetType.weather;
+  bool get _isMinecraft =>
+      widget.config.type == DashboardWidgetType.minecraftPlayers;
 
   @override
   void initState() {
     super.initState();
     _selectedLocationId = widget.config.selectedLocationId;
+    _selectedServerId = widget.config.selectedServerId;
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Orte erst hier laden: AppScope.of(context) ruft
+    // Daten erst hier laden: AppScope.of(context) ruft
     // dependOnInheritedWidgetOfExactType auf, was in initState eine
     // Assertion wirft und im catch verschluckt würde.
     if (_isWeather && !_locationsLoaded) {
       _locationsLoaded = true;
       _loadWeatherLocations();
+    }
+    if (_isMinecraft && !_serversLoaded) {
+      _serversLoaded = true;
+      _loadMinecraftServers();
     }
   }
 
@@ -435,7 +460,7 @@ class _WidgetSettingsSheetState extends State<_WidgetSettingsSheet> {
       setState(() {
         _weatherLocations = [
           for (final loc in locations)
-            _WeatherLocationOption(id: loc.id, name: loc.name),
+            _SelectionOptionData(id: loc.id, name: loc.name),
         ];
         _loadingLocations = false;
       });
@@ -445,13 +470,37 @@ class _WidgetSettingsSheetState extends State<_WidgetSettingsSheet> {
     }
   }
 
+  Future<void> _loadMinecraftServers() async {
+    setState(() => _loadingServers = true);
+    try {
+      // limit=1 trimmt nur die Rangliste; die Serverliste bleibt vollständig.
+      final overview = await AppScope.of(
+        context,
+      ).games.minecraftOverview(limit: 1);
+      if (!mounted) return;
+      setState(() {
+        _minecraftServers = [
+          for (final server in overview.servers)
+            if ((server.address ?? '').trim().isNotEmpty)
+              _SelectionOptionData(id: server.serverId, name: server.serverId),
+        ];
+        _loadingServers = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingServers = false);
+    }
+  }
+
   void _apply() {
     widget.controller.updateConfig(
       widget.config.type,
       count: _count,
       emptyState: _emptyState,
       selectedLocationId: _selectedLocationId,
+      selectedServerId: _selectedServerId,
       clearLocationId: _selectedLocationId == null,
+      clearServerId: _selectedServerId == null,
     );
   }
 
@@ -530,11 +579,85 @@ class _WidgetSettingsSheetState extends State<_WidgetSettingsSheet> {
             ..._weatherLocations.map(
               (loc) => Padding(
                 padding: EdgeInsets.only(bottom: tokens.spaceSm),
-                child: _LocationOption(
-                  location: loc,
+                child: _SelectionOption(
+                  id: loc.id,
+                  name: loc.name,
+                  icon: Icons.location_on_rounded,
                   selected: _selectedLocationId == loc.id,
                   onTap: () {
                     setState(() => _selectedLocationId = loc.id);
+                    _apply();
+                  },
+                ),
+              ),
+            ),
+        ],
+        if (_isMinecraft) ...[
+          SizedBox(height: tokens.spaceLg),
+          DesignText(
+            'Angezeigter Server',
+            style: DesignTextStyle.body,
+            color: tokens.textLow,
+          ),
+          SizedBox(height: tokens.spaceSm),
+          if (_loadingServers)
+            SizedBox(
+              height: 44,
+              child: Center(
+                child: DesignText(
+                  'Lade Server...',
+                  style: DesignTextStyle.label,
+                  color: tokens.textLow,
+                ),
+              ),
+            )
+          else if (_minecraftServers.isEmpty)
+            GestureDetector(
+              onTap: () {
+                Navigator.pop(context);
+                context.go('/karriere/minecraft');
+              },
+              child: Container(
+                padding: EdgeInsets.all(tokens.spaceMd),
+                decoration: BoxDecoration(
+                  color: tokens.surfaceVariant.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(tokens.radiusMd),
+                  border: Border.all(
+                    color: tokens.border.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.dns_rounded, size: 18, color: tokens.primary),
+                    SizedBox(width: tokens.spaceSm),
+                    Expanded(
+                      child: DesignText(
+                        'Kein Server mit Adresse hinterlegt – auf der '
+                        'Spiele-Seite prüfen',
+                        style: DesignTextStyle.label,
+                        color: tokens.textLow,
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: tokens.textLow,
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            ..._minecraftServers.map(
+              (server) => Padding(
+                padding: EdgeInsets.only(bottom: tokens.spaceSm),
+                child: _SelectionOption(
+                  id: server.id,
+                  name: server.name,
+                  icon: Icons.dns_rounded,
+                  selected: _selectedServerId == server.id,
+                  onTap: () {
+                    setState(() => _selectedServerId = server.id);
                     _apply();
                   },
                 ),
@@ -618,20 +741,24 @@ class _WidgetSettingsSheetState extends State<_WidgetSettingsSheet> {
   }
 }
 
-class _WeatherLocationOption {
-  const _WeatherLocationOption({required this.id, required this.name});
+class _SelectionOptionData {
+  const _SelectionOptionData({required this.id, required this.name});
   final String id;
   final String name;
 }
 
-class _LocationOption extends StatelessWidget {
-  const _LocationOption({
-    required this.location,
+class _SelectionOption extends StatelessWidget {
+  const _SelectionOption({
+    required this.id,
+    required this.name,
+    required this.icon,
     required this.selected,
     required this.onTap,
   });
 
-  final _WeatherLocationOption location;
+  final String id;
+  final String name;
+  final IconData icon;
   final bool selected;
   final VoidCallback onTap;
 
@@ -660,24 +787,20 @@ class _LocationOption extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              Icons.location_on_rounded,
+              icon,
               size: 16,
               color: selected ? tokens.primary : tokens.textLow,
             ),
             SizedBox(width: tokens.spaceSm),
             Expanded(
               child: DesignText(
-                location.name,
+                name,
                 style: DesignTextStyle.label,
                 color: selected ? tokens.primary : tokens.textHigh,
               ),
             ),
             if (selected)
-              Icon(
-                Icons.check_circle_rounded,
-                size: 16,
-                color: tokens.primary,
-              ),
+              Icon(Icons.check_circle_rounded, size: 16, color: tokens.primary),
           ],
         ),
       ),

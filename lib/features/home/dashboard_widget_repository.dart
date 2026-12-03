@@ -1,11 +1,15 @@
 import 'widgets/agenda_widget.dart';
+import 'widgets/announcements_widget.dart';
 import 'widgets/forum_widget.dart';
+import 'widgets/minecraft_widget.dart';
 import 'widgets/payments_widget.dart';
 import 'widgets/recipes_widget.dart';
 import 'widgets/trip_widget.dart';
 import 'widgets/weather_widget.dart';
+import '../announcements/services/announcement_service.dart';
 import '../calendar/services/calendar_service.dart';
 import '../forum/services/forum_service.dart';
+import '../games/services/games_service.dart';
 import '../recipes/services/recipes_service.dart';
 import '../subscription/services/subscription_service.dart';
 import '../travel/services/travel_service.dart';
@@ -24,6 +28,8 @@ class DashboardWidgetRepository {
     required this.subscription,
     required this.weather,
     required this.weatherLocations,
+    required this.games,
+    required this.announcements,
   });
 
   final RecipesService recipes;
@@ -33,15 +39,19 @@ class DashboardWidgetRepository {
   final SubscriptionService subscription;
   final WeatherService weather;
   final UserWeatherLocationService weatherLocations;
+  final GamesService games;
+  final AnnouncementService announcements;
 
   DashboardWidgetSpec specFor(DashboardWidgetType type) {
     return switch (type) {
+      DashboardWidgetType.announcements => AnnouncementsWidgetSpec(announcements),
       DashboardWidgetType.recipes => RecipesWidgetSpec(recipes),
       DashboardWidgetType.calendarAgenda => AgendaWidgetSpec(calendar),
       DashboardWidgetType.nextTrip => TripWidgetSpec(travel),
       DashboardWidgetType.forumPosts => ForumWidgetSpec(forum),
       DashboardWidgetType.openPayments => PaymentsWidgetSpec(subscription),
       DashboardWidgetType.weather => WeatherWidgetSpec(weatherLocations, weather),
+      DashboardWidgetType.minecraftPlayers => MinecraftWidgetSpec(games),
     };
   }
 }

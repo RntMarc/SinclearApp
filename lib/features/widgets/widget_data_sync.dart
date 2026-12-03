@@ -12,6 +12,9 @@ import '../../core/storage/token_storage.dart';
 import '../../core/utils/date_utils.dart';
 import '../../design/theme/design_preferences.dart';
 import '../calendar/models/calendar_models.dart';
+import '../games/models/minecraft_overview.dart';
+import '../games/models/minecraft_server_status.dart';
+import '../games/services/minecraft_status_service.dart';
 import '../notifications/models/notification_item.dart';
 import '../travel/models/travel_models.dart';
 import 'widget_payloads.dart';
@@ -21,12 +24,14 @@ import 'widget_theme.dart';
 const _activityProvider = 'de.sinclear.beyond.widgets.ActivityWidgetReceiver';
 const _todayProvider = 'de.sinclear.beyond.widgets.TodayWidgetReceiver';
 const _tripProvider = 'de.sinclear.beyond.widgets.TripWidgetReceiver';
+const _minecraftProvider = 'de.sinclear.beyond.widgets.MinecraftWidgetReceiver';
 
 /// Data-Keys unter `HomeWidgetPreferences` (nativ via
 /// `HomeWidgetPlugin.getData` gelesen).
 const _keyActivity = 'activity';
 const _keyToday = 'today';
 const _keyTrip = 'trip';
+const _keyMinecraft = 'minecraft';
 const _keyTheme = 'theme';
 
 /// Mindestabstand zwischen zwei Widget-Synchronisationen. Das
@@ -63,6 +68,7 @@ Future<void> syncWidgetsHeadless({
     final unread = await _fetchUnread(api, token);
     final today = await _fetchToday(api, token, timezone, now);
     final trips = await _fetchTrips(api, token);
+    final minecraft = await _fetchMinecraft(api, token);
 
     final variant = await DesignPreferences.load();
     final customAccent = await DesignPreferences.loadCustomAccent();
@@ -81,6 +87,10 @@ Future<void> syncWidgetsHeadless({
         _keyTrip,
         jsonEncode(TripPayload.fromTrips(trips, now).toJson()),
       ),
+      HomeWidget.saveWidgetData<String>(
+        _keyMinecraft,
+        jsonEncode(minecraft.toJson()),
+      ),
       HomeWidget.saveWidgetData<String>(_keyTheme, jsonEncode(theme.toJson())),
     ]);
 
@@ -88,6 +98,7 @@ Future<void> syncWidgetsHeadless({
       HomeWidget.updateWidget(qualifiedAndroidName: _activityProvider),
       HomeWidget.updateWidget(qualifiedAndroidName: _todayProvider),
       HomeWidget.updateWidget(qualifiedAndroidName: _tripProvider),
+      HomeWidget.updateWidget(qualifiedAndroidName: _minecraftProvider),
     ]);
 
     // Erst nach erfolgreichem Durchlauf den Zeitstempel setzen, damit ein
@@ -148,4 +159,49 @@ Future<List<TravelTrip>> _fetchTrips(ApiClient api, String token) async {
     token: token,
   );
   return TravelTripListResponse.fromJson(data).data;
+}
+
+/// Serverliste + letzter Live-Status fürs Homescreen-Widget.
+///
+/// Der Status kommt direkt vom Anbieter (kein API-Umweg); Fehler einzelner
+/// Server lassen den restlichen Widget-Sync intakt.
+Future<MinecraftWidgetPayload> _fetchMinecraft(
+  ApiClient api,
+  String token,
+) async {
+  try {
+    final data = await api.get(
+      '/minecraft/sources',
+      queryParams: <String, String>{'limit': '1'},
+      token: token,
+    );
+    final raw = data['data'];
+    final overview = MinecraftOverview.fromJson(
+      raw is Map<String, dynamic> ? raw : const <String, dynamic>{},
+    );
+
+    final statuses = <String, MinecraftServerStatus?>{};
+    final service = MinecraftStatusService();
+    await Future.wait(<Future<void>>[
+      for (final server in overview.servers)
+        if ((server.address ?? '').trim().isNotEmpty)
+          service
+              .fetch(server.address!.trim())
+              .then((status) => statuses[server.serverId] = status),
+    ]);
+
+    return MinecraftWidgetPayload.fromOverview(
+      overview,
+      statuses: statuses,
+      fetchedAt: DateTime.now(),
+    );
+  } catch (error, stackTrace) {
+    developer.log(
+      'Minecraft widget payload failed',
+      error: error,
+      stackTrace: stackTrace,
+      name: 'widget_sync',
+    );
+    return const MinecraftWidgetPayload();
+  }
 }

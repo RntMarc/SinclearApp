@@ -217,11 +217,17 @@ class DashboardTab extends StatelessWidget {
             controller.moveWidget(oldIndex, newIndex),
         children: [
           for (var i = 0; i < entries.length; i++)
-            ReorderableDelayedDragStartListener(
-              key: ValueKey(layout.widgets[i].type),
-              index: i,
-              child: entries[i],
-            ),
+            if (layout.widgets[i].type.pinned)
+              KeyedSubtree(
+                key: ValueKey(layout.widgets[i].type),
+                child: entries[i],
+              )
+            else
+              ReorderableDelayedDragStartListener(
+                key: ValueKey(layout.widgets[i].type),
+                index: i,
+                child: entries[i],
+              ),
         ],
       );
     }
@@ -244,14 +250,15 @@ class DashboardTab extends StatelessWidget {
           ),
           SizedBox(height: tokens.spaceLg),
           for (final type in DashboardWidgetType.values)
-            _AddWidgetTile(
-              type: type,
-              added: controller.layout.widgets.any((c) => c.type == type),
-              onTap: () {
-                controller.addWidget(type);
-                Navigator.pop(context);
-              },
-            ),
+            if (!type.pinned)
+              _AddWidgetTile(
+                type: type,
+                added: controller.layout.widgets.any((c) => c.type == type),
+                onTap: () {
+                  controller.addWidget(type);
+                  Navigator.pop(context);
+                },
+              ),
         ],
       ),
     );

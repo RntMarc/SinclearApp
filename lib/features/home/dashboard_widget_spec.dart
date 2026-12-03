@@ -23,5 +23,9 @@ abstract class DashboardWidgetSpec {
   /// Zeilen kein Detail-Ziel haben (z.B. offene Zahlungen).
   bool get rowsTappable => true;
 
+  /// Ob die Zeilen im Dashboard-Cache persistiert werden. Ankündigungen
+  /// verzichten darauf, damit zurückgezogene Meldungen sofort verschwinden.
+  bool get cacheable => true;
+
   void onRowTap(BuildContext context, DashboardRow row) {}
 }

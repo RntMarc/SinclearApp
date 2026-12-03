@@ -27,6 +27,7 @@ import 'core/services/web_update_service.dart';
 import 'core/services/time_zone_service.dart';
 import 'core/storage/token_storage.dart';
 import 'features/auth/services/auth_service.dart';
+import 'features/announcements/services/announcement_service.dart';
 import 'features/calendar/services/calendar_service.dart';
 import 'features/explore/services/explore_service.dart';
 import 'features/feedback/services/feedback_service.dart';
@@ -167,6 +168,7 @@ Future<void> _bootstrap() async {
   final storage = TokenStorage();
   final auth = AuthService(api: api, storage: storage);
   await auth.init();
+  final announcements = AnnouncementService(api: api, auth: auth);
 
   // Lädt volle Bildqualität für Vorschaubild-Hashes nach (lokal gecacht).
   final media = MediaService(api: api, auth: auth);
@@ -383,6 +385,7 @@ Future<void> _bootstrap() async {
       media: media,
       networkQuality: networkQuality,
       auth: auth,
+      announcements: announcements,
       explore: explore,
       travel: travel,
       planning: planning,

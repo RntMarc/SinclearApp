@@ -11,6 +11,7 @@ import 'package:sinclear_beyond/core/storage/token_storage.dart';
 import 'package:sinclear_beyond/design/design_variant.dart';
 import 'package:sinclear_beyond/design/theme/design_theme.dart';
 import 'package:sinclear_beyond/features/auth/services/auth_service.dart';
+import 'package:sinclear_beyond/features/announcements/services/announcement_service.dart';
 import 'package:sinclear_beyond/features/calendar/services/calendar_service.dart';
 import 'package:sinclear_beyond/features/chat/services/chat_service.dart';
 import 'package:sinclear_beyond/features/explore/services/explore_service.dart';
@@ -179,6 +180,7 @@ AppScope _buildScope({
       ValueNotifier<MediaQuality>(MediaQuality.auto),
     ),
     auth: auth,
+    announcements: AnnouncementService(api: api, auth: auth),
     explore: ExploreService(api: api, auth: auth),
     travel: travel,
     planning: planning,
@@ -220,6 +222,8 @@ AppScope _buildScope({
       subscription: subscription,
       weather: weather,
       weatherLocations: weatherLocations,
+      games: games,
+      announcements: AnnouncementService(api: api, auth: auth),
     ),
     notification: NotificationService(api: api),
     weather: weather,

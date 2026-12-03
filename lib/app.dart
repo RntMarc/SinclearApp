@@ -12,6 +12,7 @@ import 'core/services/web_update_service.dart';
 import 'core/services/time_zone_service.dart';
 import 'core/widgets/web_update_banner.dart';
 import 'features/auth/services/auth_service.dart';
+import 'features/announcements/services/announcement_service.dart';
 import 'features/calendar/services/calendar_service.dart';
 import 'features/explore/services/explore_service.dart';
 import 'features/feedback/services/feedback_service.dart';
@@ -61,6 +62,7 @@ class SinclearApp extends StatelessWidget {
   final MediaService media;
   final NetworkQualityService networkQuality;
   final AuthService auth;
+  final AnnouncementService announcements;
   final ExploreService explore;
   final TravelService travel;
   final TravelPlanningService planning;
@@ -155,6 +157,7 @@ class SinclearApp extends StatelessWidget {
     required this.media,
     required this.networkQuality,
     required this.auth,
+    required this.announcements,
     required this.explore,
     required this.travel,
     required this.planning,
@@ -204,6 +207,8 @@ class SinclearApp extends StatelessWidget {
          subscription: subscription,
          weather: weather,
          weatherLocations: weatherLocations,
+         games: games,
+         announcements: announcements,
        ),
        designVariant = DesignController(initialDesignVariant),
        grainOpacity = GrainController(initialGrainOpacity),
@@ -222,6 +227,7 @@ class SinclearApp extends StatelessWidget {
       media: media,
       networkQuality: networkQuality,
       auth: auth,
+      announcements: announcements,
       explore: explore,
       travel: travel,
       planning: planning,

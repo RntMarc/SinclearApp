@@ -1,6 +1,8 @@
 import '../../core/config/notification_config.dart';
 import '../../core/utils/date_utils.dart';
 import '../calendar/models/calendar_models.dart';
+import '../games/models/minecraft_overview.dart';
+import '../games/models/minecraft_server_status.dart';
 import '../notifications/models/notification_item.dart';
 import '../travel/models/travel_models.dart';
 
@@ -232,4 +234,94 @@ String _typeFallback(String type) {
     default:
       return 'Termin';
   }
+}
+
+/// Ein im Homescreen-Widget wählbarer Minecraft-Server.
+class MinecraftServerEntry {
+  const MinecraftServerEntry({required this.serverId, required this.address});
+
+  final String serverId;
+  final String address;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'serverId': serverId,
+    'address': address,
+  };
+}
+
+/// Live-Status eines Servers als Fallback/Erstrender im nativen Widget.
+class MinecraftStatusEntry {
+  const MinecraftStatusEntry({
+    required this.serverId,
+    required this.online,
+    required this.playersOnline,
+    required this.playersMax,
+    required this.fetchedAt,
+  });
+
+  final String serverId;
+  final bool online;
+  final int playersOnline;
+  final int playersMax;
+  final DateTime fetchedAt;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'serverId': serverId,
+    'online': online,
+    'playersOnline': playersOnline,
+    'playersMax': playersMax,
+    'fetchedAt': fetchedAt.toUtc().millisecondsSinceEpoch,
+  };
+}
+
+/// Payload des Minecraft-Homescreen-Widgets.
+///
+/// `servers` speist die Serverauswahl beim Platzieren, `statuses` ist der
+/// zuletzt bekannte Live-Status als Fallback, falls das Widget selbst gerade
+/// nicht abfragen kann. Den aktuellen Status holt das Widget nativ direkt bei
+/// mcstatus.io.
+class MinecraftWidgetPayload {
+  const MinecraftWidgetPayload({
+    this.servers = const <MinecraftServerEntry>[],
+    this.statuses = const <MinecraftStatusEntry>[],
+  });
+
+  final List<MinecraftServerEntry> servers;
+  final List<MinecraftStatusEntry> statuses;
+
+  static MinecraftWidgetPayload fromOverview(
+    MinecraftOverview overview, {
+    required Map<String, MinecraftServerStatus?> statuses,
+    required DateTime fetchedAt,
+  }) {
+    final servers = <MinecraftServerEntry>[];
+    final statusEntries = <MinecraftStatusEntry>[];
+
+    for (final server in overview.servers) {
+      final address = server.address?.trim();
+      if (address == null || address.isEmpty) continue;
+      servers.add(
+        MinecraftServerEntry(serverId: server.serverId, address: address),
+      );
+
+      final status = statuses[server.serverId];
+      if (status == null) continue;
+      statusEntries.add(
+        MinecraftStatusEntry(
+          serverId: server.serverId,
+          online: status.online,
+          playersOnline: status.playersOnline,
+          playersMax: status.playersMax,
+          fetchedAt: fetchedAt,
+        ),
+      );
+    }
+
+    return MinecraftWidgetPayload(servers: servers, statuses: statusEntries);
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'servers': [for (final server in servers) server.toJson()],
+    'statuses': [for (final status in statuses) status.toJson()],
+  };
 }

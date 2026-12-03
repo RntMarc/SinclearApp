@@ -6,6 +6,7 @@ import '../services/android_update_service.dart';
 import '../services/web_update_service.dart';
 import '../services/time_zone_service.dart';
 import '../../features/auth/services/auth_service.dart';
+import '../../features/announcements/services/announcement_service.dart';
 import '../../features/calendar/services/calendar_service.dart';
 import '../../features/explore/services/explore_service.dart';
 import '../../features/feedback/services/feedback_service.dart';
@@ -48,6 +49,7 @@ class AppScope extends InheritedWidget {
   final MediaService media;
   final NetworkQualityService networkQuality;
   final AuthService auth;
+  final AnnouncementService announcements;
   final ExploreService explore;
   final TravelService travel;
   final TravelPlanningService planning;
@@ -112,6 +114,7 @@ class AppScope extends InheritedWidget {
     required this.media,
     required this.networkQuality,
     required this.auth,
+    required this.announcements,
     required this.explore,
     required this.travel,
     required this.planning,

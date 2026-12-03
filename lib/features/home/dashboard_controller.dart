@@ -88,16 +88,23 @@ class DashboardController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void addWidget(DashboardWidgetType type) {
+    if (type.pinned) return;
     if (_layout.widgets.any((config) => config.type == type)) return;
     _layout = DashboardLayout(
-      widgets: [..._layout.widgets, DashboardWidgetConfig.initial(type)],
+      widgets: DashboardLayout.normalize([
+        ..._layout.widgets,
+        DashboardWidgetConfig.initial(type),
+      ]),
     );
     _persist();
   }
 
   void removeWidget(int index) {
     if (index < 0 || index >= _layout.widgets.length) return;
-    _layout = DashboardLayout(widgets: [..._layout.widgets]..removeAt(index));
+    if (_layout.widgets[index].type.pinned) return;
+    _layout = DashboardLayout(
+      widgets: DashboardLayout.normalize([..._layout.widgets]..removeAt(index)),
+    );
     _persist();
   }
 
@@ -106,9 +113,15 @@ class DashboardController extends ChangeNotifier with WidgetsBindingObserver {
     if (from < 0 || from >= widgets.length || to < 0 || to >= widgets.length) {
       return;
     }
+    // Gepinnte Widgets bleiben vorne; ein Zug an die Spitze landet direkt
+    // dahinter statt die Ankündigungen zu verschieben.
+    final pinnedCount = widgets.where((config) => config.type.pinned).length;
+    if (from < pinnedCount) return;
+    final target = to < pinnedCount ? pinnedCount : to;
+
     final moved = widgets.removeAt(from);
-    widgets.insert(to, moved);
-    _layout = DashboardLayout(widgets: widgets);
+    widgets.insert(target, moved);
+    _layout = DashboardLayout(widgets: DashboardLayout.normalize(widgets));
     _persist();
   }
 
@@ -117,7 +130,9 @@ class DashboardController extends ChangeNotifier with WidgetsBindingObserver {
     int? count,
     WidgetEmptyState? emptyState,
     String? selectedLocationId,
+    String? selectedServerId,
     bool clearLocationId = false,
+    bool clearServerId = false,
   }) {
     _layout = DashboardLayout(
       widgets: [
@@ -127,7 +142,9 @@ class DashboardController extends ChangeNotifier with WidgetsBindingObserver {
                   count: count,
                   emptyState: emptyState,
                   selectedLocationId: selectedLocationId,
+                  selectedServerId: selectedServerId,
                   clearLocationId: clearLocationId,
+                  clearServerId: clearServerId,
                 )
               : config,
       ],

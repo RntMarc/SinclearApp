@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.net.Uri
 import androidx.compose.ui.graphics.Color
+import androidx.datastore.preferences.core.stringPreferencesKey
 import es.antonborri.home_widget.HomeWidgetPlugin
 import org.json.JSONObject
 
@@ -11,7 +12,11 @@ import org.json.JSONObject
 internal const val KEY_ACTIVITY = "activity"
 internal const val KEY_TODAY = "today"
 internal const val KEY_TRIP = "trip"
+internal const val KEY_MINECRAFT = "minecraft"
 internal const val KEY_THEME = "theme"
+
+/// Gewählter Minecraft-Server je Widget-Instanz (Glance-Preferences).
+internal val MINECRAFT_SERVER_KEY = stringPreferencesKey("minecraft_server_id")
 
 // Click-URI-Schema: `beyond://app<route>` → Flutter übernimmt den Pfad als
 // go_router-Route (siehe WidgetLaunchHandler).

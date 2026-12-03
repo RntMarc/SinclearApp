@@ -16,6 +16,15 @@ enum WidgetEmptyState {
 
 /// Die im Dashboard verfügbaren Widget-Typen (Registry).
 enum DashboardWidgetType {
+  announcements(
+    'Ankündigungen',
+    Icons.campaign_rounded,
+    'Mitteilungen der Administration.',
+    emptyText: 'Keine Ankündigungen.',
+    countFixed: 3,
+    emptyDefault: WidgetEmptyState.hide,
+    pinned: true,
+  ),
   recipes(
     'Neue Rezepte',
     Icons.restaurant_rounded,
@@ -69,6 +78,14 @@ enum DashboardWidgetType {
     emptyText: 'Noch kein Ort gewählt.',
     countFixed: 1,
     emptyDefault: WidgetEmptyState.hide,
+  ),
+  minecraftPlayers(
+    'Spieler online',
+    Icons.sports_esports_rounded,
+    'Wer ist gerade auf dem Minecraft-Server online?',
+    emptyText: 'Noch kein Server gewählt.',
+    countFixed: 1,
+    emptyDefault: WidgetEmptyState.hide,
   );
 
   const DashboardWidgetType(
@@ -81,6 +98,7 @@ enum DashboardWidgetType {
     this.countMax,
     this.countFixed,
     required this.emptyDefault,
+    this.pinned = false,
   }) : assert(
          countFixed != null ||
              (countDefault != null && countMin != null && countMax != null),
@@ -92,6 +110,10 @@ enum DashboardWidgetType {
   final String description;
   final String emptyText;
   final WidgetEmptyState emptyDefault;
+
+  /// Gepinnte Widgets stehen immer an erster Stelle, lassen sich weder
+  /// entfernen noch verschieben und tauchen nicht im Katalog auf.
+  final bool pinned;
 
   /// Konfigurierbare Zeilenanzahl (nur gesetzt, wenn [countFixed] null ist).
   final int? countDefault;
@@ -114,12 +136,14 @@ class DashboardWidgetConfig {
   final int count;
   final WidgetEmptyState emptyState;
   final String? selectedLocationId;
+  final String? selectedServerId;
 
   const DashboardWidgetConfig({
     required this.type,
     required this.count,
     required this.emptyState,
     this.selectedLocationId,
+    this.selectedServerId,
   });
 
   factory DashboardWidgetConfig.initial(DashboardWidgetType type) {
@@ -134,14 +158,20 @@ class DashboardWidgetConfig {
     int? count,
     WidgetEmptyState? emptyState,
     String? selectedLocationId,
+    String? selectedServerId,
     bool clearLocationId = false,
+    bool clearServerId = false,
   }) {
     return DashboardWidgetConfig(
       type: type,
       count: type.clampCount(count ?? this.count),
       emptyState: emptyState ?? this.emptyState,
-      selectedLocationId:
-          clearLocationId ? null : (selectedLocationId ?? this.selectedLocationId),
+      selectedLocationId: clearLocationId
+          ? null
+          : (selectedLocationId ?? this.selectedLocationId),
+      selectedServerId: clearServerId
+          ? null
+          : (selectedServerId ?? this.selectedServerId),
     );
   }
 
@@ -150,6 +180,7 @@ class DashboardWidgetConfig {
     'count': count,
     'emptyState': emptyState.name,
     if (selectedLocationId != null) 'selectedLocationId': selectedLocationId,
+    if (selectedServerId != null) 'selectedServerId': selectedServerId,
   };
 }
 
@@ -159,17 +190,48 @@ class DashboardLayout {
 
   const DashboardLayout({required this.widgets});
 
+  /// Setzt alle gepinnten Widgets (in Registry-Reihenfolge) an den Anfang und
+  /// entfernt doppelte Einträge.
+  static List<DashboardWidgetConfig> normalize(
+    List<DashboardWidgetConfig> widgets,
+  ) {
+    final seen = <DashboardWidgetType>{};
+    final pinned = <DashboardWidgetConfig>[];
+    final rest = <DashboardWidgetConfig>[];
+
+    for (final type in DashboardWidgetType.values) {
+      if (!type.pinned) continue;
+      DashboardWidgetConfig? existing;
+      for (final config in widgets) {
+        if (config.type == type) {
+          existing = config;
+          break;
+        }
+      }
+      pinned.add(existing ?? DashboardWidgetConfig.initial(type));
+      seen.add(type);
+    }
+
+    for (final config in widgets) {
+      if (seen.contains(config.type)) continue;
+      seen.add(config.type);
+      rest.add(config);
+    }
+
+    return [...pinned, ...rest];
+  }
+
   /// Standardlayout in fester Startreihenfolge.
   /// Weather und Recipes sind absichtlich ausgeblendet – nur im Katalog
   /// verfügbar, damit Nutzer sie bei Bedarf selbst hinzufügen können.
   static DashboardLayout get defaults {
     return DashboardLayout(
-      widgets: [
+      widgets: normalize([
         DashboardWidgetConfig.initial(DashboardWidgetType.openPayments),
         DashboardWidgetConfig.initial(DashboardWidgetType.nextTrip),
         DashboardWidgetConfig.initial(DashboardWidgetType.calendarAgenda),
         DashboardWidgetConfig.initial(DashboardWidgetType.forumPosts),
-      ],
+      ]),
     );
   }
 
@@ -190,10 +252,11 @@ class DashboardLayout {
           count: type.clampCount(count ?? type.initialCount()),
           emptyState: emptyState,
           selectedLocationId: map['selectedLocationId'] as String?,
+          selectedServerId: map['selectedServerId'] as String?,
         ),
       );
     }
-    return DashboardLayout(widgets: widgets);
+    return DashboardLayout(widgets: normalize(widgets));
   }
 
   Map<String, dynamic> toJson() => {
