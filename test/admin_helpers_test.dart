@@ -1,0 +1,79 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sinclear_beyond/core/network/api_client.dart';
+import 'package:sinclear_beyond/features/admin/admin_helpers.dart';
+
+void main() {
+  group('adminObjectRoute', () {
+    test('bildet direkt auflösbare Typen auf App-Routen ab', () {
+      expect(adminObjectRoute('user', 'u1'), '/kontakte/u1');
+      expect(adminObjectRoute('recipe', 'r1'), '/rezepte/r1');
+      expect(adminObjectRoute('explore_place', 'p1'), '/entdecken/p1');
+      expect(adminObjectRoute('travel_trip', 't1'), '/reisen/t1');
+      expect(adminObjectRoute('calendar_event', 'c1'), '/kalender/c1');
+      expect(adminObjectRoute('feedback_suggestion', 'f1'), '/feedback/f1');
+      expect(adminObjectRoute('story', 's1'), '/stories/s1');
+    });
+
+    test('liefert für nicht auflösbare Typen null', () {
+      expect(adminObjectRoute('forum_post', 'p1'), isNull);
+      expect(adminObjectRoute('forum_comment', 'c1'), isNull);
+      expect(adminObjectRoute('chat_message', 'm1'), isNull);
+      expect(adminObjectRoute('travel_accommodation', 'a1'), isNull);
+      expect(adminObjectRoute('unbekannt', 'x1'), isNull);
+    });
+  });
+
+  group('parseAdminOsmId', () {
+    test('akzeptiert positive Ganzzahlen', () {
+      expect(parseAdminOsmId(' 123456789 '), 123456789);
+      expect(parseAdminOsmId('1'), 1);
+    });
+
+    test('lehnt leere, negative und nicht-numerische Werte ab', () {
+      expect(parseAdminOsmId(''), isNull);
+      expect(parseAdminOsmId('-1'), isNull);
+      expect(parseAdminOsmId('0'), isNull);
+      expect(parseAdminOsmId('abc'), isNull);
+      expect(parseAdminOsmId('12.5'), isNull);
+    });
+  });
+
+  test('adminOsmTypeLabel beschreibt die API-Typen', () {
+    expect(adminOsmTypeLabel('N'), 'Node (Punkt)');
+    expect(adminOsmTypeLabel('W'), 'Way (Linie/Fläche)');
+    expect(adminOsmTypeLabel('R'), 'Relation (Gebiet)');
+    expect(adminOsmTypeLabel('X'), 'X');
+  });
+
+  test('adminSubmissionStatusLabel übersetzt die Status', () {
+    expect(adminSubmissionStatusLabel('pending'), 'In Prüfung');
+    expect(adminSubmissionStatusLabel('approved'), 'Freigegeben');
+    expect(adminSubmissionStatusLabel('rejected'), 'Abgelehnt');
+    expect(adminSubmissionStatusLabel('transferred'), 'Übernommen');
+    expect(adminSubmissionStatusLabel('unknown'), 'unknown');
+  });
+
+  test('adminErrorMessage nennt die konkrete Ursache', () {
+    expect(
+      adminErrorMessage(
+        const ApiException(
+          errorCode: 'admin_step_up_required',
+          statusCode: 403,
+        ),
+      ),
+      'Admin-Bestätigung erforderlich.',
+    );
+    expect(
+      adminErrorMessage(
+        const ApiException(errorCode: 'admin_note_required', statusCode: 400),
+      ),
+      'Bitte eine Begründung angeben.',
+    );
+    expect(
+      adminErrorMessage(
+        const ApiException(errorCode: 'invalid_osm_data', statusCode: 400),
+      ),
+      'OSM-ID oder OSM-Typ ungültig.',
+    );
+  });
+}

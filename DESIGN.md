@@ -73,6 +73,18 @@ damit Font, Weight und Farbe aus den aktiven `DesignTokens` kommen:
   normaler Nutzer an dieser Stelle hätte (z.B. neben `👑 Ort löschen` auch
   `Löschung beantragen` bzw. `Ort melden`).
 
+### Admin-Bereich
+
+- Der Admin-Bereich (`/admin/*`) ist eine eigene Shell außerhalb der
+  Hauptnavigation und nur für Nutzer mit `isAdmin` sichtbar. Direkte Links
+  für Nicht-Admins leiten auf `/home`.
+- Einstieg über die Einstellungen und ein gepinntes Home-Widget
+  (`Admin-Aufgaben`); beide erscheinen nur bei offener Arbeit bzw. für Admins.
+- Schreibaktionen innerhalb des Bereichs tragen `👑` (z.B.
+  `👑 Status speichern`, `👑 Freigeben & übernehmen`, `👑 Ablehnen`).
+- Schreibaktionen verlangen eine erneute E-Mail-Bestätigung (Step-up). Die
+  UI bleibt bis dahin lesbar; der Guard öffnet das Entsperr-Sheet automatisch.
+
 ## Navigation
 
 ### Mobile (Bottom Navigation Bar)

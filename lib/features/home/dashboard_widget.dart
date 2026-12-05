@@ -25,6 +25,16 @@ enum DashboardWidgetType {
     emptyDefault: WidgetEmptyState.hide,
     pinned: true,
   ),
+  adminQueue(
+    'Admin-Aufgaben',
+    Icons.admin_panel_settings_rounded,
+    'Offene Moderation und Einreichungen.',
+    emptyText: 'Keine offene Admin-Arbeit.',
+    countFixed: 2,
+    emptyDefault: WidgetEmptyState.hide,
+    pinned: true,
+    adminOnly: true,
+  ),
   recipes(
     'Neue Rezepte',
     Icons.restaurant_rounded,
@@ -99,6 +109,7 @@ enum DashboardWidgetType {
     this.countFixed,
     required this.emptyDefault,
     this.pinned = false,
+    this.adminOnly = false,
   }) : assert(
          countFixed != null ||
              (countDefault != null && countMin != null && countMax != null),
@@ -114,6 +125,9 @@ enum DashboardWidgetType {
   /// Gepinnte Widgets stehen immer an erster Stelle, lassen sich weder
   /// entfernen noch verschieben und tauchen nicht im Katalog auf.
   final bool pinned;
+
+  /// Nur für Administratoren sichtbar; die View rendert sonst nichts.
+  final bool adminOnly;
 
   /// Konfigurierbare Zeilenanzahl (nur gesetzt, wenn [countFixed] null ist).
   final int? countDefault;

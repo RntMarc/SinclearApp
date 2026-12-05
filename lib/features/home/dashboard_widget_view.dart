@@ -180,6 +180,10 @@ class _DashboardWidgetViewState extends State<DashboardWidgetView>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    // Admin-Widgets werden Nicht-Admins nicht einmal im Edit-Modus gezeigt.
+    if (widget.spec.type.adminOnly && !AppScope.of(context).auth.isAdmin) {
+      return const SizedBox.shrink();
+    }
     final config = _config;
     final editing = _editing;
     final rows = _rows;

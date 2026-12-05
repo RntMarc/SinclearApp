@@ -17,6 +17,8 @@ import 'package:sinclear_beyond/design/design_variant.dart';
 import 'package:sinclear_beyond/design/theme/design_theme.dart';
 import 'package:sinclear_beyond/design/widgets/primitives/design_card.dart';
 import 'package:sinclear_beyond/features/auth/services/auth_service.dart';
+import 'package:sinclear_beyond/features/admin/services/admin_service.dart';
+import 'package:sinclear_beyond/features/admin/services/admin_session_service.dart';
 import 'package:sinclear_beyond/features/announcements/services/announcement_service.dart';
 import 'package:sinclear_beyond/features/calendar/services/calendar_service.dart';
 import 'package:sinclear_beyond/features/chat/services/chat_service.dart';
@@ -64,14 +66,15 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('DashboardLayout', () {
-    test('Defaults: gepinnte Ankündigungen zuerst, dann 4 Widgets', () {
+    test('Defaults: zwei gepinnte Widgets zuerst, dann 4 Widgets', () {
       final layout = DashboardLayout.defaults;
-      expect(layout.widgets.length, 5);
+      expect(layout.widgets.length, 6);
       expect(layout.widgets[0].type, DashboardWidgetType.announcements);
-      expect(layout.widgets[1].type, DashboardWidgetType.openPayments);
-      expect(layout.widgets[2].type, DashboardWidgetType.nextTrip);
-      expect(layout.widgets[3].type, DashboardWidgetType.calendarAgenda);
-      expect(layout.widgets[4].type, DashboardWidgetType.forumPosts);
+      expect(layout.widgets[1].type, DashboardWidgetType.adminQueue);
+      expect(layout.widgets[2].type, DashboardWidgetType.openPayments);
+      expect(layout.widgets[3].type, DashboardWidgetType.nextTrip);
+      expect(layout.widgets[4].type, DashboardWidgetType.calendarAgenda);
+      expect(layout.widgets[5].type, DashboardWidgetType.forumPosts);
       expect(
         layout.widgets.any((c) => c.type == DashboardWidgetType.weather),
         isFalse,
@@ -96,13 +99,14 @@ void main() {
             {'type': 'nextTrip', 'emptyState': 'weird'},
           ],
         });
-        expect(layout.widgets.length, 3);
+        expect(layout.widgets.length, 4);
         expect(layout.widgets[0].type, DashboardWidgetType.announcements);
-        expect(layout.widgets[1].count, 5);
-        expect(layout.widgets[1].emptyState, WidgetEmptyState.hide);
-        expect(layout.widgets[2].type, DashboardWidgetType.nextTrip);
-        expect(layout.widgets[2].count, 1);
+        expect(layout.widgets[1].type, DashboardWidgetType.adminQueue);
+        expect(layout.widgets[2].count, 5);
         expect(layout.widgets[2].emptyState, WidgetEmptyState.hide);
+        expect(layout.widgets[3].type, DashboardWidgetType.nextTrip);
+        expect(layout.widgets[3].count, 1);
+        expect(layout.widgets[3].emptyState, WidgetEmptyState.hide);
       },
     );
 
@@ -112,9 +116,10 @@ void main() {
           {'type': 'openPayments', 'count': 3, 'emptyState': 'hide'},
         ],
       });
-      expect(layout.widgets.length, 2);
+      expect(layout.widgets.length, 3);
       expect(layout.widgets.first.type, DashboardWidgetType.announcements);
-      expect(layout.widgets[1].type, DashboardWidgetType.openPayments);
+      expect(layout.widgets[1].type, DashboardWidgetType.adminQueue);
+      expect(layout.widgets[2].type, DashboardWidgetType.openPayments);
     });
 
     test('Store: Roundtrip und korrupte Daten', () async {
@@ -138,18 +143,19 @@ void main() {
       await store.save(layout);
 
       final reloaded = await SharedPreferencesDashboardLayoutStore().load();
-      expect(reloaded.widgets.length, 3);
+      expect(reloaded.widgets.length, 4);
       expect(reloaded.widgets[0].type, DashboardWidgetType.announcements);
-      expect(reloaded.widgets[1].type, DashboardWidgetType.openPayments);
-      expect(reloaded.widgets[1].emptyState, WidgetEmptyState.hide);
-      expect(reloaded.widgets[2].count, 2);
+      expect(reloaded.widgets[1].type, DashboardWidgetType.adminQueue);
+      expect(reloaded.widgets[2].type, DashboardWidgetType.openPayments);
+      expect(reloaded.widgets[2].emptyState, WidgetEmptyState.hide);
+      expect(reloaded.widgets[3].count, 2);
 
       SharedPreferences.setMockInitialValues({
         'beyond.dashboard.layout': '{"kaputt":',
       });
       expect(
         (await SharedPreferencesDashboardLayoutStore().load()).widgets.length,
-        5,
+        6,
       );
     });
   });
@@ -190,7 +196,7 @@ void main() {
       final controller = buildController();
       addTearDown(controller.dispose);
 
-      // Gepinnte Ankündigungen lassen sich nicht entfernen.
+      // Gepinnte Widgets lassen sich nicht entfernen.
       controller.removeWidget(0);
       expect(
         controller.layout.widgets.first.type,
@@ -198,7 +204,10 @@ void main() {
       );
 
       controller.removeWidget(1);
-      expect(controller.layout.widgets[1].type, DashboardWidgetType.nextTrip);
+      expect(controller.layout.widgets[1].type, DashboardWidgetType.adminQueue);
+
+      controller.removeWidget(2);
+      expect(controller.layout.widgets[2].type, DashboardWidgetType.nextTrip);
 
       controller.addWidget(DashboardWidgetType.recipes);
       expect(controller.layout.widgets.last.type, DashboardWidgetType.recipes);
@@ -217,13 +226,14 @@ void main() {
         1,
       );
 
-      // Verschieben an die Spitze landet hinter den Ankündigungen.
+      // Verschieben an die Spitze landet hinter den gepinnten Widgets.
       controller.moveWidget(controller.layout.widgets.length - 1, 0);
       expect(
         controller.layout.widgets.first.type,
         DashboardWidgetType.announcements,
       );
-      expect(controller.layout.widgets[1].type, DashboardWidgetType.recipes);
+      expect(controller.layout.widgets[1].type, DashboardWidgetType.adminQueue);
+      expect(controller.layout.widgets[2].type, DashboardWidgetType.recipes);
       controller.moveWidget(0, 2);
       expect(
         controller.layout.widgets.first.type,
@@ -239,9 +249,10 @@ void main() {
       expect(controller.configFor(DashboardWidgetType.recipes).count, 2);
 
       final reloaded = await controller.store.load();
-      expect(reloaded.widgets.length, 5);
+      expect(reloaded.widgets.length, 6);
       expect(reloaded.widgets.first.type, DashboardWidgetType.announcements);
-      expect(reloaded.widgets[1].type, DashboardWidgetType.recipes);
+      expect(reloaded.widgets[1].type, DashboardWidgetType.adminQueue);
+      expect(reloaded.widgets[2].type, DashboardWidgetType.recipes);
     });
 
     test('refreshAll lädt alle registrierten Refreshables', () async {
@@ -776,6 +787,9 @@ AppScope _buildScope({
     getToken: auth.getAccessToken,
   );
 
+  final admin = AdminService(api: api, auth: auth);
+  final adminSession = AdminSessionService(api: api, auth: auth);
+
   return AppScope(
     api: api,
     media: MediaService(api: api, auth: auth),
@@ -783,6 +797,8 @@ AppScope _buildScope({
       ValueNotifier<MediaQuality>(MediaQuality.auto),
     ),
     auth: auth,
+    adminSession: adminSession,
+    admin: admin,
     announcements: AnnouncementService(api: api, auth: auth),
     explore: explore,
     travel: travel,
@@ -818,6 +834,7 @@ AppScope _buildScope({
       weatherLocations: weatherLocations,
       games: games,
       announcements: AnnouncementService(api: api, auth: auth),
+      admin: admin,
     ),
     notification: notification,
     weather: weather,

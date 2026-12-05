@@ -12,6 +12,8 @@ import 'package:sinclear_beyond/core/storage/token_storage.dart';
 import 'package:sinclear_beyond/design/design_variant.dart';
 import 'package:sinclear_beyond/design/theme/design_theme.dart';
 import 'package:sinclear_beyond/features/auth/services/auth_service.dart';
+import 'package:sinclear_beyond/features/admin/services/admin_service.dart';
+import 'package:sinclear_beyond/features/admin/services/admin_session_service.dart';
 import 'package:sinclear_beyond/features/announcements/services/announcement_service.dart';
 import 'package:sinclear_beyond/features/calendar/services/calendar_service.dart';
 import 'package:sinclear_beyond/features/chat/services/chat_service.dart';
@@ -123,6 +125,8 @@ AppScope _buildScope({
   final notification = NotificationService(api: api);
   final unifiedPush = UnifiedPushService(api: api);
   final foregroundPolling = ForegroundPollingService();
+  final admin = AdminService(api: api, auth: auth);
+  final adminSession = AdminSessionService(api: api, auth: auth);
 
   return AppScope(
     api: api,
@@ -131,6 +135,8 @@ AppScope _buildScope({
       ValueNotifier<MediaQuality>(MediaQuality.auto),
     ),
     auth: auth,
+    adminSession: adminSession,
+    admin: admin,
     announcements: AnnouncementService(api: api, auth: auth),
     explore: ExploreService(api: api, auth: auth),
     travel: travel,
@@ -175,6 +181,7 @@ AppScope _buildScope({
       weatherLocations: weatherLocations,
       games: games,
       announcements: AnnouncementService(api: api, auth: auth),
+      admin: admin,
     ),
     notification: notification,
     weather: weather,

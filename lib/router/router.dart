@@ -2,6 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../features/auth/services/auth_service.dart';
+import '../features/admin/screens/admin_hub_screen.dart';
+import '../features/admin/screens/admin_moderation_detail_screen.dart';
+import '../features/admin/screens/admin_moderation_screen.dart';
+import '../features/admin/screens/admin_submission_detail_screen.dart';
+import '../features/admin/screens/admin_submissions_screen.dart';
 import '../features/welcome/welcome_screen.dart';
 import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/verify_screen.dart';
@@ -110,7 +115,8 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
           location.startsWith('/abos') ||
           location.startsWith('/stories') ||
           location.startsWith('/chat') ||
-          location.startsWith('/arcade');
+          location.startsWith('/arcade') ||
+          location.startsWith('/admin');
 
       if (loggedIn &&
           !auth.onboardingCompleted &&
@@ -131,6 +137,9 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
       if (!loggedIn && location == '/benachrichtigungen/einrichten') return '/';
       if (loggedIn && location == '/') return '/home';
       if (!loggedIn && isAuth) return '/';
+      // Admin-Bereich ist ausschließlich für Admins; der Eintrag ist für
+      // normale Nutzer unsichtbar, direkte Links landen auf /home.
+      if (location.startsWith('/admin') && !auth.isAdmin) return '/home';
       return null;
     },
     routes: [
@@ -556,6 +565,36 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
           GoRoute(
             path: '/abos',
             builder: (context, state) => const SubscriptionListScreen(),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/admin',
+        builder: (context, state) => const AdminHubScreen(),
+        routes: [
+          GoRoute(
+            path: 'meldungen',
+            builder: (context, state) => const AdminModerationScreen(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (context, state) => AdminModerationDetailScreen(
+                  id: state.pathParameters['id']!,
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'einreichungen',
+            builder: (context, state) => const AdminSubmissionsScreen(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (context, state) => AdminSubmissionDetailScreen(
+                  id: state.pathParameters['id']!,
+                ),
+              ),
+            ],
           ),
         ],
       ),

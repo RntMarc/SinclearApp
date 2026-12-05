@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +20,7 @@ import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
+import '../../../design/widgets/primitives/design_pulse_dot.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
 import '../../update/update_dialog.dart';
 import '../../user/models/user_models.dart';
@@ -58,6 +60,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final scope = AppScope.of(context);
       await scope.auth.getAccessToken();
+      if (scope.auth.isAdmin) {
+        unawaited(scope.admin.refreshWorkCountsSilently());
+      }
       final user = await scope.user.getMe();
       final packageInfo = await PackageInfo.fromPlatform();
       final apiEnvironment = await ApiEnvironmentPreference.load();
@@ -336,8 +341,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ListenableBuilder(
                       listenable: AppScope.of(context).mediaQuality,
                       builder: (context, _) {
-                        final current =
-                            AppScope.of(context).mediaQuality.value;
+                        final current = AppScope.of(context).mediaQuality.value;
                         return DesignListTile(
                           leading: const Icon(Icons.data_saver_on_rounded),
                           title: 'Bildqualität',
@@ -473,11 +477,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => context.push('/mod-anfragen'),
                     ),
-                    const DesignListTile(
-                      leading: Icon(Icons.admin_panel_settings_rounded),
-                      title: 'Admin',
-                      subtitle: 'Bald verfügbar',
-                    ),
+                    if (AppScope.of(context).auth.isAdmin)
+                      DesignListTile(
+                        leading: const Icon(Icons.admin_panel_settings_rounded),
+                        title: 'Admin',
+                        subtitle: 'Moderation und Einreichungen',
+                        trailing: ListenableBuilder(
+                          listenable: AppScope.of(context).admin.workCounts,
+                          builder: (context, _) {
+                            final counts = AppScope.of(
+                              context,
+                            ).admin.workCounts.value;
+                            final hasWork = counts?.hasOpenWork ?? false;
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (hasWork) ...[
+                                  const DesignPulseDot(),
+                                  SizedBox(width: tokens.spaceSm),
+                                ],
+                                const Icon(Icons.chevron_right_rounded),
+                              ],
+                            );
+                          },
+                        ),
+                        onTap: () => context.push('/admin'),
+                      ),
                     const DesignListTile(
                       leading: Icon(Icons.history_rounded),
                       title: 'Changelog',

@@ -82,6 +82,9 @@ class AuthService extends ChangeNotifier {
   bool get isAdmin => userFromToken?['isAdmin'] == true;
   String? get userId => userFromToken?['sub'] as String?;
 
+  /// E-Mail-Adresse aus dem Access-Token (für den Admin-OTP-Versand).
+  String? get email => userFromToken?['email'] as String?;
+
   Future<String> getAccessToken() async {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     if (_accessToken != null && now < _accessTokenExpiry - tokenClockSkewSeconds) {
