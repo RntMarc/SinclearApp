@@ -13,10 +13,10 @@ import '../widgets/story_viewer.dart';
 /// Öffnet den Story-Viewer für eine bestimmte Story-ID, wie sie aus
 /// Benachrichtigungs-Tiefenlinks kommt.
 ///
-/// Die Screen lädt den Feed, findet die zugehörige Story-Gruppe und zeigt
-/// den Viewer an. Beim Schließen (Story durchgespielt, Löschen, Melden oder
-/// System-Back) springt die App zurück auf das Dashboard. Die Screen selbst
-/// ist nur eine unsichtbare Zwischenstation ohne eigene Navigation.
+/// Die Seite lädt den Feed, findet die zugehörige Story-Gruppe und zeigt den
+/// [StoryViewer] direkt als Seiteninhalt an — ohne zusätzlich gepushte Route.
+/// Schließen (Story durchgespielt, X, Wisch nach unten, Löschen, Melden oder
+/// System-Zurück) führt immer zurück auf das Dashboard.
 class StoryDeepLinkScreen extends StatefulWidget {
   const StoryDeepLinkScreen({required this.storyId, super.key});
 
@@ -31,6 +31,13 @@ class _StoryDeepLinkScreenState extends State<StoryDeepLinkScreen> {
   bool _loading = true;
   String? _error;
   StoriesService? _service;
+
+  /// Aufgebauter Viewer-Inhalt; `null`, solange geladen oder fehlerhaft.
+  List<StoryItem>? _items;
+  int _initialIndex = 0;
+  Map<String, bool> _deletableById = const <String, bool>{};
+  Map<String, bool> _reportableById = const <String, bool>{};
+  List<String> _storyIds = const <String>[];
 
   /// ID der im geöffneten Viewer aktuell sichtbaren Story (für die
   /// Löschen-/Melden-Buttons im Viewer).
@@ -89,6 +96,7 @@ class _StoryDeepLinkScreenState extends State<StoryDeepLinkScreen> {
       return;
     }
 
+    final items = _toStoryItems(groups);
     final deletableById = <String, bool>{
       for (final group in groups)
         for (final story in group.stories)
@@ -98,35 +106,19 @@ class _StoryDeepLinkScreenState extends State<StoryDeepLinkScreen> {
       for (final group in groups)
         for (final story in group.stories) story.id: group.userId != ownId,
     };
-
-    final items = _toStoryItems(groups);
     final storyIds = [
       for (final group in groups)
         for (final story in group.stories) story.id,
     ];
 
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => StoryViewer(
-          items: items,
-          initialIndex: groupIndex,
-          service: service,
-          currentStoryId: _currentStory,
-          deletableById: deletableById,
-          reportableById: reportableById,
-          storyIds: storyIds,
-          onDeleted: () {},
-          onReported: () {},
-        ),
-      ),
-    );
-
-    // Der Viewer hat sich geschlossen. Diese Screen liegt bei einem
-    // Benachrichtigungs-Tap als einzige GoRouter-Seite im Stack — ein
-    // imperatives `pop()` ließe einen leeren Navigator zurück. Daher
-    // explizit zum Dashboard wechseln.
-    _goHome();
+    setState(() {
+      _items = items;
+      _initialIndex = groupIndex;
+      _deletableById = deletableById;
+      _reportableById = reportableById;
+      _storyIds = storyIds;
+      _loading = false;
+    });
   }
 
   void _goHome() {
@@ -180,6 +172,34 @@ class _StoryDeepLinkScreenState extends State<StoryDeepLinkScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final items = _items;
+    final service = _service;
+
+    if (items != null && service != null) {
+      // Der Viewer ist der Seiteninhalt selbst: genau eine Route, ein
+      // definierter Schließ-Pfad. Die System-Zurück-Geste würde sonst die
+      // einzige Seite poppen und die App verlassen.
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          _goHome();
+        },
+        child: StoryViewer(
+          items: items,
+          initialIndex: _initialIndex,
+          service: service,
+          currentStoryId: _currentStory,
+          deletableById: _deletableById,
+          reportableById: _reportableById,
+          storyIds: _storyIds,
+          onClose: _goHome,
+          onDeleted: () {},
+          onReported: () {},
+        ),
+      );
+    }
+
     if (_loading) {
       return const Scaffold(
         backgroundColor: Colors.black,

@@ -94,12 +94,17 @@ class _DesignAdaptiveImageState extends State<DesignAdaptiveImage> {
 
     if (!showHd) return image;
 
+    // `passthrough` gibt dem Bild die Constraints des Aufrufers unverändert
+    // weiter: In einer festen Box (z. B. Story-Vollbild) füllt es sie, bei
+    // losen Constraints (Karten) bleibt seine intrinsische Größe erhalten.
+    // Der Button ist positioniert, damit er keine tight Constraints erbt.
     return Stack(
-      alignment: Alignment.bottomRight,
+      fit: StackFit.passthrough,
       children: [
         image,
-        Padding(
-          padding: const EdgeInsets.all(8),
+        Positioned(
+          right: 8,
+          bottom: 8,
           child: _HdButton(loading: _loading, onTap: _loadFull, tokens: tokens),
         ),
       ],

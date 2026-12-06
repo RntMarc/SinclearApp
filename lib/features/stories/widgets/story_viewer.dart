@@ -26,6 +26,7 @@ class StoryViewer extends StatefulWidget {
     required this.storyIds,
     required this.onDeleted,
     required this.onReported,
+    this.onClose,
     super.key,
   });
 
@@ -38,6 +39,11 @@ class StoryViewer extends StatefulWidget {
   final List<String> storyIds;
   final VoidCallback onDeleted;
   final VoidCallback onReported;
+
+  /// Schließt den Viewer. `null` schließt die aktuelle Route per Pop (Aufruf
+  /// aus dem Dashboard); der Deep-Link-Screen übergibt hier die Navigation
+  /// zum Dashboard, weil der Viewer dort der Seiteninhalt selbst ist.
+  final VoidCallback? onClose;
 
   @override
   State<StoryViewer> createState() => _StoryViewerState();
@@ -141,7 +147,19 @@ class _StoryViewerState extends State<StoryViewer> {
   // Gestures
   // ---------------------------------------------------------------------------
 
-  void _close() => Navigator.of(context).pop();
+  void _close() => _dismiss();
+
+  /// Verlässt den Viewer und ruft danach optional [then] auf (Löschen/Melden-
+  /// Rückmeldung der Aufrufer).
+  void _dismiss([VoidCallback? then]) {
+    final onClose = widget.onClose;
+    if (onClose != null) {
+      onClose();
+    } else {
+      Navigator.of(context).pop();
+    }
+    then?.call();
+  }
 
   void _onVerticalDragUpdate(DragUpdateDetails details) {
     _dragDistance += details.delta.dy;
@@ -217,8 +235,7 @@ class _StoryViewerState extends State<StoryViewer> {
     try {
       await widget.service.delete(storyId);
       if (!mounted) return;
-      Navigator.of(context).pop();
-      widget.onDeleted();
+      _dismiss(widget.onDeleted);
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -242,8 +259,7 @@ class _StoryViewerState extends State<StoryViewer> {
           : [ModerationRequestType.report, ModerationRequestType.other],
     );
     if (!submitted || !mounted) return;
-    Navigator.of(context).pop();
-    widget.onReported();
+    _dismiss(widget.onReported);
   }
 
   // ---------------------------------------------------------------------------
@@ -304,6 +320,7 @@ class _StoryViewerState extends State<StoryViewer> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
     final storyId = widget.storyIds[_currentPage];
     final groupIndex = _groupIndexForPage(_currentPage);
     final userId = AppScope.of(context).auth.userId;
@@ -317,8 +334,12 @@ class _StoryViewerState extends State<StoryViewer> {
       }
     }
 
-    return Container(
+    // Material liefert den DefaultTextStyle: Ohne ihn erben die Texte außerhalb
+    // der Story-Seiten (Nutzername, Reaktions-Emojis) MaterialApps bewusst
+    // hässlichen Debug-Stil (rot, Monospace, doppelte Unterstreichung).
+    return Material(
       color: Colors.black,
+      textStyle: tokens.bodyStyle(Colors.white),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onVerticalDragUpdate: _onVerticalDragUpdate,
