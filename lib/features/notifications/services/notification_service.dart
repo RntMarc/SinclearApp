@@ -317,6 +317,18 @@ class NotificationService extends ChangeNotifier {
     return ids;
   }
 
+  /// Notification-IDs, die eine bestimmte Ankündigung betreffen (zum
+  /// Gelesen-Markieren beim Öffnen der Ankündigung).
+  List<String> unreadIdsForAnnouncement(String announcementId) {
+    final ids = <String>[];
+    for (final item in _unreadById.values) {
+      if (item.identifierFor('announcement') == announcementId) {
+        ids.add(item.id);
+      }
+    }
+    return ids;
+  }
+
   /// Gibt es ungelesene Chat-Aktivität (`direct_message`)?
   bool get hasUnreadChatContent => _relationIds('conversation').isNotEmpty;
 

@@ -773,6 +773,7 @@ AppScope _buildScope({
     user: user,
     forum: forum,
     polls: polls,
+    announcements: AnnouncementService(api: api, auth: auth),
   );
   final notification = NotificationService(
     api: api,

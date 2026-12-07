@@ -1,4 +1,8 @@
+import 'package:material_ui/material_ui.dart';
+
 import '../../core/network/api_client.dart';
+import '../../../design/theme/design_theme.dart';
+import '../announcements/models/announcement.dart';
 
 /// App-Route des gemeldeten Objekts, sofern sie sich allein aus `objectType`
 /// und `objectId` ableiten lässt.
@@ -68,7 +72,112 @@ String adminErrorMessage(Object error) {
     'submission_not_pending' => 'Diese Einreichung wurde bereits bearbeitet.',
     'submission_not_found' ||
     'request_not_found' => 'Eintrag ist nicht mehr vorhanden.',
+    'user_not_found' => 'Nutzer ist nicht mehr vorhanden.',
+    'object_not_found' =>
+      'Das Objekt gehört nicht zum angegebenen Elternobjekt.',
+    'announcement_not_found' => 'Ankündigung ist nicht mehr vorhanden.',
+    'title_required' => 'Bitte einen Titel angeben.',
+    'title_too_long' => 'Der Titel ist zu lang (max. 120 Zeichen).',
+    'text_required' => 'Bitte einen Text angeben.',
+    'text_too_long' => 'Der Text ist zu lang (max. 2000 Zeichen).',
+    'invalid_severity' => 'Ungültige Schweregrad-Auswahl.',
+    'invalid_link_url' =>
+      'Der Link muss eine App-Route (/…) oder eine https://-URL sein.',
+    'link_url_too_long' => 'Der Link ist zu lang (max. 500 Zeichen).',
+    'link_label_too_long' => 'Das Link-Label ist zu lang (max. 60 Zeichen).',
+    'invalid_valid_from' || 'invalid_valid_until' => 'Ungültiges Datum.',
+    'invalid_validity_window' => '„Gültig bis" muss nach „gültig ab" liegen.',
+    'no_fields_to_update' => 'Es gibt keine Änderungen zum Speichern.',
     'ssl_required' => 'HTTPS ist erforderlich.',
     _ => describeApiError(error),
+  };
+}
+
+/// Oberfläche/Icon zu einem `*Visibility`-Wert (0/1/2).
+String adminVisibilityLabel(int value) {
+  return switch (value) {
+    0 => 'Nur ich',
+    1 => 'Alle',
+    2 => 'Enge Freunde',
+    _ => 'Unbekannt',
+  };
+}
+
+/// Deutsche Bezeichnung für Social-/Kontaktfelder der Admin-Nutzerdetails.
+String adminUserFieldLabel(String key) {
+  return switch (key) {
+    'unsplashHandle' => 'Unsplash',
+    'instagramHandle' => 'Instagram',
+    'blueskyHandle' => 'Bluesky',
+    'youtubeHandle' => 'YouTube',
+    'twitchHandle' => 'Twitch',
+    'mastodonHandle' => 'Mastodon',
+    'pixelfedHandle' => 'Pixelfed',
+    'discordHandle' => 'Discord',
+    'fluxerHandle' => 'Fluxer',
+    'signalNumber' => 'Signal',
+    'whatsappNumber' => 'WhatsApp',
+    'matrixUser' => 'Matrix',
+    'matrixHomeserver' => 'Matrix-Homeserver',
+    _ => key,
+  };
+}
+
+/// Deutsche Bezeichnung einer `*Visibility`-Einstellung.
+String adminVisibilityFieldLabel(String key) {
+  final base = key.endsWith('Visibility')
+      ? key.substring(0, key.length - 'Visibility'.length)
+      : key;
+  final label = switch (base) {
+    'email' => 'E-Mail',
+    'birthday' => 'Geburtstag',
+    'discord' => 'Discord',
+    'fluxer' => 'Fluxer',
+    'matrix' => 'Matrix',
+    'signal' => 'Signal',
+    'whatsapp' => 'WhatsApp',
+    'unsplash' => 'Unsplash',
+    'instagram' => 'Instagram',
+    'mastodon' => 'Mastodon',
+    'pixelfed' => 'Pixelfed',
+    'bluesky' => 'Bluesky',
+    'youtube' => 'YouTube',
+    'twitch' => 'Twitch',
+    _ => base,
+  };
+  return label;
+}
+
+/// Deutsche Bezeichnung einer Token-Gruppe der Admin-Nutzerdetails.
+String adminTokenGroupLabel(String key) {
+  return switch (key) {
+    'refresh' => 'Refresh-Tokens',
+    'dav' => 'DAV-Tokens',
+    'laMetric' => 'LaMetric-Token',
+    'mcp' => 'MCP-Schlüssel',
+    'pushSubscriptions' => 'Push-Subscriptions',
+    _ => key,
+  };
+}
+
+/// Akzentfarbe eines Ankündigungs-Status.
+Color adminAnnouncementStateColor(
+  DesignTokens tokens,
+  AnnouncementState state,
+) {
+  return switch (state) {
+    AnnouncementState.active => tokens.success,
+    AnnouncementState.scheduled => tokens.warning,
+    AnnouncementState.expired => tokens.textLow,
+    AnnouncementState.inactive => tokens.danger,
+  };
+}
+
+/// Deutsche Bezeichnung eines Schweregrads.
+String adminSeverityLabel(AnnouncementSeverity severity) {
+  return switch (severity) {
+    AnnouncementSeverity.info => 'Info',
+    AnnouncementSeverity.warning => 'Warnung',
+    AnnouncementSeverity.critical => 'Kritisch',
   };
 }

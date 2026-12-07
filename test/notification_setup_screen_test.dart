@@ -240,6 +240,7 @@ AppScope _buildScope({
       user: user,
       forum: forum,
       polls: polls,
+      announcements: AnnouncementService(api: api, auth: auth),
     ),
     unifiedPush: UnifiedPushService(api: api),
     webPush: WebPushService(api: api),

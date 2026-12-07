@@ -41,6 +41,48 @@ void main() {
       expect(request.objectType, ModerationObjectType.user);
       expect(request.status, ModerationRequestStatus.unread);
     });
+
+    test('deleteTarget wird im Admin-Detail geparst', () {
+      final json = sample()
+        ..['deleteTarget'] = {
+          'objectType': 'forum_post',
+          'objectId': 'p1',
+          'label': 'Forumsbeitrag',
+          'exists': true,
+          'deletable': true,
+          'method': 'DELETE',
+          'path': '/admin-api/forums/f1/posts/p1',
+          'reason': null,
+        };
+      final target = ModerationRequest.fromJson(json).deleteTarget;
+
+      expect(target, isNotNull);
+      expect(target!.deletable, isTrue);
+      expect(target.path, '/admin-api/forums/f1/posts/p1');
+      expect(target.exists, isTrue);
+      expect(target.reason, isNull);
+    });
+
+    test('ohne deleteTarget bleibt das Feld null', () {
+      expect(ModerationRequest.fromJson(sample()).deleteTarget, isNull);
+    });
+
+    test('nicht löschbarer Nutzer trägt den API-Grund', () {
+      final target = ModerationDeleteTarget.fromJson({
+        'objectType': 'user',
+        'objectId': 'user-2',
+        'label': 'Nutzerprofil',
+        'exists': true,
+        'deletable': false,
+        'method': null,
+        'path': null,
+        'reason': 'user_account_deletion_not_supported',
+      });
+
+      expect(target?.deletable, isFalse);
+      expect(target?.path, isNull);
+      expect(target?.reason, 'user_account_deletion_not_supported');
+    });
   });
 
   test('create-Request serialisiert die API-Enum-Werte', () {

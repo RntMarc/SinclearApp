@@ -3,6 +3,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/date_utils.dart' as app_date;
+import '../../announcements/models/announcement.dart';
 import '../../auth/services/auth_service.dart';
 import '../../explore/models/explore_models.dart';
 import '../../moderation/models/moderation_models.dart';
@@ -123,6 +125,168 @@ class AdminService {
       token: stepUpToken,
     );
     return ModerationRequest.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
+  /// Löscht das gemeldete Objekt über den von der API gelieferten Pfad
+  /// (`deleteTarget.path`). Idempotent: Fehlt das Objekt bereits, antwortet
+  /// die API mit `204`.
+  Future<void> deleteModerationTarget(
+    String path, {
+    required String stepUpToken,
+  }) async {
+    await _api.delete(path, token: stepUpToken);
+  }
+
+  // -------------------------------------------------------------------------
+  // Nutzer (nur lesend)
+  // -------------------------------------------------------------------------
+
+  Future<AdminUserListResponse> users({
+    String? query,
+    bool? isAdmin,
+    int page = 1,
+    int limit = 20,
+  }) async {
+    final q = query?.trim();
+    final data = await _api.get(
+      '/admin-api/users',
+      queryParams: {
+        if (q != null && q.isNotEmpty) 'q': q,
+        if (isAdmin != null) 'isAdmin': isAdmin ? 'true' : 'false',
+        'page': '$page',
+        'limit': '$limit',
+      },
+      token: await _token(),
+    );
+    return AdminUserListResponse.fromJson(data);
+  }
+
+  Future<AdminUserDetail> userDetail(String id) async {
+    final data = await _api.get('/admin-api/users/$id', token: await _token());
+    return AdminUserDetail.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
+  // -------------------------------------------------------------------------
+  // Ankündigungen
+  // -------------------------------------------------------------------------
+
+  /// Alle Ankündigungen inkl. inaktiver/abgelaufener (neueste zuerst).
+  Future<List<Announcement>> adminAnnouncements() async {
+    final data = await _api.get(
+      '/admin-api/announcements',
+      token: await _token(),
+    );
+    return (data['data'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(Announcement.fromJson)
+        .toList();
+  }
+
+  Future<Announcement> createAnnouncement({
+    required String title,
+    required String text,
+    required AnnouncementSeverity severity,
+    required bool isActive,
+    required String timezone,
+    String? linkUrl,
+    String? linkLabel,
+    DateTime? validFrom,
+    DateTime? validUntil,
+    required String stepUpToken,
+  }) async {
+    final data = await _api.post(
+      '/admin-api/announcements',
+      body: _announcementBody(
+        title: title,
+        text: text,
+        severity: severity,
+        isActive: isActive,
+        timezone: timezone,
+        linkUrl: linkUrl,
+        linkLabel: linkLabel,
+        validFrom: validFrom,
+        validUntil: validUntil,
+      ),
+      token: stepUpToken,
+    );
+    return Announcement.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
+  Future<Announcement> updateAnnouncement(
+    String id, {
+    required String title,
+    required String text,
+    required AnnouncementSeverity severity,
+    required bool isActive,
+    required String timezone,
+    String? linkUrl,
+    String? linkLabel,
+    DateTime? validFrom,
+    DateTime? validUntil,
+    required String stepUpToken,
+  }) async {
+    final data = await _api.put(
+      '/admin-api/announcements/$id',
+      body: _announcementBody(
+        title: title,
+        text: text,
+        severity: severity,
+        isActive: isActive,
+        timezone: timezone,
+        linkUrl: linkUrl,
+        linkLabel: linkLabel,
+        validFrom: validFrom,
+        validUntil: validUntil,
+      ),
+      token: stepUpToken,
+    );
+    return Announcement.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
+  Future<void> deleteAnnouncement(
+    String id, {
+    required String stepUpToken,
+  }) async {
+    await _api.delete('/admin-api/announcements/$id', token: stepUpToken);
+  }
+
+  /// Baut den Ankündigungs-Body. Zeitfenster werden als RFC 3339 mit Offset
+  /// gesendet; leere optionale Felder als `null` (explizites Entfernen).
+  Map<String, dynamic> _announcementBody({
+    required String title,
+    required String text,
+    required AnnouncementSeverity severity,
+    required bool isActive,
+    required String timezone,
+    required String? linkUrl,
+    required String? linkLabel,
+    required DateTime? validFrom,
+    required DateTime? validUntil,
+  }) {
+    final url = linkUrl?.trim();
+    final label = linkLabel?.trim();
+    return {
+      'title': title.trim(),
+      'text': text.trim(),
+      'severity': severity.name,
+      'isActive': isActive,
+      'linkUrl': url == null || url.isEmpty ? null : url,
+      'linkLabel': label == null || label.isEmpty || url == null || url.isEmpty
+          ? null
+          : label,
+      'validFrom': validFrom == null
+          ? null
+          : app_date.toApiInstant(
+              app_date.wallTimeToInstant(validFrom, timezone),
+              timezone,
+            ),
+      'validUntil': validUntil == null
+          ? null
+          : app_date.toApiInstant(
+              app_date.wallTimeToInstant(validUntil, timezone),
+              timezone,
+            ),
+    };
   }
 
   // -------------------------------------------------------------------------

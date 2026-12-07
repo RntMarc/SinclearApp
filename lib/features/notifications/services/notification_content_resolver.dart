@@ -5,6 +5,8 @@ import 'dart:developer' as developer;
 
 import '../../../core/config/notification_config.dart';
 import '../../../core/notifications/local_notification_helper.dart';
+import '../../announcements/models/announcement.dart';
+import '../../announcements/services/announcement_service.dart';
 import '../../forum/services/forum_service.dart';
 import '../../polls/services/polls_service.dart';
 import '../../user/services/user_service.dart';
@@ -58,14 +60,17 @@ class NotificationContentResolver {
   final UserService _user;
   final ForumService _forum;
   final PollsService _polls;
+  final AnnouncementService _announcements;
 
   NotificationContentResolver({
     required UserService user,
     required ForumService forum,
     required PollsService polls,
+    required AnnouncementService announcements,
   }) : _user = user,
        _forum = forum,
-       _polls = polls;
+       _polls = polls,
+       _announcements = announcements;
 
   /// Bereitet [item] vollständig auf. Wirft nie — bei Fehlern wird auf
   /// die generalisierten Fallback-Texte zurückgefallen.
@@ -85,6 +90,7 @@ class NotificationContentResolver {
       'forum_upvote' => _resolveForumUpvote(item, route),
       'story_post' => _resolveStoryPost(item, route),
       'direct_message' => _resolveDirectMessage(item, route),
+      'announcement' => _resolveAnnouncement(item, route),
       'poll_invite' => _resolvePollInvite(item, route),
       'poll_counter_proposal' => _resolvePollCounterProposal(item, route),
       'poll_finalized' => _resolvePollFinalized(item, route),
@@ -291,6 +297,36 @@ class NotificationContentResolver {
     return ResolvedNotificationContent(
       title: NotificationTypeLabel.title(item.type),
       body: '$authorName hat eine neue Story veröffentlicht',
+      route: route,
+    );
+  }
+
+  /// `announcement`: Titel und Text der Ankündigung. Die API liefert beide
+  /// bereits mit (Regelfall); fehlen sie, wird die Ankündigung über ihre ID
+  /// aus `GET /announcements` nachgeladen.
+  Future<ResolvedNotificationContent> _resolveAnnouncement(
+    NotificationItem item,
+    String? route,
+  ) async {
+    final announcementId = item.identifierFor('announcement');
+    final announcement = await _attempt<Announcement>('announcement', () async {
+      if (announcementId == null) return null;
+      final list = await _announcements.listActive();
+      for (final entry in list) {
+        if (entry.id == announcementId) return entry;
+      }
+      return null;
+    });
+
+    if (announcement == null ||
+        announcement.title.isEmpty ||
+        announcement.text.isEmpty) {
+      return _fallback(item.type, route);
+    }
+
+    return ResolvedNotificationContent(
+      title: announcement.title,
+      body: announcement.text,
       route: route,
     );
   }

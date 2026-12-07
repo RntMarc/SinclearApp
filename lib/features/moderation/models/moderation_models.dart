@@ -71,6 +71,55 @@ enum ModerationRequestStatus {
   );
 }
 
+/// Lösch-Metadaten des gemeldeten Objekts (`deleteTarget`).
+///
+/// Wird nur vom Admin-Detailendpunkt geliefert. Der Client nutzt [path]
+/// direkt für den idempotenten `DELETE`-Aufruf und baut sich keine eigenen
+/// Pfade pro Objekttyp zusammen.
+class ModerationDeleteTarget {
+  const ModerationDeleteTarget({
+    required this.objectType,
+    required this.objectId,
+    required this.label,
+    this.exists = true,
+    this.deletable = false,
+    this.method,
+    this.path,
+    this.reason,
+  });
+
+  final String objectType;
+  final String objectId;
+  final String label;
+
+  /// Ob das Objekt noch existiert (`false` = bereits gelöscht).
+  final bool exists;
+  final bool deletable;
+
+  /// HTTP-Methode des Löschpfads (`DELETE`), `null` wenn nicht löschbar.
+  final String? method;
+
+  /// Vollständiger API-Pfad (z. B. `/admin-api/forums/<id>/posts/<id>`).
+  final String? path;
+
+  /// API-Grund, warum nicht löschbar (z. B. `user_account_deletion_not_supported`).
+  final String? reason;
+
+  static ModerationDeleteTarget? fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    return ModerationDeleteTarget(
+      objectType: raw['objectType'] as String? ?? '',
+      objectId: raw['objectId'] as String? ?? '',
+      label: raw['label'] as String? ?? '',
+      exists: raw['exists'] != false,
+      deletable: raw['deletable'] == true,
+      method: raw['method'] as String?,
+      path: raw['path'] as String?,
+      reason: raw['reason'] as String?,
+    );
+  }
+}
+
 /// Eine Moderations-Anfrage bzw. Meldung.
 class ModerationRequest {
   final String id;
@@ -86,6 +135,9 @@ class ModerationRequest {
   final String createdAt;
   final String updatedAt;
 
+  /// Lösch-Metadaten des gemeldeten Objekts. Nur im Admin-Detail gefüllt.
+  final ModerationDeleteTarget? deleteTarget;
+
   const ModerationRequest({
     required this.id,
     required this.userId,
@@ -99,6 +151,7 @@ class ModerationRequest {
     this.adminComment,
     required this.createdAt,
     required this.updatedAt,
+    this.deleteTarget,
   });
 
   factory ModerationRequest.fromJson(Map<String, dynamic> json) {
@@ -115,6 +168,7 @@ class ModerationRequest {
       adminComment: json['adminComment'] as String?,
       createdAt: json['createdAt'] as String,
       updatedAt: json['updatedAt'] as String,
+      deleteTarget: ModerationDeleteTarget.fromJson(json['deleteTarget']),
     );
   }
 }

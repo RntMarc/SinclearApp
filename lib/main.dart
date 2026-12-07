@@ -226,6 +226,7 @@ Future<void> _bootstrap() async {
     user: user,
     forum: forum,
     polls: polls,
+    announcements: announcements,
   );
   final pollingStore = PollingBackgroundStore();
   final notification = NotificationService(

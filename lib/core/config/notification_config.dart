@@ -25,7 +25,8 @@ import '../../features/notifications/models/notification_item.dart';
 /// Konversions-Typen (`standalone_event_converted_to_trip`,
 /// `trip_event_converted_to_standalone`) sowie die Umfrage-Typen
 /// `poll_invite`, `poll_counter_proposal`, `poll_finalized`,
-/// `poll_deadline_reminder`
+/// `poll_deadline_reminder` sowie der nicht abschaltbare Admin-Typ
+/// `announcement`
 /// (siehe API-Doku). Unbekannte Typen liefern generische Standardwerte,
 /// `route` gibt dann `null` zurück (Aufrufer öffnet die Inbox bzw. bis zu
 /// deren Umsetzung `/home`).
@@ -93,6 +94,7 @@ class NotificationTypeLabel {
       'forum_upvote' => _forumRoute(data),
       'story_post' => _storyRoute(data),
       'direct_message' => _directMessageRoute(data),
+      'announcement' => _announcementRoute(data),
       _ when _tripTypes.contains(type) => _tripRoute(data),
       _ when _standaloneEventTypes.contains(type) => _standaloneEventRoute(
         data,
@@ -113,6 +115,7 @@ class NotificationTypeLabel {
       'forum_upvote' => 'Neue Bewertung',
       'story_post' => 'Neue Story',
       'direct_message' => 'Neue Nachricht',
+      'announcement' => 'Neue Ankündigung',
       'trip_user_added' => 'Du wurdest zu einer Reise hinzugefügt',
       'trip_user_added_others' => 'Neuer Teilnehmer auf der Reise',
       'trip_event_added' => 'Neues Event auf der Reise',
@@ -175,6 +178,7 @@ class NotificationTypeLabel {
       'forum_upvote' => 'Jemand hat deinen Beitrag positiv bewertet.',
       'story_post' => 'Jemand hat eine neue Story veröffentlicht.',
       'direct_message' => 'Du hast eine neue Nachricht.',
+      'announcement' => 'Es gibt eine neue Ankündigung der Administration.',
       'trip_user_added' => 'Du wurdest zu einer Reise hinzugefügt.',
       'trip_user_added_others' =>
         'Ein neuer Teilnehmer wurde zur Reise hinzugefügt.',
@@ -237,6 +241,7 @@ class NotificationTypeLabel {
       'forum_upvote' => Icons.forum_rounded,
       'story_post' => Icons.auto_stories_rounded,
       'direct_message' => Icons.chat_rounded,
+      'announcement' => Icons.campaign_rounded,
       'trip_user_added' ||
       'trip_user_added_others' ||
       'trip_info_changed' => Icons.card_travel,
@@ -297,6 +302,15 @@ class NotificationTypeLabel {
     final storyId = _identifierFor(data, 'story');
     if (storyId == null) return null;
     return '/stories/$storyId';
+  }
+
+  /// `/home?ankuendigung={announcement}` — die Ankündigungs-ID ist bei
+  /// `announcement` Pflicht. Das Dashboard-Widget öffnet damit direkt die
+  /// Detailansicht der Meldung.
+  static String? _announcementRoute(List<NotificationRelation> data) {
+    final announcementId = _identifierFor(data, 'announcement');
+    if (announcementId == null) return null;
+    return '/home?ankuendigung=$announcementId';
   }
 
   /// `/chat/{conversation}` — die Konversations-ID ist bei

@@ -76,4 +76,35 @@ void main() {
       'OSM-ID oder OSM-Typ ungültig.',
     );
   });
+
+  test('adminErrorMessage deckt die neuen Admin-Codes ab', () {
+    const expected = {
+      'user_not_found': 'Nutzer ist nicht mehr vorhanden.',
+      'object_not_found':
+          'Das Objekt gehört nicht zum angegebenen Elternobjekt.',
+      'announcement_not_found': 'Ankündigung ist nicht mehr vorhanden.',
+      'title_required': 'Bitte einen Titel angeben.',
+      'text_required': 'Bitte einen Text angeben.',
+      'invalid_validity_window': '„Gültig bis" muss nach „gültig ab" liegen.',
+      'no_fields_to_update': 'Es gibt keine Änderungen zum Speichern.',
+    };
+    for (final entry in expected.entries) {
+      expect(
+        adminErrorMessage(ApiException(errorCode: entry.key, statusCode: 400)),
+        entry.value,
+      );
+    }
+  });
+
+  test('adminVisibilityLabel und Feldlabels sind gesetzt', () {
+    expect(adminVisibilityLabel(0), 'Nur ich');
+    expect(adminVisibilityLabel(1), 'Alle');
+    expect(adminVisibilityLabel(2), 'Enge Freunde');
+    expect(adminVisibilityLabel(9), 'Unbekannt');
+
+    expect(adminVisibilityFieldLabel('emailVisibility'), 'E-Mail');
+    expect(adminVisibilityFieldLabel('twitchVisibility'), 'Twitch');
+    expect(adminUserFieldLabel('signalNumber'), 'Signal');
+    expect(adminTokenGroupLabel('pushSubscriptions'), 'Push-Subscriptions');
+  });
 }

@@ -134,12 +134,17 @@ class AdminFilterChips extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.onChanged,
+    this.showCount = true,
     super.key,
   });
 
   final List<AdminFilterOption> options;
   final String selected;
   final ValueChanged<String> onChanged;
+
+  /// Zähler hinter dem Label ausblenden (z. B. wenn die API keine Counts
+  /// liefert).
+  final bool showCount;
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +163,9 @@ class AdminFilterChips extends StatelessWidget {
             Padding(
               padding: EdgeInsets.only(right: tokens.spaceSm),
               child: DesignChip(
-                label: '${option.label} (${option.count})',
+                label: showCount
+                    ? '${option.label} (${option.count})'
+                    : option.label,
                 selected: option.value == selected,
                 onTap: () => onChanged(option.value),
               ),
@@ -450,6 +457,97 @@ Future<T?> runAdminWrite<T>(
     final retryToken = await showAdminUnlockSheet(context);
     if (retryToken == null) return null;
     return action(retryToken);
+  }
+}
+
+/// Öffnet die Löschbestätigung für das gemeldete Objekt einer
+/// Moderations-Anfrage.
+///
+/// Rückgabe: optionaler Admin-Kommentar (leerer String erlaubt) oder `null`,
+/// wenn abgebrochen wurde.
+Future<String?> showAdminModerationDeleteSheet(
+  BuildContext context, {
+  required String label,
+}) {
+  return showDesignSheet<String>(
+    context: context,
+    child: _AdminModerationDeleteSheet(label: label),
+  );
+}
+
+class _AdminModerationDeleteSheet extends StatefulWidget {
+  const _AdminModerationDeleteSheet({required this.label});
+
+  final String label;
+
+  @override
+  State<_AdminModerationDeleteSheet> createState() =>
+      _AdminModerationDeleteSheetState();
+}
+
+class _AdminModerationDeleteSheetState
+    extends State<_AdminModerationDeleteSheet> {
+  final _commentController = TextEditingController();
+
+  @override
+  void dispose() {
+    _commentController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            '${widget.label} löschen',
+            style: DesignTextStyle.title,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceSm),
+          DesignText(
+            'Das Objekt wird endgültig gelöscht (protokolliert im Audit-Log) '
+            'und die Anfrage anschließend auf „Akzeptiert" gesetzt.',
+            style: DesignTextStyle.body,
+            color: tokens.textLow,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          DesignTextField(
+            hint: 'Antwort an den Nutzer (optional)',
+            controller: _commentController,
+            maxLines: 3,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          Row(
+            children: [
+              Expanded(
+                child: DesignButton(
+                  variant: DesignButtonVariant.outlined,
+                  label: 'Abbrechen',
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ),
+              SizedBox(width: tokens.spaceMd),
+              Expanded(
+                child: DesignButton(
+                  icon: Icons.delete_rounded,
+                  label: 'Löschen',
+                  onPressed: () =>
+                      Navigator.pop(context, _commentController.text.trim()),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
 

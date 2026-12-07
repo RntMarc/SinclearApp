@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -126,10 +129,34 @@ class AnnouncementsWidgetSpec extends DashboardWidgetSpec {
   @override
   void onRowTap(BuildContext context, DashboardRow row) {
     final announcement = (row as AnnouncementRow).announcement;
-    showDesignSheet<void>(
-      context: context,
-      child: _AnnouncementDetails(announcement: announcement),
+    unawaited(showAnnouncementSheet(context, announcement));
+  }
+}
+
+/// Öffnet die Detailansicht einer Ankündigung und markiert die zugehörige
+/// Benachrichtigung als gelesen (Dashboard-Tap und Notification-Deep-Link).
+Future<void> showAnnouncementSheet(
+  BuildContext context,
+  Announcement announcement,
+) async {
+  unawaited(_markAnnouncementRead(context, announcement.id));
+  await showDesignSheet<void>(
+    context: context,
+    child: _AnnouncementDetails(announcement: announcement),
+  );
+}
+
+Future<void> _markAnnouncementRead(BuildContext context, String id) async {
+  final scope = AppScope.of(context);
+  final ids = scope.notification.unreadIdsForAnnouncement(id);
+  if (ids.isEmpty) return;
+  try {
+    await scope.notification.markRead(
+      ids,
+      token: await scope.auth.getAccessToken(),
     );
+  } catch (_) {
+    // Der nächste refreshUnread()-Zyklus räumt den Zustand auf.
   }
 }
 

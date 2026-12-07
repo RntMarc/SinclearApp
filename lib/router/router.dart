@@ -3,10 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../features/auth/services/auth_service.dart';
 import '../features/admin/screens/admin_hub_screen.dart';
+import '../features/admin/screens/admin_announcements_screen.dart';
 import '../features/admin/screens/admin_moderation_detail_screen.dart';
 import '../features/admin/screens/admin_moderation_screen.dart';
 import '../features/admin/screens/admin_submission_detail_screen.dart';
 import '../features/admin/screens/admin_submissions_screen.dart';
+import '../features/admin/screens/admin_user_detail_screen.dart';
+import '../features/admin/screens/admin_users_screen.dart';
 import '../features/welcome/welcome_screen.dart';
 import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/verify_screen.dart';
@@ -162,7 +165,9 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
         routes: [
           GoRoute(
             path: '/home',
-            builder: (context, state) => const HomeScreen(),
+            builder: (context, state) => HomeScreen(
+              announcementId: state.uri.queryParameters['ankuendigung'],
+            ),
           ),
           GoRoute(
             path: '/kalender',
@@ -595,6 +600,21 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
                 ),
               ),
             ],
+          ),
+          GoRoute(
+            path: 'nutzer',
+            builder: (context, state) => const AdminUsersScreen(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (context, state) =>
+                    AdminUserDetailScreen(id: state.pathParameters['id']!),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'ankuendigungen',
+            builder: (context, state) => const AdminAnnouncementsScreen(),
           ),
         ],
       ),

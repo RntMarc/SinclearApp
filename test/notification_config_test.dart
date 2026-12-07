@@ -1162,4 +1162,47 @@ void main() {
       }
     });
   });
+
+  group('NotificationTypeLabel Ankündigungen', () {
+    const announcementData = [
+      NotificationRelation(
+        relation: 'announcement',
+        object: 'Announcement',
+        identifier: 'ann-1',
+      ),
+      NotificationRelation(
+        relation: 'created_by',
+        object: 'User',
+        identifier: 'user-admin',
+      ),
+    ];
+
+    test('route öffnet das Dashboard mit der Ankündigungs-ID', () {
+      expect(
+        NotificationTypeLabel.route('announcement', announcementData),
+        '/home?ankuendigung=ann-1',
+      );
+    });
+
+    test('route ohne announcement-Relation ist null', () {
+      expect(NotificationTypeLabel.route('announcement', const []), isNull);
+    });
+
+    test('Titel, Text und Icon sind gesetzt', () {
+      expect(NotificationTypeLabel.title('announcement'), 'Neue Ankündigung');
+      expect(
+        NotificationTypeLabel.fallbackBody('announcement'),
+        'Es gibt eine neue Ankündigung der Administration.',
+      );
+      expect(
+        NotificationTypeLabel.icon('announcement'),
+        Icons.campaign_rounded,
+      );
+    });
+
+    test('Typ ist nicht konfigurierbar (keine Preferenz-Kategorie)', () {
+      expect(NotificationTypeLabel.category('announcement'), isNull);
+      expect(NotificationTypeLabel.customDataKey('announcement'), isNull);
+    });
+  });
 }

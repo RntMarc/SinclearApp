@@ -24,6 +24,10 @@ const CONTENT_BY_TYPE = {
     title: 'Neue Story',
     body: 'Jemand hat eine neue Story veröffentlicht.',
   },
+  announcement: {
+    title: 'Neue Ankündigung',
+    body: 'Es gibt eine neue Ankündigung der Administration.',
+  },
   direct_message: {
     title: 'Neue Nachricht',
     body: 'Du hast eine neue Nachricht.',
@@ -236,6 +240,10 @@ function resolveRoute(type, data) {
   if (type === 'story_post') {
     const storyId = relationId(data, 'story');
     if (storyId) return `/stories/${storyId}`;
+  }
+  if (type === 'announcement') {
+    const announcementId = relationId(data, 'announcement');
+    if (announcementId) return `/home?ankuendigung=${announcementId}`;
   }
   if (type === 'direct_message') {
     const conversationId = relationId(data, 'conversation');

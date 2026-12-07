@@ -388,6 +388,32 @@ void main() {
       expect(service.hasUnreadForumContent, isFalse);
     });
 
+    test('unreadIdsForAnnouncement finds announcement notifications', () async {
+      mockApi.responses.add({
+        'notifications': [
+          {
+            'id': 'a1',
+            'type': 'announcement',
+            'data': [
+              {
+                'relation': 'announcement',
+                'object': 'Announcement',
+                'identifier': 'ann1',
+              },
+            ],
+            'createdAt': '2026-12-07 09:00:00',
+          },
+        ],
+      });
+
+      service.startPolling(getToken: () async => 'test-token');
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      expect(service.unreadIdsForAnnouncement('ann1'), ['a1']);
+      expect(service.unreadIdsForAnnouncement('ann2'), isEmpty);
+      expect(service.hasUnreadForumContent, isFalse);
+    });
+
     test('clear empties the registry', () async {
       mockApi.responses.add({
         'notifications': [

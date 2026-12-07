@@ -15,11 +15,36 @@ enum AnnouncementSeverity {
   }
 }
 
+/// Anzeige-Status einer Ankündigung (nur Admin-Sicht).
+enum AnnouncementState {
+  active,
+  scheduled,
+  expired,
+  inactive;
+
+  static AnnouncementState fromApi(String? value) {
+    return switch (value) {
+      'active' => AnnouncementState.active,
+      'scheduled' => AnnouncementState.scheduled,
+      'expired' => AnnouncementState.expired,
+      _ => AnnouncementState.inactive,
+    };
+  }
+
+  String get label => switch (this) {
+    AnnouncementState.active => 'Aktiv',
+    AnnouncementState.scheduled => 'Geplant',
+    AnnouncementState.expired => 'Abgelaufen',
+    AnnouncementState.inactive => 'Inaktiv',
+  };
+}
+
 /// Eine Admin-Ankündigung aus `GET /announcements`.
 ///
-/// Der Client rendert nur; verwaltet wird ausschließlich im Admin-Bereich der
-/// API. `validFrom`/`validUntil` sind UTC-Instants; die API liefert bereits
-/// nur aktuell gültige Meldungen.
+/// Der Client rendert die öffentlichen Meldungen im Dashboard; verwaltet
+/// werden sie im Admin-Bereich (`/admin-api/announcements`).
+/// `validFrom`/`validUntil` sind UTC-Instants; die API liefert am
+/// Lese-Endpoint bereits nur aktuell gültige Meldungen.
 class Announcement {
   const Announcement({
     required this.id,
@@ -30,6 +55,9 @@ class Announcement {
     this.linkLabel,
     this.validFrom,
     this.validUntil,
+    this.isActive = true,
+    this.state = AnnouncementState.active,
+    this.notifiedAt,
   });
 
   final String id;
@@ -40,6 +68,12 @@ class Announcement {
   final String? linkLabel;
   final DateTime? validFrom;
   final DateTime? validUntil;
+  final bool isActive;
+  final AnnouncementState state;
+
+  /// Zeitpunkt der Notification-Zustellung; `null` = ausstehend oder
+  /// dauerhaft unterdrückt (nur Admin-Sicht).
+  final DateTime? notifiedAt;
 
   factory Announcement.fromJson(Map<String, dynamic> json) {
     return Announcement(
@@ -51,6 +85,9 @@ class Announcement {
       linkLabel: _nonEmpty(json['linkLabel'] as String?),
       validFrom: _parseInstant(json['validFrom'] as String?),
       validUntil: _parseInstant(json['validUntil'] as String?),
+      isActive: json['isActive'] != false,
+      state: AnnouncementState.fromApi(json['state'] as String?),
+      notifiedAt: _parseInstant(json['notifiedAt'] as String?),
     );
   }
 

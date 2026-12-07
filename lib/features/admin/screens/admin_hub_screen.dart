@@ -9,8 +9,10 @@ import '../../../design/widgets/composite/design_stat_tile.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../../announcements/models/announcement.dart';
 import '../admin_helpers.dart';
 import '../models/admin_models.dart';
+import '../services/admin_service.dart';
 import '../widgets/admin_widgets.dart';
 
 /// Startseite des Admin-Bereichs: Arbeitszahlen, Entsperr-Status und die
@@ -25,6 +27,8 @@ class AdminHubScreen extends StatefulWidget {
 class _AdminHubScreenState extends State<AdminHubScreen> {
   bool _hasLoaded = false;
   String? _error;
+  int? _userTotal;
+  int? _activeAnnouncements;
 
   @override
   void didChangeDependencies() {
@@ -37,11 +41,34 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
 
   Future<void> _load() async {
     setState(() => _error = null);
+    final admin = AppScope.of(context).admin;
     try {
-      await AppScope.of(context).admin.refreshWorkCounts();
+      await admin.refreshWorkCounts();
     } catch (error) {
+      if (mounted) setState(() => _error = adminErrorMessage(error));
+    }
+    await _loadModuleCounts(admin);
+  }
+
+  /// Zähler für die beiden neuen Module. Fehler bleiben stumm — die Kacheln
+  /// funktionieren auch ohne Zahl.
+  Future<void> _loadModuleCounts(AdminService admin) async {
+    try {
+      final results = await Future.wait([
+        admin.users(limit: 1),
+        admin.adminAnnouncements(),
+      ]);
       if (!mounted) return;
-      setState(() => _error = adminErrorMessage(error));
+      final users = results[0] as AdminUserListResponse;
+      final announcements = results[1] as List<Announcement>;
+      setState(() {
+        _userTotal = users.meta.total;
+        _activeAnnouncements = announcements
+            .where((a) => a.state == AnnouncementState.active)
+            .length;
+      });
+    } catch (_) {
+      // Ohne Zähler bleibt die Kachel nutzbar.
     }
   }
 
@@ -137,6 +164,22 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                   countLabel: 'in Prüfung',
                   onTap: () => context.push('/admin/einreichungen'),
                 ),
+                _AdminModuleCard(
+                  icon: Icons.people_alt_rounded,
+                  title: 'Nutzer',
+                  subtitle: 'Profile, Einstellungen und Token-Metadaten',
+                  count: _userTotal,
+                  countLabel: 'registriert',
+                  onTap: () => context.push('/admin/nutzer'),
+                ),
+                _AdminModuleCard(
+                  icon: Icons.campaign_rounded,
+                  title: 'Ankündigungen',
+                  subtitle: 'Meldungen für das Dashboard verwalten',
+                  count: _activeAnnouncements,
+                  countLabel: 'aktiv',
+                  onTap: () => context.push('/admin/ankuendigungen'),
+                ),
               ],
             );
           },
@@ -151,16 +194,16 @@ class _AdminModuleCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
-    required this.count,
-    required this.countLabel,
+    this.count,
+    this.countLabel,
     required this.onTap,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
-  final int count;
-  final String countLabel;
+  final int? count;
+  final String? countLabel;
   final VoidCallback onTap;
 
   @override
@@ -207,24 +250,27 @@ class _AdminModuleCard extends StatelessWidget {
             ),
           ),
           SizedBox(width: tokens.spaceSm),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              DesignText(
-                '$count',
-                style: DesignTextStyle.subtitle,
-                color: count > 0 ? tokens.warning : tokens.textLow,
-                linkify: false,
-              ),
-              DesignText(
-                countLabel,
-                style: DesignTextStyle.label,
-                color: tokens.textLow,
-                linkify: false,
-              ),
-            ],
-          ),
-          SizedBox(width: tokens.spaceSm),
+          if (count != null) ...[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                DesignText(
+                  '$count',
+                  style: DesignTextStyle.subtitle,
+                  color: count! > 0 ? tokens.warning : tokens.textLow,
+                  linkify: false,
+                ),
+                if (countLabel != null)
+                  DesignText(
+                    countLabel!,
+                    style: DesignTextStyle.label,
+                    color: tokens.textLow,
+                    linkify: false,
+                  ),
+              ],
+            ),
+            SizedBox(width: tokens.spaceSm),
+          ],
           Icon(Icons.chevron_right_rounded, size: 20, color: tokens.textLow),
         ],
       ),

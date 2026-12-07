@@ -35,6 +35,7 @@ class _AdminModerationDetailScreenState
   ModerationRequest? _request;
   bool _loading = true;
   bool _saving = false;
+  bool _deleting = false;
   String? _error;
   String _status = ModerationRequestStatus.unread.apiValue;
   bool _hasLoaded = false;
@@ -129,6 +130,66 @@ class _AdminModerationDetailScreenState
     );
   }
 
+  /// Löscht das gemeldete Objekt über den von der API gelieferten Pfad und
+  /// setzt die Anfrage anschließend mit demselben Step-up-Token auf
+  /// „Akzeptiert".
+  Future<void> _deleteObject() async {
+    final request = _request;
+    final target = request?.deleteTarget;
+    final path = target?.path;
+    if (request == null ||
+        target == null ||
+        !target.deletable ||
+        path == null) {
+      return;
+    }
+
+    final comment = await showAdminModerationDeleteSheet(
+      context,
+      label: target.label.isEmpty ? request.objectType.label : target.label,
+    );
+    if (comment == null || !mounted) return;
+
+    final admin = AppScope.of(context).admin;
+    setState(() {
+      _deleting = true;
+      _error = null;
+    });
+    try {
+      final updated = await runAdminWrite(context, (token) async {
+        await admin.deleteModerationTarget(path, stepUpToken: token);
+        return admin.updateModerationRequest(
+          request.id,
+          status: ModerationRequestStatus.accepted,
+          adminComment: comment,
+          stepUpToken: token,
+        );
+      });
+      if (!mounted) return;
+      if (updated == null) {
+        setState(() => _deleting = false);
+        return;
+      }
+      setState(() {
+        _request = updated;
+        _status = updated.status.apiValue;
+        _commentController.text = updated.adminComment ?? '';
+        _deleting = false;
+      });
+      unawaited(admin.refreshWorkCountsSilently());
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Objekt gelöscht, Anfrage akzeptiert.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _deleting = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(adminErrorMessage(error))));
+      await _load();
+    }
+  }
+
   Widget _buildBody() {
     final tokens = DesignTheme.of(context);
     if (_loading) {
@@ -162,6 +223,7 @@ class _AdminModerationDetailScreenState
       request.objectType.apiValue,
       request.objectId,
     );
+    final deleteTarget = request.deleteTarget;
 
     return ListView(
       padding: EdgeInsets.only(bottom: tokens.spaceXl),
@@ -291,15 +353,43 @@ class _AdminModerationDetailScreenState
                 overflow: TextOverflow.ellipsis,
                 linkify: false,
               ),
+              if (deleteTarget != null) ...[
+                SizedBox(height: tokens.spaceSm),
+                AdminInfoRow(
+                  label: 'Zustand',
+                  value: deleteTarget.exists ? 'Vorhanden' : 'Bereits gelöscht',
+                ),
+                if (!deleteTarget.deletable)
+                  DesignText(
+                    deleteTarget.reason == 'user_account_deletion_not_supported'
+                        ? 'Kontolöschung ist über die Admin-API nicht möglich.'
+                        : 'Dieses Objekt kann nicht über die Admin-API gelöscht '
+                              'werden.',
+                    style: DesignTextStyle.label,
+                    color: tokens.warning,
+                    linkify: false,
+                  ),
+              ],
               SizedBox(height: tokens.spaceMd),
-              if (objectRoute != null)
+              if (deleteTarget != null &&
+                  deleteTarget.deletable &&
+                  deleteTarget.path != null)
+                DesignButton(
+                  variant: DesignButtonVariant.outlined,
+                  label: 'Gemeldetes Objekt löschen',
+                  icon: Icons.delete_rounded,
+                  loading: _deleting,
+                  onPressed: _deleting || _saving ? null : _deleteObject,
+                ),
+              if (objectRoute != null) ...[
+                SizedBox(height: tokens.spaceSm),
                 DesignButton(
                   variant: DesignButtonVariant.outlined,
                   label: 'Gemeldetes Objekt öffnen',
                   icon: Icons.open_in_new_rounded,
                   onPressed: () => context.push(objectRoute),
-                )
-              else
+                ),
+              ] else
                 DesignText(
                   'Für diesen Objekttyp ist kein direkter Sprung möglich.',
                   style: DesignTextStyle.label,

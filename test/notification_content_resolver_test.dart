@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sinclear_beyond/core/network/api_client.dart';
 import 'package:sinclear_beyond/core/storage/token_storage.dart';
+import 'package:sinclear_beyond/features/announcements/models/announcement.dart';
+import 'package:sinclear_beyond/features/announcements/services/announcement_service.dart';
 import 'package:sinclear_beyond/features/auth/services/auth_service.dart';
 import 'package:sinclear_beyond/features/forum/models/forum_models.dart';
 import 'package:sinclear_beyond/features/forum/services/forum_service.dart';
@@ -261,20 +263,37 @@ NotificationItem _directMessageItem() => NotificationItem(
   ],
 );
 
+/// Liefert die aktiven Ankündigungen aus [active]; wirft bei `null`.
+class _FakeAnnouncementService extends AnnouncementService {
+  _FakeAnnouncementService() : super(api: _dummyApi(), auth: _dummyAuth());
+
+  List<Announcement>? active;
+
+  @override
+  Future<List<Announcement>> listActive() async {
+    final list = active;
+    if (list == null) throw Exception('Nachladen fehlgeschlagen');
+    return list;
+  }
+}
+
 void main() {
   late _FakeUserService user;
   late _FakeForumService forum;
   late _FakePollsService polls;
+  late _FakeAnnouncementService announcements;
   late NotificationContentResolver resolver;
 
   setUp(() {
     user = _FakeUserService();
     forum = _FakeForumService();
     polls = _FakePollsService();
+    announcements = _FakeAnnouncementService();
     resolver = NotificationContentResolver(
       user: user,
       forum: forum,
       polls: polls,
+      announcements: announcements,
     );
   });
 
@@ -780,6 +799,55 @@ void main() {
       );
       expect(content.body, 'Du wurdest zu einer Umfrage eingeladen.');
       expect(content.route, '/umfragen/p1');
+    });
+  });
+
+  group('announcement', () {
+    NotificationItem item({String? relationId = 'a1'}) => NotificationItem(
+      id: 'n8',
+      type: 'announcement',
+      createdAt: DateTime.utc(2026, 12, 7, 9),
+      data: [
+        if (relationId != null)
+          NotificationRelation(
+            relation: 'announcement',
+            object: 'Announcement',
+            identifier: relationId,
+          ),
+      ],
+    );
+
+    test('lädt Titel und Text über die Ankündigungs-ID nach', () async {
+      announcements.active = const [
+        Announcement(
+          id: 'a1',
+          title: 'Wartung heute',
+          text: 'Die API ist ab 22 Uhr kurz offline.',
+        ),
+      ];
+
+      final content = await resolver.resolve(item());
+
+      expect(content.title, 'Wartung heute');
+      expect(content.body, 'Die API ist ab 22 Uhr kurz offline.');
+      expect(content.route, '/home?ankuendigung=a1');
+    });
+
+    test('Fallback, wenn die Ankündigung nicht mehr aktiv ist', () async {
+      announcements.active = const [];
+
+      final content = await resolver.resolve(item());
+
+      expect(content.title, 'Neue Ankündigung');
+      expect(content.body, 'Es gibt eine neue Ankündigung der Administration.');
+      expect(content.route, '/home?ankuendigung=a1');
+    });
+
+    test('ohne Relation: Fallback ohne Route', () async {
+      final content = await resolver.resolve(item(relationId: null));
+
+      expect(content.title, 'Neue Ankündigung');
+      expect(content.route, isNull);
     });
   });
 

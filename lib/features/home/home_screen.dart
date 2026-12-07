@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/di/app_scope.dart';
@@ -8,12 +11,14 @@ import '../../design/widgets/foundation/design_surface.dart';
 import '../../design/widgets/foundation/design_text.dart';
 import '../../design/widgets/primitives/design_fab.dart';
 import '../../design/widgets/primitives/press_scale.dart';
+import '../announcements/models/announcement.dart';
 import '../chat/widgets/chat_tab.dart';
 import '../stories/widgets/stories_bar.dart';
 import 'dashboard_controller.dart';
 import 'dashboard_widget.dart';
 import 'dashboard_widget_repository.dart';
 import 'dashboard_widget_view.dart';
+import 'widgets/announcements_widget.dart';
 
 /// Ab dieser Breite stehen Dashboard und Chat nebeneinander (Desktop),
 /// darunter wechseln sie über eine Tab-Leiste.
@@ -28,7 +33,11 @@ const double _desktopMaxWidth = 720;
 /// auf schmalen Bildschirmen über eine Tab-Leiste mit PageView. Der Chat-Tab
 /// trägt einen Unread-Zähler aus der Unread-Registry.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({this.announcementId, super.key});
+
+  /// Aus einem Deep Link (`/home?ankuendigung=<id>`) — öffnet nach dem ersten
+  /// Frame die Detailansicht dieser Ankündigung.
+  final String? announcementId;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -37,6 +46,58 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final PageController _pageController = PageController();
   int _tabIndex = 0;
+  bool _announcementHandled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleAnnouncementOpen(widget.announcementId);
+  }
+
+  @override
+  void didUpdateWidget(HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.announcementId != oldWidget.announcementId) {
+      _announcementHandled = false;
+      _scheduleAnnouncementOpen(widget.announcementId);
+    }
+  }
+
+  void _scheduleAnnouncementOpen(String? id) {
+    if (id == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_openAnnouncement(id));
+    });
+  }
+
+  /// Öffnet die per Deep Link angeforderte Ankündigung und räumt danach den
+  /// Query-Parameter auf, damit ein Rebuild das Sheet nicht erneut öffnet.
+  Future<void> _openAnnouncement(String id) async {
+    if (_announcementHandled || !mounted) return;
+    _announcementHandled = true;
+    try {
+      final list = await AppScope.of(context).announcements.listActive();
+      if (!mounted) return;
+      Announcement? match;
+      for (final announcement in list) {
+        if (announcement.id == id) {
+          match = announcement;
+          break;
+        }
+      }
+      if (match != null) {
+        await showAnnouncementSheet(context, match);
+      }
+    } catch (_) {
+      // Ohne Treffer bleibt es beim normalen Dashboard.
+    }
+    if (!mounted) return;
+    if (GoRouterState.of(
+      context,
+    ).uri.queryParameters.containsKey('ankuendigung')) {
+      context.go('/home');
+    }
+  }
 
   @override
   void dispose() {

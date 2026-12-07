@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:sinclear_beyond/core/network/api_client.dart';
 import 'package:sinclear_beyond/core/storage/token_storage.dart';
 import 'package:sinclear_beyond/features/admin/services/admin_service.dart';
+import 'package:sinclear_beyond/features/announcements/models/announcement.dart';
 import 'package:sinclear_beyond/features/auth/services/auth_service.dart';
 import 'package:sinclear_beyond/features/moderation/models/moderation_models.dart';
 
@@ -34,6 +36,99 @@ class _FakeApi extends ApiClient {
         'data': [],
         'meta': {'page': 1, 'limit': 1, 'total': 0, 'totalPages': 0},
         'counts': {'pending': 4},
+      };
+    }
+    if (path == '/admin-api/users') {
+      return {
+        'data': [
+          {
+            'id': 'user-1',
+            'email': 'a@example.org',
+            'displayName': 'Ada',
+            'image': null,
+            'isAdmin': true,
+            'createdAt': '2026-01-01T00:00:00Z',
+            'lastActiveAt': '2026-12-01T10:00:00Z',
+          },
+        ],
+        'meta': {'page': 1, 'limit': 20, 'total': 42, 'totalPages': 3},
+      };
+    }
+    if (path == '/admin-api/users/user-1') {
+      return {
+        'data': {
+          'id': 'user-1',
+          'email': 'a@example.org',
+          'displayName': 'Ada',
+          'image': null,
+          'discordId': '123',
+          'isAdmin': true,
+          'birthday': '1990-05-01',
+          'createdAt': '2026-01-01T00:00:00Z',
+          'activity': {
+            'lastActiveAt': '2026-12-01T10:00:00Z',
+            'lastActiveEndpoint': '/home',
+          },
+          'preferences': {
+            'language': 'de',
+            'emailVisibility': 0,
+            'birthdayVisibility': 2,
+            'syncAvatarFromDiscord': false,
+            'onboardingCompleted': true,
+          },
+          'social': {'instagramHandle': 'ada', 'blueskyHandle': null},
+          'contact': {'signalNumber': '+49123'},
+          'gameAccounts': [
+            {
+              'id': 'ga-1',
+              'game': 'minecraft',
+              'accountId': 'uuid-1',
+              'displayName': 'Ada',
+              'profile': {'level': 3},
+              'lastSyncedAt': '2026-12-01T09:00:00Z',
+            },
+          ],
+          'tokens': {
+            'refresh': {
+              'count': 2,
+              'items': [
+                {
+                  'id': 'rt-1',
+                  'familyId': 'fam-1',
+                  'createdAt': '2026-12-01T09:00:00Z',
+                },
+              ],
+            },
+            'pushSubscriptions': {'count': 0, 'items': []},
+          },
+        },
+      };
+    }
+    if (path == '/admin-api/announcements') {
+      return {
+        'data': [
+          {
+            'id': 'ann-1',
+            'title': 'Wartung',
+            'text': 'Kurz offline.',
+            'severity': 'warning',
+            'isActive': true,
+            'state': 'active',
+            'createdAt': '2026-12-07T08:00:00Z',
+            'updatedAt': '2026-12-07T08:00:00Z',
+            'notifiedAt': '2026-12-07T08:10:00Z',
+          },
+          {
+            'id': 'ann-2',
+            'title': 'Geplant',
+            'text': 'Später.',
+            'severity': 'info',
+            'isActive': true,
+            'state': 'scheduled',
+            'createdAt': '2026-12-07T08:00:00Z',
+            'updatedAt': '2026-12-07T08:00:00Z',
+          },
+        ],
       };
     }
     return {'data': <dynamic>[]};
@@ -85,6 +180,42 @@ class _FakeApi extends ApiClient {
       },
     };
   }
+
+  @override
+  Future<Map<String, dynamic>> put(
+    String path, {
+    Map<String, dynamic>? body,
+    String? token,
+  }) async {
+    paths.add('PUT $path');
+    lastToken = token;
+    lastBody = body;
+    return {
+      'data': {
+        'id': 'ann-1',
+        'title': 'Wartung',
+        'text': 'Kurz offline.',
+        'severity': 'warning',
+        'isActive': true,
+        'state': 'scheduled',
+        'createdAt': '2026-12-07T08:00:00Z',
+        'updatedAt': '2026-12-07T08:00:00Z',
+      },
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> delete(
+    String path, {
+    Map<String, dynamic>? body,
+    String? token,
+    bool parseResponse = false,
+  }) async {
+    paths.add('DELETE $path');
+    lastToken = token;
+    lastBody = body;
+    return <String, dynamic>{};
+  }
 }
 
 class _FakeAuth extends AuthService {
@@ -103,6 +234,8 @@ void main() {
   late _FakeApi api;
   late _FakeAuth auth;
   late AdminService admin;
+
+  setUpAll(tzdata.initializeTimeZones);
 
   setUp(() {
     api = _FakeApi();
@@ -168,6 +301,135 @@ void main() {
       'osmId': 123,
       'osmType': 'N',
       'adminNote': 'Ort bestätigt',
+    });
+  });
+
+  test(
+    'deleteModerationTarget nutzt den API-Pfad und den Step-up-Token',
+    () async {
+      await admin.deleteModerationTarget(
+        '/admin-api/forums/f1/posts/p1/comments/c1',
+        stepUpToken: 'admin-token',
+      );
+
+      expect(api.paths, ['DELETE /admin-api/forums/f1/posts/p1/comments/c1']);
+      expect(api.lastToken, 'admin-token');
+    },
+  );
+
+  group('users', () {
+    test('sendet Suche, Admin-Filter und Pagination', () async {
+      final response = await admin.users(
+        query: ' ada ',
+        isAdmin: true,
+        page: 2,
+        limit: 50,
+      );
+
+      expect(api.lastQuery, {
+        'q': 'ada',
+        'isAdmin': 'true',
+        'page': '2',
+        'limit': '50',
+      });
+      expect(response.data.single.displayName, 'Ada');
+      expect(response.meta.total, 42);
+    });
+
+    test('ohne Filter wird kein isAdmin-Parameter gesendet', () async {
+      await admin.users();
+
+      expect(api.lastQuery, {'page': '1', 'limit': '20'});
+    });
+
+    test('userDetail parst Preferences, Kontakt und Token-Gruppen', () async {
+      final detail = await admin.userDetail('user-1');
+
+      expect(detail.email, 'a@example.org');
+      expect(detail.isAdmin, isTrue);
+      expect(detail.birthday, '1990-05-01');
+      expect(detail.activity?.lastActiveEndpoint, '/home');
+      expect(detail.preferences.visibility, {
+        'emailVisibility': 0,
+        'birthdayVisibility': 2,
+      });
+      expect(detail.preferences.syncAvatarFromDiscord, isFalse);
+      expect(detail.social['instagramHandle'], 'ada');
+      expect(detail.contact['signalNumber'], '+49123');
+      expect(detail.gameAccounts.single.game, 'minecraft');
+      expect(detail.tokens['refresh']?.count, 2);
+      expect(detail.tokens['refresh']?.items.single['familyId'], 'fam-1');
+    });
+  });
+
+  group('Ankündigungen', () {
+    test('adminAnnouncements parst Status und Zustellzeitpunkt', () async {
+      final items = await admin.adminAnnouncements();
+
+      expect(items, hasLength(2));
+      expect(items.first.severity, AnnouncementSeverity.warning);
+      expect(items.first.state, AnnouncementState.active);
+      expect(items.first.notifiedAt, isNotNull);
+      expect(items.last.state, AnnouncementState.scheduled);
+      expect(items.last.notifiedAt, isNull);
+    });
+
+    test(
+      'createAnnouncement sendet RFC-3339-Zeitfenster und leere Links',
+      () async {
+        await admin.createAnnouncement(
+          title: ' Wartung ',
+          text: ' Kurz offline. ',
+          severity: AnnouncementSeverity.warning,
+          isActive: true,
+          timezone: 'Europe/Berlin',
+          linkUrl: '  ',
+          linkLabel: 'Mehr',
+          validFrom: DateTime.utc(2026, 12, 7, 9),
+          stepUpToken: 'admin-token',
+        );
+
+        expect(api.paths, ['POST /admin-api/announcements']);
+        expect(api.lastToken, 'admin-token');
+        expect(api.lastBody, {
+          'title': 'Wartung',
+          'text': 'Kurz offline.',
+          'severity': 'warning',
+          'isActive': true,
+          'linkUrl': null,
+          'linkLabel': null,
+          'validFrom': '2026-12-07T09:00:00+01:00',
+          'validUntil': null,
+        });
+      },
+    );
+
+    test('updateAnnouncement nutzt PUT mit Step-up-Token', () async {
+      final updated = await admin.updateAnnouncement(
+        'ann-1',
+        title: 'Wartung',
+        text: 'Kurz offline.',
+        severity: AnnouncementSeverity.info,
+        isActive: false,
+        timezone: 'UTC',
+        linkUrl: '/home',
+        linkLabel: 'Dashboard',
+        stepUpToken: 'admin-token',
+      );
+
+      expect(api.paths, ['PUT /admin-api/announcements/ann-1']);
+      expect(api.lastToken, 'admin-token');
+      expect(api.lastBody?['isActive'], isFalse);
+      expect(api.lastBody?['linkUrl'], '/home');
+      expect(api.lastBody?['linkLabel'], 'Dashboard');
+      expect(updated.id, 'ann-1');
+    });
+
+    test('deleteAnnouncement löscht mit Step-up-Token', () async {
+      await admin.deleteAnnouncement('ann-1', stepUpToken: 'admin-token');
+
+      expect(api.paths, ['DELETE /admin-api/announcements/ann-1']);
+      expect(api.lastToken, 'admin-token');
     });
   });
 }

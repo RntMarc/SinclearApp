@@ -39,6 +39,40 @@ void main() {
       expect(announcement.linkUrl, isNull);
     });
 
+    test('parst den Admin-Status und notifiedAt', () {
+      final active = Announcement.fromJson({
+        'id': 'a4',
+        'title': 'T',
+        'text': 'X',
+        'isActive': true,
+        'state': 'active',
+        'notifiedAt': '2026-12-07T09:10:00Z',
+      });
+      expect(active.isActive, isTrue);
+      expect(active.state, AnnouncementState.active);
+      expect(active.notifiedAt, DateTime.utc(2026, 12, 7, 9, 10));
+
+      final scheduled = Announcement.fromJson({
+        'id': 'a5',
+        'title': 'T',
+        'text': 'X',
+        'state': 'scheduled',
+      });
+      expect(scheduled.state, AnnouncementState.scheduled);
+      expect(scheduled.notifiedAt, isNull);
+      expect(scheduled.isActive, isTrue);
+
+      final inactive = Announcement.fromJson({
+        'id': 'a6',
+        'title': 'T',
+        'text': 'X',
+        'isActive': false,
+        'state': 'inactive',
+      });
+      expect(inactive.isActive, isFalse);
+      expect(inactive.state, AnnouncementState.inactive);
+    });
+
     test('Sichtbarkeit respektiert Zeitfenster', () {
       final announcement = Announcement.fromJson({
         'id': 'a3',

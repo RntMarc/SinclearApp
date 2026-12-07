@@ -126,4 +126,122 @@ void main() {
 
     expect(AdminStepUpToken.fromJson(const {}).isValid, isFalse);
   });
+
+  group('AdminUser / AdminUserListResponse', () {
+    test('parst Summary inklusive Zeitstempeln', () {
+      final response = AdminUserListResponse.fromJson({
+        'data': [
+          {
+            'id': 'user-1',
+            'email': 'a@example.org',
+            'displayName': 'Ada',
+            'image': 'https://example.org/a.png',
+            'isAdmin': true,
+            'createdAt': '2026-01-01T00:00:00Z',
+            'lastActiveAt': null,
+          },
+        ],
+        'meta': {'page': 1, 'limit': 20, 'total': 42, 'totalPages': 3},
+      });
+
+      final user = response.data.single;
+      expect(user.displayName, 'Ada');
+      expect(user.isAdmin, isTrue);
+      expect(user.image, isNotNull);
+      expect(user.createdAt, DateTime.utc(2026, 1, 1));
+      expect(user.lastActiveAt, isNull);
+      expect(response.meta.total, 42);
+      expect(response.meta.hasMore, isTrue);
+    });
+
+    test('fehlende Meta fällt auf eine einzelne Seite zurück', () {
+      final response = AdminUserListResponse.fromJson({
+        'data': [
+          {'id': 'u1', 'email': 'a@b.c', 'displayName': 'A', 'isAdmin': false},
+        ],
+      });
+      expect(response.meta.page, 1);
+      expect(response.meta.total, 1);
+      expect(response.meta.hasMore, isFalse);
+    });
+  });
+
+  group('AdminUserDetail', () {
+    Map<String, dynamic> detailJson() => {
+      'id': 'user-1',
+      'email': 'a@example.org',
+      'displayName': 'Ada',
+      'image': null,
+      'discordId': '123',
+      'isAdmin': true,
+      'birthday': '1990-05-01',
+      'createdAt': '2026-01-01T00:00:00Z',
+      'activity': {
+        'lastActiveAt': '2026-12-01T10:00:00Z',
+        'lastActiveEndpoint': '/home',
+      },
+      'preferences': {
+        'language': 'de',
+        'timezone': 'Europe/Berlin',
+        'syncAvatarFromDiscord': false,
+        'onboardingCompleted': true,
+        'emailVisibility': 0,
+        'twitchVisibility': 2,
+      },
+      'social': {'instagramHandle': 'ada', 'blueskyHandle': null},
+      'contact': {'matrixUser': '@ada:matrix.org'},
+      'gameAccounts': [
+        {
+          'id': 'ga-1',
+          'game': 'minecraft',
+          'accountId': 'uuid-1',
+          'displayName': 'Ada',
+          'profile': {'level': 3},
+        },
+      ],
+      'tokens': {
+        'refresh': {
+          'count': 3,
+          'items': [
+            {'id': 'rt-1', 'familyId': 'fam-1'},
+          ],
+        },
+        'pushSubscriptions': {'count': 0, 'items': []},
+      },
+    };
+
+    test('parst verschachtelte Gruppen und Visibility-Werte', () {
+      final detail = AdminUserDetail.fromJson(detailJson());
+
+      expect(detail.birthday, '1990-05-01');
+      expect(detail.activity?.lastActiveEndpoint, '/home');
+      expect(detail.preferences.timezone, 'Europe/Berlin');
+      expect(detail.preferences.syncAvatarFromDiscord, isFalse);
+      expect(detail.preferences.visibility, {
+        'emailVisibility': 0,
+        'twitchVisibility': 2,
+      });
+      expect(detail.social['instagramHandle'], 'ada');
+      expect(detail.contact['matrixUser'], '@ada:matrix.org');
+      expect(detail.gameAccounts.single.profile?['level'], 3);
+      expect(detail.tokens['refresh']?.count, 3);
+      expect(detail.tokens['refresh']?.items, hasLength(1));
+      expect(detail.tokens['pushSubscriptions']?.items, isEmpty);
+    });
+
+    test('fehlende optionale Gruppen bleiben leer', () {
+      final detail = AdminUserDetail.fromJson({
+        'id': 'u1',
+        'email': 'a@b.c',
+        'displayName': 'A',
+      });
+
+      expect(detail.activity, isNull);
+      expect(detail.preferences.visibility, isEmpty);
+      expect(detail.social, isEmpty);
+      expect(detail.contact, isEmpty);
+      expect(detail.gameAccounts, isEmpty);
+      expect(detail.tokens, isEmpty);
+    });
+  });
 }
