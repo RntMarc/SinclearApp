@@ -10,6 +10,7 @@ import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_conversation_tile.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../models/chat_models.dart';
 import 'new_chat_sheet.dart';
 
 final _log = Logger('chat.ui');
@@ -64,6 +65,21 @@ class _ChatTabState extends State<ChatTab> {
     showDesignSheet(context: context, child: const NewChatSheet());
   }
 
+  /// Vorschau der letzten Nachricht; Bildnachrichten zeigen statt eines
+  /// leeren Textes ein Bild-Label (mit Bildunterschrift, wenn vorhanden).
+  static String? _previewText(ChatMessageSummary? summary) {
+    if (summary == null) return null;
+    if (summary.deleted) return 'Nachricht gelöscht';
+    final hasImages = summary.type == 'image' && summary.attachmentCount > 0;
+    if (!hasImages) return summary.content;
+    final label = summary.content.isNotEmpty
+        ? summary.content
+        : (summary.attachmentCount == 1
+              ? 'Bild'
+              : '${summary.attachmentCount} Bilder');
+    return '📷 $label';
+  }
+
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
@@ -105,10 +121,7 @@ class _ChatTabState extends State<ChatTab> {
                           return DesignConversationTile(
                             name: displayName,
                             avatarUrl: other?.avatar ?? conversation.image,
-                            lastMessage:
-                                conversation.lastMessage?.deleted == true
-                                ? 'Nachricht gelöscht'
-                                : conversation.lastMessage?.content,
+                            lastMessage: _previewText(conversation.lastMessage),
                             lastMessageAt: conversation.lastMessage?.createdAt,
                             unreadCount: conversation.unreadCount,
                             isTyping: typing,

@@ -16,6 +16,12 @@ class _MockApiClient extends ApiClient {
   final List<Map<String, String?>?> calledQueryParams = [];
   final List<Map<String, dynamic>?> calledBodies = [];
 
+  /// Wird der nächste POST hiermit belegt, wirft er statt zu antworten.
+  Object? postException;
+
+  /// Hält den nächsten POST an, bis der Completer abgeschlossen wird.
+  Completer<void>? postGate;
+
   _MockApiClient() : super(baseUrl: 'http://localhost');
 
   @override
@@ -38,8 +44,14 @@ class _MockApiClient extends ApiClient {
   }) async {
     calledPaths.add(path);
     calledBodies.add(body);
+    final error = postException;
+    if (error != null) {
+      postException = null;
+      throw error;
+    }
+    await postGate?.future;
     if (responses.isNotEmpty) return responses.removeAt(0);
-    return {'data': {}};
+    return {'data': <String, dynamic>{}};
   }
 
   @override
@@ -638,10 +650,7 @@ void main() {
     expect(call.clientId, isNotEmpty);
     expect(call.replyToMessageId, isNull);
     // Kein REST-Send mehr.
-    expect(
-      api.calledPaths.where((p) => p.endsWith('/messages')),
-      isEmpty,
-    );
+    expect(api.calledPaths.where((p) => p.endsWith('/messages')), isEmpty);
   });
 
   test('sendMessage überträgt replyToMessageId', () async {
@@ -979,5 +988,140 @@ void main() {
 
     expect(service.conversations.single.type, 'group');
     expect(service.conversations.single.memberCount, 4);
+  });
+
+  group('sendImageMessage', () {
+    Map<String, dynamic> imageMessage({
+      String id = 'm9',
+      String? clientId,
+      String caption = '',
+      int attachmentCount = 2,
+    }) => {
+      'id': id,
+      'seq': 9,
+      'conversationId': 'convA',
+      'senderId': 'u1',
+      'sender': {'id': 'u1', 'displayName': 'Ich', 'avatar': null},
+      'type': 'image',
+      'content': caption,
+      'attachments': [
+        for (var i = 0; i < attachmentCount; i++)
+          {
+            'id': 'a$i',
+            'kind': 'image',
+            'image': 'AAAA',
+            'mimeType': 'image/jpeg',
+            'width': 100,
+            'height': 100,
+            'sizeBytes': 3,
+            'position': i,
+          },
+      ],
+      'payload': null,
+      'clientId': clientId,
+      'replyToMessageId': null,
+      'replyTo': null,
+      'editedAt': null,
+      'deleted': false,
+      'reactions': const [],
+      'createdAt': '2026-08-16 10:05:00',
+    };
+
+    test('postet Anhänge via REST, zeigt Pending und ersetzt sie', () async {
+      api.responses.add({
+        'data': [_conversationJson('convA', lastContent: 'Alt')],
+      });
+      await service.refreshConversations();
+
+      final pendingClientIds = <String>[];
+      api.responses.add({'data': imageMessage(clientId: 'c-1')});
+      final future = service.sendImageMessage(
+        'convA',
+        images: const ['AAA', 'BBB'],
+        caption: 'Schau mal',
+      );
+      pendingClientIds.addAll(
+        service.pendingMessagesOf('convA').map((p) => p.clientId),
+      );
+      final pendingDuringRequest = service.pendingMessagesOf('convA');
+      expect(pendingDuringRequest, hasLength(1));
+      expect(pendingDuringRequest.single.images, ['AAA', 'BBB']);
+      expect(pendingDuringRequest.single.content, 'Schau mal');
+
+      final message = await future;
+
+      expect(api.calledPaths.last, '/chat/conversations/convA/messages');
+      final body = api.calledBodies.last!;
+      expect(body['clientId'], pendingClientIds.single);
+      expect(body['content'], 'Schau mal');
+      expect((body['attachments'] as List), hasLength(2));
+      expect((body['attachments'] as List).first, {
+        'kind': 'image',
+        'image': 'AAA',
+      });
+      expect(body.containsKey('replyToMessageId'), isFalse);
+
+      expect(message.isImage, isTrue);
+      expect(service.pendingMessagesOf('convA'), isEmpty);
+      expect(service.messagesOf('convA')?.single.id, 'm9');
+      final preview = service.conversations.first.lastMessage!;
+      expect(preview.type, 'image');
+      expect(preview.attachmentCount, 2);
+    });
+
+    test('überträgt replyToMessageId', () async {
+      api.responses.add({'data': imageMessage(clientId: 'c-1')});
+      await service.sendImageMessage(
+        'convA',
+        images: const ['AAA'],
+        replyToMessageId: 'p1',
+      );
+
+      expect(api.calledBodies.last!['replyToMessageId'], 'p1');
+    });
+
+    test(
+      'entfernt die Pending-Bubble bei Fehlern und reicht sie weiter',
+      () async {
+        api.postException = const ApiException(
+          errorCode: 'image_too_large',
+          statusCode: 400,
+        );
+
+        final future = service.sendImageMessage('convA', images: const ['AAA']);
+        expect(service.pendingMessagesOf('convA'), hasLength(1));
+
+        await expectLater(future, throwsA(isA<ApiException>()));
+        expect(service.pendingMessagesOf('convA'), isEmpty);
+      },
+    );
+
+    test(
+      'message_created-Event mit clientId ersetzt die Pending-Bubble',
+      () async {
+        final gate = Completer<void>();
+        api.postGate = gate;
+        final future = service.sendImageMessage('convA', images: const ['AAA']);
+        final clientId = service.pendingMessagesOf('convA').single.clientId;
+
+        centrifugo.emit(
+          CentrifugoEvent(
+            conversationId: 'convA',
+            data: {
+              'type': 'message_created',
+              'message': imageMessage(clientId: clientId),
+            },
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(service.pendingMessagesOf('convA'), isEmpty);
+        expect(service.messagesOf('convA')?.single.attachments, hasLength(2));
+
+        api.responses.add({'data': imageMessage(clientId: clientId)});
+        gate.complete();
+        await future;
+      },
+    );
   });
 }

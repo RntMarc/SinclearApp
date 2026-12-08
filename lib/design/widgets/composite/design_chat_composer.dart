@@ -1,14 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/image/image_provider_helper.dart';
 import '../../theme/design_theme.dart';
 import '../foundation/design_text.dart';
 import '../primitives/design_icon_button.dart';
+import '../primitives/press_scale.dart';
 
 /// Eingabefeld am unteren Rand einer Chat-Konversation.
 ///
 /// Mehrzeilige Texteingabe (max. 2000 Zeichen, serverseitiges Limit) mit
-/// Senden-Button. Während [sending] wird ein Ladeindikator gezeigt und das
-/// Senden gesperrt, bis der Server geantwortet hat.
+/// Senden-Button und optionalem Anhang-Button. Während [sending] wird ein
+/// Ladeindikator gezeigt und das Senden gesperrt, bis der Server geantwortet
+/// hat.
+///
+/// **Bild-Anhänge:** [attachments] erscheinen als Vorschau-Leiste über dem
+/// Eingabefeld (einzeln entfernbar über [onRemoveAttachment]); [onAttach]
+/// öffnet die Auswahl im Feature (Galerie/Kamera). Solange ein Anhang
+/// vorliegt, darf der Text leer sein (Bild ohne Bildunterschrift).
 ///
 /// **Edit-Modus:** Wird [editInitialText] gesetzt, wechselt der Composer
 /// in den Bearbeitungsmodus — der Text wird vorausgefüllt, ein Label mit
@@ -44,11 +52,30 @@ class DesignChatComposer extends StatefulWidget {
   /// Antwort-Modus: gekürzter Text der zitierten Nachricht.
   final String? replySnippet;
 
+  /// Antwort-Modus: Anzahl der Anhänge der zitierten Nachricht (0 = keine).
+  /// Zeigt ein Bild-Symbol im Banner.
+  final int replyAttachmentCount;
+
   /// Antwort-Modus: wird beim Abbrechen der Antwort aufgerufen.
   final VoidCallback? onCancelReply;
 
   /// Wird bei jeder Texteingabe aufgerufen (z. B. für Tippindikator).
   final VoidCallback? onTyping;
+
+  /// Angehängte, noch nicht gesendete Bilder als `data:`-URI (Base64).
+  final List<DesignComposerImage> attachments;
+
+  /// Wird mit dem Index des zu entfernenden Anhangs aufgerufen.
+  final ValueChanged<int>? onRemoveAttachment;
+
+  /// Öffnet die Bildauswahl; `null` blendet den Anhang-Button aus.
+  final VoidCallback? onAttach;
+
+  /// Obergrenze der Anhänge (Senden-Button bleibt bis dahin aktiv).
+  final int maxAttachments;
+
+  /// Erlaubt leeres Senden ohne Anhänge (z. B. Bildunterschrift entfernen).
+  final bool allowEmptySend;
 
   const DesignChatComposer({
     this.hintText = 'Nachricht schreiben...',
@@ -59,13 +86,27 @@ class DesignChatComposer extends StatefulWidget {
     this.onCancelEdit,
     this.replySenderName,
     this.replySnippet,
+    this.replyAttachmentCount = 0,
     this.onCancelReply,
     this.onTyping,
+    this.attachments = const [],
+    this.onRemoveAttachment,
+    this.onAttach,
+    this.maxAttachments = 5,
+    this.allowEmptySend = false,
     super.key,
   });
 
   @override
   State<DesignChatComposer> createState() => _DesignChatComposerState();
+}
+
+/// Model-freies Vorschaubild in der Anhang-Leiste des Composer.
+class DesignComposerImage {
+  /// `data:`-URI (Base64) des komprimierten Bildes.
+  final String source;
+
+  const DesignComposerImage({required this.source});
 }
 
 class _DesignChatComposerState extends State<DesignChatComposer> {
@@ -83,6 +124,11 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
   bool get _isEditing => widget.editInitialText != null;
 
   bool get _busy => _submitting || widget.sending;
+
+  /// Text darf leer sein, wenn Anhänge vorliegen oder der Parent es erlaubt
+  /// (Bildnachricht mit leerer Bildunterschrift bearbeiten).
+  bool get _canSendEmpty =>
+      widget.attachments.isNotEmpty || widget.allowEmptySend;
 
   @override
   void initState() {
@@ -132,7 +178,8 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
 
   Future<void> _send() async {
     final text = _controller.text.trim();
-    if (text.isEmpty || _busy) return;
+    if (_busy) return;
+    if (text.isEmpty && !_canSendEmpty) return;
     final wasEditing = _isEditing;
     setState(() => _submitting = true);
     try {
@@ -158,13 +205,21 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
             label: widget.editLabel ?? 'Nachricht bearbeiten',
             onCancel: _busy ? null : widget.onCancelEdit,
           )
-        else if (widget.replySnippet != null)
+        else if (widget.replySnippet != null || widget.replyAttachmentCount > 0)
           _ComposerBanner(
-            icon: Icons.reply_rounded,
+            icon: widget.replyAttachmentCount > 0
+                ? Icons.image_rounded
+                : Icons.reply_rounded,
             label:
                 'Antwort an '
                 '${widget.replySenderName?.isNotEmpty == true ? widget.replySenderName : 'Nachricht'}',
-            snippet: widget.replySnippet,
+            snippet: widget.replySnippet?.isNotEmpty == true
+                ? widget.replySnippet
+                : (widget.replyAttachmentCount > 0
+                      ? (widget.replyAttachmentCount == 1
+                            ? 'Bild'
+                            : '${widget.replyAttachmentCount} Bilder')
+                      : widget.replySnippet),
             onCancel: _busy ? null : widget.onCancelReply,
           ),
         Container(
@@ -173,51 +228,158 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
             borderRadius: BorderRadius.circular(tokens.radiusLg),
           ),
           padding: EdgeInsets.all(tokens.spaceMd),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: TextField(
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    textCapitalization: TextCapitalization.sentences,
-                    maxLines: null,
-                    maxLength: _maxLength,
-                    style: tokens.bodyStyle(tokens.textHigh),
-                    decoration: InputDecoration(
-                      hintText: widget.hintText,
-                      hintStyle: tokens.bodyStyle(tokens.textLow),
-                      border: InputBorder.none,
-                      isCollapsed: true,
-                      counterText: '',
+              if (widget.attachments.isNotEmpty && !_isEditing)
+                Padding(
+                  padding: EdgeInsets.only(bottom: tokens.spaceSm),
+                  child: SizedBox(
+                    height: _attachmentSize,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: widget.attachments.length,
+                      separatorBuilder: (_, _) =>
+                          SizedBox(width: tokens.spaceXs),
+                      itemBuilder: (context, index) => _AttachmentThumb(
+                        source: widget.attachments[index].source,
+                        onRemove: _busy || widget.onRemoveAttachment == null
+                            ? null
+                            : () => widget.onRemoveAttachment!(index),
+                      ),
                     ),
-                    onChanged: (_) => widget.onTyping?.call(),
-                    onSubmitted: (_) => _send(),
                   ),
                 ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (widget.onAttach != null && !_isEditing)
+                    Padding(
+                      padding: EdgeInsets.only(right: tokens.spaceXs),
+                      child: Opacity(
+                        opacity:
+                            _busy ||
+                                widget.attachments.length >=
+                                    widget.maxAttachments
+                            ? 0.4
+                            : 1,
+                        child: DesignIconButton(
+                          icon: Icons.add_photo_alternate_rounded,
+                          onPressed:
+                              _busy ||
+                                  widget.attachments.length >=
+                                      widget.maxAttachments
+                              ? null
+                              : widget.onAttach,
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: TextField(
+                        controller: _controller,
+                        focusNode: _focusNode,
+                        textCapitalization: TextCapitalization.sentences,
+                        maxLines: null,
+                        maxLength: _maxLength,
+                        style: tokens.bodyStyle(tokens.textHigh),
+                        decoration: InputDecoration(
+                          hintText: widget.hintText,
+                          hintStyle: tokens.bodyStyle(tokens.textLow),
+                          border: InputBorder.none,
+                          isCollapsed: true,
+                          counterText: '',
+                        ),
+                        onChanged: (_) => widget.onTyping?.call(),
+                        onSubmitted: (_) => _send(),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: tokens.spaceSm),
+                  if (_busy)
+                    SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: tokens.primary,
+                      ),
+                    )
+                  else
+                    DesignIconButton(
+                      icon: _isEditing
+                          ? Icons.check_rounded
+                          : Icons.send_rounded,
+                      tinted: true,
+                      onPressed: _send,
+                    ),
+                ],
               ),
-              SizedBox(width: tokens.spaceSm),
-              if (_busy)
-                SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: tokens.primary,
-                  ),
-                )
-              else
-                DesignIconButton(
-                  icon: _isEditing ? Icons.check_rounded : Icons.send_rounded,
-                  tinted: true,
-                  onPressed: _send,
-                ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Kantenlänge der Anhang-Vorschau im Composer.
+const double _attachmentSize = 64;
+
+/// Einzelne Vorschau eines noch nicht gesendeten Bildes mit Entfernen-Badge.
+class _AttachmentThumb extends StatelessWidget {
+  final String source;
+
+  /// `null` deaktiviert das Entfernen (z. B. während gesendet wird).
+  final VoidCallback? onRemove;
+
+  const _AttachmentThumb({required this.source, this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final provider = resolveImageProvider(source);
+    return SizedBox(
+      width: _attachmentSize,
+      height: _attachmentSize,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(tokens.radiusMd),
+              child: provider == null
+                  ? ColoredBox(color: tokens.surfaceVariant)
+                  : Image(image: provider, fit: BoxFit.cover),
+            ),
+          ),
+          if (onRemove != null)
+            Positioned(
+              top: 2,
+              right: 2,
+              child: Semantics(
+                button: true,
+                label: 'Bild entfernen',
+                child: PressScale(
+                  onTap: onRemove,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: tokens.surface.withValues(alpha: 0.9),
+                    ),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 14,
+                      color: tokens.textHigh,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -442,24 +442,39 @@ Design-Tokens bekommt.
 - **`DesignMessageBubble`** (`composite`) – Chat-Sprechblase (eigene rechts,
   fremde links) aus Token-Palette + `DesignText`. Zeigt optional Absendername
   (Gruppen), Link-Vorschau, Bearbeitet-Hinweis, Zeitstempel und Lesestatus.
+  **Bild-Anhänge:** modellfreie `DesignMessageImage`-Liste (`source` als
+  Base64 oder `data:`-URI inkl. Low-Data-Vorschau, `width`/`height`) wird über
+  dem Text gerendert: ein Bild in voller Blasenbreite (Seitenverhältnis auf
+  0.8–1.9 geklemmt, max. 320 px hoch), 2–5 als Raster aus 150-px-Kacheln
+  (`Wrap`). `onImageTap(index)` öffnet den Vollbild-Viewer im Feature;
+  `pending` dimmt die Bilder und legt einen Spinner darüber (optimistisch
+  gesendete Nachricht). Bild ohne Bildunterschrift erzeugt keine leere
+  Textzeile; `replyAttachmentCount > 0` zeigt ein Bild-Symbol im Zitat.
   **Reaktionen:** model-freie `DesignReaction`-Liste (`emoji`, `count`,
-  `selected`) wird als `Wrap` aus `DesignChip` unter der Blase gezeigt;
+  `selected`) wird als `Wrap` aus `DesignChip` unter der Blase gezeigt,
   `onReactionTap(emoji)` toggelt die eigene Reaktion, `selected` hebt sie
   hervor. Feature-Ebene mappt `MessageReaction` → `DesignReaction`.
   **Antwort-Zitat:** Über dem Text rendert die Blase optional ein antippbares
   Zitat (`replySenderName`, `replySnippet`, `replyDeleted`) mit Akzentbalken,
   Absender und max. zwei Zeilen (`onReplyTap` springt zur Originalnachricht).
   `highlighted` hebt die Blase kurz als Sprungziel hervor (Akzentrahmen).
-- **`DesignChatComposer`** (`composite`) – Eingabefeld mit Edit- und
-  Antwort-Modus. Im Antwort-Modus (`replySenderName`, `replySnippet`,
-  `onCancelReply`) erscheint ein Banner über dem Feld (analog Edit-Banner,
-  beide Modi sind exklusiv). `onSend` liefert `Future<bool>`: nur bei Erfolg
-  wird das Feld geleert, bei einem Fehlschlag bleiben Text, Modus und Banner
-  stehen (erneutes Senden möglich). Beim Verlassen des Edit-Modus – Speichern
-  wie Abbrechen – kehrt der vorherige Entwurf ins Feld zurück, damit der
-  bearbeitete Text nicht versehentlich als neue Nachricht gesendet wird.
-  Während des Sendens ersetzt ein Spinner den Senden-Button, die
-  Abbrechen-Buttons der Banner sind sichtbar deaktiviert.
+- **`DesignChatComposer`** (`composite`) – Eingabefeld mit Edit-, Antwort- und
+  Anhang-Modus. Im Antwort-Modus (`replySenderName`, `replySnippet`,
+  `replyAttachmentCount`, `onCancelReply`) erscheint ein Banner über dem Feld
+  (analog Edit-Banner, beide Modi sind exklusiv; bei reinen Bildnachrichten
+  zeigt das Banner Bild-Symbol und `Bild`/`n Bilder`). `onSend` liefert
+  `Future<bool>`: nur bei Erfolg wird das Feld geleert, bei einem Fehlschlag
+  bleiben Text, Modus und Banner stehen (erneutes Senden möglich). Beim
+  Verlassen des Edit-Modus – Speichern wie Abbrechen – kehrt der vorherige
+  Entwurf ins Feld zurück, damit der bearbeitete Text nicht versehentlich als
+  neue Nachricht gesendet wird. Während des Sendens ersetzt ein Spinner den
+  Senden-Button, die Abbrechen-Buttons der Banner sind sichtbar deaktiviert.
+  **Bild-Anhänge:** `attachments` (model-freie `DesignComposerImage` mit
+  `data:`-URI) erscheinen als 64-px-Vorschau-Leiste über dem Feld, einzeln
+  entfernbar über `onRemoveAttachment(index)`; `onAttach` blendet den
+  Anhang-Button ein (ausgeblendet im Edit-Modus, deaktiviert ab
+  `maxAttachments`). Solange ein Anhang vorliegt – oder `allowEmptySend` gesetzt
+  ist (Bildunterschrift leeren) – darf der Text leer sein.
 - **`DesignPollCard`** (`composite`) – Modell-freier Listeneintrag einer
   Umfrage aus `DesignCard` + `DesignText` + `DesignBadge`: Typ-Label/Icon,
   Titel, Ersteller/Frist, Status; `pulseColor` für ungelesene Umfragen und

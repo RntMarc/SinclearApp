@@ -226,7 +226,10 @@ class ApiClient {
     final response = await _send(
       'PUT',
       uri,
-      headers: _headers(token: token, lowData: networkQuality?.lowData ?? false),
+      headers: _headers(
+        token: token,
+        lowData: networkQuality?.lowData ?? false,
+      ),
       body: encodedBody,
     );
     if (kDebugMode) {
@@ -271,7 +274,10 @@ class ApiClient {
     final response = await _send(
       'PATCH',
       uri,
-      headers: _headers(token: token, lowData: networkQuality?.lowData ?? false),
+      headers: _headers(
+        token: token,
+        lowData: networkQuality?.lowData ?? false,
+      ),
       body: encodedBody,
     );
     if (kDebugMode) {
@@ -297,7 +303,10 @@ class ApiClient {
         final response = await _send(
           'DELETE',
           uri,
-          headers: _headers(token: token, lowData: networkQuality?.lowData ?? false),
+          headers: _headers(
+            token: token,
+            lowData: networkQuality?.lowData ?? false,
+          ),
           body: encodedBody,
         );
         if (kDebugMode) {
@@ -331,6 +340,25 @@ class ApiClient {
   /// Bildes (`GET /media/{hash}`). `null`, wenn nicht vorhanden.
   Future<String?> fullImage(String hash, {String? token}) async {
     final data = await get('/media/$hash', token: token);
+    final inner = data['data'];
+    if (inner is Map && inner['image'] is String) {
+      return inner['image'] as String;
+    }
+    return null;
+  }
+
+  /// Original eines Chat-Anhangs (`GET /chat/attachments/{id}/full`).
+  ///
+  /// Der Endpoint liefert immer die volle Qualität (auch im Low-Data-Modus)
+  /// und ist dauerhaft privat cachebar.
+  Future<String?> chatAttachmentFull(
+    String attachmentId, {
+    String? token,
+  }) async {
+    final data = await get(
+      '/chat/attachments/$attachmentId/full',
+      token: token,
+    );
     final inner = data['data'];
     if (inner is Map && inner['image'] is String) {
       return inner['image'] as String;

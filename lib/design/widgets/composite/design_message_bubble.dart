@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/image/image_provider_helper.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../theme/design_theme.dart';
 import '../foundation/design_text.dart';
@@ -21,14 +22,38 @@ class DesignReaction {
   });
 }
 
+/// Model-freies Bild einer Chat-Nachricht für [DesignMessageBubble].
+///
+/// [source] ist das Original als Base64 oder ein `data:`-URI (auch die
+/// Low-Data-Vorschau); beide Formen löst [resolveImageProvider] auf.
+class DesignMessageImage {
+  final String source;
+  final double width;
+  final double height;
+
+  const DesignMessageImage({
+    required this.source,
+    this.width = 0,
+    this.height = 0,
+  });
+
+  /// Seitenverhältnis für die Einzelbild-Darstellung; 1 ohne Maße.
+  double get aspectRatio => width > 0 && height > 0 ? width / height : 1.0;
+}
+
+/// Kantenlänge einer Kachel im Bild-Raster (2–5 Bilder).
+const double _gridTile = 150;
+
 /// Chat-Sprachblase, die eine einzelne Nachricht darstellt.
 ///
 /// Eigene Nachrichten liegen rechts (Primärfarbe), fremde links
 /// (Oberflächenfarbe). Gelöschte Nachrichten zeigen einen Platzhalter.
 /// [linkPreview] (z. B. eine URL-Vorschau) wird unter dem Text gerendert.
-/// In Gruppenchats kann [senderName] gesetzt werden, um den Absendernamen
-/// über dem Text anzuzeigen (bei eigenen Nachrichten wird er weggelassen).
-/// [reactions] werden als Chip-Reihe unter der Blase gezeigt.
+/// [images] werden über dem Text als Raster gezeigt (1 Bild in voller Breite,
+/// 2–5 als quadratisches Raster); [onImageTap] liefert den Index für einen
+/// Vollbild-Viewer. In Gruppenchats kann [senderName] gesetzt werden, um den
+/// Absendernamen über dem Text anzuzeigen (bei eigenen Nachrichten wird er
+/// weggelassen). [reactions] werden als Chip-Reihe unter der Blase gezeigt.
 class DesignMessageBubble extends StatelessWidget {
   /// Anzeigetext; bei [deleted] wird ein Platzhalter gezeigt.
   final String text;
@@ -63,6 +88,10 @@ class DesignMessageBubble extends StatelessWidget {
   /// Gekürzter Text der zitierten Nachricht (leer/`null` ohne Antwort).
   final String? replySnippet;
 
+  /// Anzahl der Anhänge der zitierten Nachricht (0 = keine); zeigt ein
+  /// Bild-Symbol im Zitat.
+  final int replyAttachmentCount;
+
   /// `true`, wenn die zitierte Nachricht gelöscht wurde.
   final bool replyDeleted;
 
@@ -71,6 +100,16 @@ class DesignMessageBubble extends StatelessWidget {
 
   /// Hebt die Blase kurz hervor (z. B. als Sprungziel).
   final bool highlighted;
+
+  /// Bild-Anhänge, als Raster über dem Text gerendert (max. 5).
+  final List<DesignMessageImage> images;
+
+  /// Wird mit dem Index des angetippten Bildes aufgerufen.
+  final ValueChanged<int>? onImageTap;
+
+  /// `true`, während die Nachricht noch zum Server unterwegs ist: Bilder
+  /// werden abgedunkelt und ein Spinner liegt darüber.
+  final bool pending;
 
   /// Aggregierte Reaktionen, unter der Blase als Chips gezeigt.
   final List<DesignReaction> reactions;
@@ -91,9 +130,13 @@ class DesignMessageBubble extends StatelessWidget {
     this.senderName,
     this.replySenderName,
     this.replySnippet,
+    this.replyAttachmentCount = 0,
     this.replyDeleted = false,
     this.onReplyTap,
     this.highlighted = false,
+    this.images = const [],
+    this.onImageTap,
+    this.pending = false,
     this.reactions = const [],
     this.onReactionTap,
     super.key,
@@ -108,7 +151,12 @@ class DesignMessageBubble extends StatelessWidget {
     final textColor = isOwn
         ? tokens.textOnPrimary.withValues(alpha: 0.85)
         : tokens.textHigh;
-    final snippet = replyDeleted ? 'Nachricht gelöscht' : (replySnippet ?? '');
+    final hasImages = replyAttachmentCount > 0 && !replyDeleted;
+    final snippet = replyDeleted
+        ? 'Nachricht gelöscht'
+        : (replySnippet?.trim().isNotEmpty == true
+              ? replySnippet!
+              : (hasImages ? _attachmentLabel(replyAttachmentCount) : ''));
     final sender = replySenderName;
 
     return Padding(
@@ -141,14 +189,33 @@ class DesignMessageBubble extends StatelessWidget {
                               style: DesignTextStyle.label,
                               color: nameColor,
                             ),
-                          DesignText(
-                            snippet,
-                            style: DesignTextStyle.label,
-                            color: replyDeleted
-                                ? textColor.withValues(alpha: 0.7)
-                                : textColor,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (hasImages)
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    right: tokens.spaceXs,
+                                    top: 1,
+                                  ),
+                                  child: Icon(
+                                    Icons.image_rounded,
+                                    size: 14,
+                                    color: textColor,
+                                  ),
+                                ),
+                              Expanded(
+                                child: DesignText(
+                                  snippet,
+                                  style: DesignTextStyle.label,
+                                  color: replyDeleted
+                                      ? textColor.withValues(alpha: 0.7)
+                                      : textColor,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -160,6 +227,76 @@ class DesignMessageBubble extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  static String _attachmentLabel(int count) =>
+      count == 1 ? 'Bild' : '$count Bilder';
+
+  /// Bild-Raster: ein Bild in voller Breite, 2–5 als quadratisches Raster.
+  Widget _buildImages(DesignTokens tokens) {
+    final gap = tokens.spaceXs;
+
+    Widget tile(int index) {
+      final provider = resolveImageProvider(images[index].source);
+      return GestureDetector(
+        onTap: onImageTap == null ? null : () => onImageTap!(index),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(tokens.radiusMd),
+          child: provider == null
+              ? ColoredBox(
+                  color: tokens.textHigh.withValues(alpha: 0.08),
+                  child: Center(
+                    child: Icon(
+                      Icons.broken_image_rounded,
+                      size: 22,
+                      color: isOwn ? tokens.textOnPrimary : tokens.textLow,
+                    ),
+                  ),
+                )
+              : Image(
+                  image: provider,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                ),
+        ),
+      );
+    }
+
+    final content = images.length == 1
+        ? ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 320),
+            child: AspectRatio(
+              aspectRatio: images.first.aspectRatio.clamp(0.8, 1.9),
+              child: tile(0),
+            ),
+          )
+        : Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (var i = 0; i < images.length; i++)
+                SizedBox(width: _gridTile, height: _gridTile, child: tile(i)),
+            ],
+          );
+
+    if (!pending) return content;
+    return Stack(
+      children: [
+        Opacity(opacity: 0.6, child: content),
+        Positioned.fill(
+          child: Center(
+            child: SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: isOwn ? tokens.textOnPrimary : tokens.primary,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -219,12 +356,20 @@ class DesignMessageBubble extends StatelessWidget {
                     color: tokens.primary,
                   ),
                 ),
-              DesignText(
-                text,
-                style: DesignTextStyle.body,
-                color: fg,
-                linkColor: isOwn ? tokens.textOnPrimary : null,
-              ),
+              if (images.isNotEmpty)
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom: text.trim().isEmpty ? 0 : tokens.spaceXs,
+                  ),
+                  child: _buildImages(tokens),
+                ),
+              if (text.trim().isNotEmpty)
+                DesignText(
+                  text,
+                  style: DesignTextStyle.body,
+                  color: fg,
+                  linkColor: isOwn ? tokens.textOnPrimary : null,
+                ),
               if (edited)
                 Padding(
                   padding: EdgeInsets.only(top: tokens.spaceXs),

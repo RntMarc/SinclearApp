@@ -49,6 +49,11 @@ class HarnessState extends State<Harness> {
 }
 
 void main() {
+  const png =
+      'data:image/png;base64,'
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8'
+      'BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
   testWidgets('nach dem Speichern einer Bearbeitung ist das Feld leer', (
     tester,
   ) async {
@@ -146,4 +151,111 @@ void main() {
     await tester.pumpAndSettle();
     expect(fieldText(tester), '');
   });
+
+  testWidgets('Anhänge erlauben leeres Senden (Bild ohne Unterschrift)', (
+    tester,
+  ) async {
+    final sent = <String>[];
+    await tester.pumpWidget(
+      wrap(
+        DesignChatComposer(
+          onSend: (text) async {
+            sent.add(text);
+            return true;
+          },
+          attachments: const [DesignComposerImage(source: png)],
+        ),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+
+    expect(sent, ['']);
+  });
+
+  testWidgets('ohne Anhänge bleibt leeres Senden gesperrt', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      wrap(
+        DesignChatComposer(
+          onSend: (_) async {
+            calls++;
+            return true;
+          },
+        ),
+      ),
+    );
+
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+
+    expect(calls, 0);
+  });
+
+  testWidgets('Anhang-Leiste meldet den Index des entfernten Bildes', (
+    tester,
+  ) async {
+    int? removed;
+    await tester.pumpWidget(
+      wrap(
+        DesignChatComposer(
+          onSend: (_) async => true,
+          attachments: const [
+            DesignComposerImage(source: png),
+            DesignComposerImage(source: png),
+          ],
+          onRemoveAttachment: (index) => removed = index,
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.close_rounded), findsNWidgets(2));
+    await tester.tap(find.byIcon(Icons.close_rounded).last);
+    await tester.pump();
+
+    expect(removed, 1);
+  });
+
+  testWidgets('Anhang-Button erscheint nur außerhalb des Edit-Modus', (
+    tester,
+  ) async {
+    Widget composer({String? editing}) => DesignChatComposer(
+      onSend: (_) async => true,
+      onAttach: () {},
+      editInitialText: editing,
+    );
+
+    await tester.pumpWidget(wrap(composer()));
+    expect(find.byIcon(Icons.add_photo_alternate_rounded), findsOneWidget);
+
+    await tester.pumpWidget(wrap(composer(editing: 'Text')));
+    await tester.pump();
+    expect(find.byIcon(Icons.add_photo_alternate_rounded), findsNothing);
+  });
+
+  testWidgets(
+    'allowEmptySend erlaubt leeres Speichern einer Bildunterschrift',
+    (tester) async {
+      final sent = <String>[];
+      await tester.pumpWidget(
+        wrap(
+          DesignChatComposer(
+            onSend: (text) async {
+              sent.add(text);
+              return true;
+            },
+            editInitialText: '',
+            onCancelEdit: () {},
+            allowEmptySend: true,
+          ),
+        ),
+      );
+
+      await tester.tap(find.byIcon(Icons.check_rounded));
+      await tester.pumpAndSettle();
+
+      expect(sent, ['']);
+    },
+  );
 }

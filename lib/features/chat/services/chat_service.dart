@@ -59,6 +59,13 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
   final List<ChatConversation> _conversations = [];
   final Map<String, List<DirectMessage>> _messages = {};
 
+  /// Noch nicht vom Server bestätigte Bildnachrichten (optimistische Bubbles).
+  ///
+  /// ponytail: nur im Speicher – ein App-Neustart verliert die Bubble, die
+  /// API-Idempotenz (`clientId`) verhindert dabei aber doppelte Nachrichten.
+  /// Für Wiederaufnahme nach Neustart müsste der Entwurf persistiert werden.
+  final Map<String, List<PendingChatMessage>> _pending = {};
+
   /// Zeitpunkt des letzten erfolgreichen [refreshConversations].
   DateTime? _lastConversationsRefresh;
 
@@ -102,6 +109,13 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
     final list = _messages[conversationId];
     return list == null ? null : List.unmodifiable(list);
   }
+
+  /// Noch nicht bestätigte Bildnachrichten einer Konversation (optimistisch,
+  /// nur im Speicher).
+  List<PendingChatMessage> pendingMessagesOf(String conversationId) =>
+      List.unmodifiable(
+        _pending[conversationId] ?? const <PendingChatMessage>[],
+      );
 
   bool get syncing => false;
 
@@ -228,6 +242,11 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
           if (raw is Map<String, dynamic>) {
             final message = DirectMessage.fromJson(raw);
             final wasNew = _upsertMessage(event.conversationId, message);
+            // Der Broadcast kann den HTTP-Response des Senders überholen.
+            final clientId = message.clientId;
+            if (clientId != null) {
+              _removePending(event.conversationId, clientId);
+            }
             if (type == 'message_created') {
               _updatePreview(event.conversationId, message);
               if (wasNew) {
@@ -389,9 +408,8 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
           senderId: reply.senderId,
           sender: reply.sender,
           type: reply.type,
-          content: deleted
-              ? ''
-              : _truncateReply(content ?? reply.content),
+          content: deleted ? '' : _truncateReply(content ?? reply.content),
+          attachmentCount: reply.attachmentCount,
           deleted: deleted || reply.deleted,
         ),
       );
@@ -604,13 +622,15 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
     return list;
   }
 
-  /// Sendet eine Nachricht (optional als Antwort) über den Centrifugo-Kanal.
+  /// Sendet eine Textnachricht (optional als Antwort) über den
+  /// Centrifugo-Kanal.
   ///
-  /// Es gibt bewusst keinen REST-Sendepfad: Der Client publiziert über die
-  /// offene Subscription, der Publish-Proxy persistiert und broadcastet
-  /// `message_created` (inkl. Sender). Fehler (Validierung, Rate-Limit,
-  /// offline) werden nach oben gereicht. [replyToMessageId] referenziert die
-  /// beantwortete Nachricht.
+  /// Text läuft bewusst ohne REST: Der Client publiziert über die offene
+  /// Subscription, der Publish-Proxy persistiert und broadcastet
+  /// `message_created` (inkl. Sender). Bild-Anhänge gehen über
+  /// [sendImageMessage]. Fehler (Validierung, Rate-Limit, offline) werden
+  /// nach oben gereicht. [replyToMessageId] referenziert die beantwortete
+  /// Nachricht.
   Future<void> sendMessage(
     String conversationId,
     String content, {
@@ -628,6 +648,75 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
       content,
       replyToMessageId,
     );
+  }
+
+  /// Sendet eine Nachricht mit Bild-Anhängen über
+  /// `POST /chat/conversations/{id}/messages`.
+  ///
+  /// Bilder laufen bewusst **nicht** über den Centrifugo-Publish-Proxy (der
+  /// lehnt `attachments` ab und die Base64-Nutzlast würde Broadcast und
+  /// History sprengen): Die API persistiert, broadcastet und benachrichtigt
+  /// selbst. Die Nachricht erscheint sofort als optimistische Bubble
+  /// ([pendingMessagesOf]) und wird nach der Antwort per `id` ersetzt.
+  ///
+  /// [images] sind bereits komprimierte Bilder als Base64. [caption] ist
+  /// optional. Fehler werden nach oben gereicht; die Pending-Bubble wird dann
+  /// wieder entfernt.
+  Future<DirectMessage> sendImageMessage(
+    String conversationId, {
+    required List<String> images,
+    String caption = '',
+    String? replyToMessageId,
+  }) async {
+    final clientId = _generateClientId();
+    final text = caption.trim();
+    (_pending[conversationId] ??= []).add(
+      PendingChatMessage(
+        clientId: clientId,
+        conversationId: conversationId,
+        content: text,
+        images: List.unmodifiable(images),
+        replyToMessageId: replyToMessageId,
+        createdAt: _clock(),
+      ),
+    );
+    notifyListeners();
+
+    try {
+      final data = await _api.post(
+        '/chat/conversations/$conversationId/messages',
+        body: {
+          'clientId': clientId,
+          'attachments': [
+            for (final image in images) {'kind': 'image', 'image': image},
+          ],
+          if (text.isNotEmpty) 'content': text,
+          'replyToMessageId': ?replyToMessageId,
+        },
+        token: await _token(),
+      );
+      final message = DirectMessage.fromJson(
+        data['data'] as Map<String, dynamic>,
+      );
+      _removePending(conversationId, clientId);
+      _upsertMessage(conversationId, message);
+      _updatePreview(conversationId, message);
+      notifyListeners();
+      return message;
+    } catch (e, st) {
+      _log.warning('sendImageMessage($conversationId) failed', e, st);
+      _removePending(conversationId, clientId);
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// Entfernt eine Pending-Nachricht (Erfolg, Fehler oder Broadcast).
+  void _removePending(String conversationId, String clientId) {
+    final list = _pending[conversationId];
+    if (list == null) return;
+    list.removeWhere((p) => p.clientId == clientId);
+    if (list.isEmpty) _pending.remove(conversationId);
   }
 
   /// Stellt sicher, dass [messageId] im lokalen Puffer liegt, und lädt dafür
@@ -807,7 +896,11 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (add && !found) {
       result.add(
-        MessageReaction(emoji: emoji, count: 1, users: [ChatUser(id: userId)]),
+        MessageReaction(
+          emoji: emoji,
+          count: 1,
+          users: [ChatUser(id: userId)],
+        ),
       );
     }
     return result;
@@ -880,6 +973,8 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
         otherUser: c.otherUser,
         lastMessage: ChatMessageSummary(
           content: message.deleted ? '' : message.content,
+          type: message.type,
+          attachmentCount: message.deleted ? 0 : message.attachments.length,
           senderId: message.senderId,
           createdAt: message.createdAt,
           deleted: message.deleted,
@@ -918,6 +1013,7 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
     sender: old.sender,
     type: old.type,
     content: '',
+    attachments: const [],
     payload: null,
     clientId: old.clientId,
     replyToMessageId: old.replyToMessageId,

@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:logging/logging.dart';
 
 import '../../../core/di/app_scope.dart';
+import '../../../core/image/image_compressor.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/date_utils.dart' as app_date;
 import '../../../core/utils/url_helper.dart';
@@ -21,6 +24,7 @@ import '../../forum/widgets/og_preview_card.dart';
 import '../../moderation/models/moderation_models.dart';
 import '../../moderation/widgets/moderation_request_sheet.dart';
 import '../models/chat_models.dart';
+import 'chat_image_viewer.dart';
 
 final _log = Logger('chat.ui');
 
@@ -55,6 +59,9 @@ class _ConversationBodyState extends State<ConversationBody> {
   String? _highlightedMessageId;
   Timer? _highlightTimer;
   final Map<String, GlobalKey> _messageKeys = {};
+
+  /// Noch nicht gesendete Bilder als Base64 (bereits komprimiert).
+  final List<String> _pendingAttachments = [];
 
   @override
   void didChangeDependencies() {
@@ -154,26 +161,144 @@ class _ConversationBodyState extends State<ConversationBody> {
   // ─── Senden / Bearbeiten ──────────────────────────────────────────────
 
   /// Sendet eine neue Nachricht; `false`, wenn der Server sie ablehnt.
+  ///
+  /// Mit angehängten Bildern läuft der Versand über
+  /// `POST …/messages` (Base64), sonst wie bisher über den Centrifugo-Kanal.
   Future<bool> _send(String text) async {
     final scope = _scope;
     if (scope == null) return false;
     final replyTo = _replyTo;
+    final images = List<String>.of(_pendingAttachments);
     setState(() => _sending = true);
     try {
-      await scope.chat.sendMessage(
-        widget.conversationId,
-        text,
-        replyToMessageId: replyTo?.id,
-      );
+      if (images.isEmpty) {
+        await scope.chat.sendMessage(
+          widget.conversationId,
+          text,
+          replyToMessageId: replyTo?.id,
+        );
+      } else {
+        await scope.chat.sendImageMessage(
+          widget.conversationId,
+          images: images,
+          caption: text,
+          replyToMessageId: replyTo?.id,
+        );
+      }
       _maybeMarkRead();
-      if (mounted) setState(() => _replyTo = null);
+      if (mounted) {
+        setState(() {
+          _replyTo = null;
+          if (images.isNotEmpty) _pendingAttachments.clear();
+        });
+      }
       return true;
+    } on ApiException catch (e) {
+      _log.warning('Sending message failed', e);
+      if (mounted) _showError(_sendErrorMessage(e));
+      return false;
     } catch (e, st) {
       _log.warning('Sending message failed', e, st);
       if (mounted) _showError('Senden fehlgeschlagen. Bitte erneut versuchen.');
       return false;
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// Übersetzt die Fehlercodes des Bild-Versands in eine Meldung.
+  static String _sendErrorMessage(ApiException e) {
+    switch (e.errorCode) {
+      case 'too_many_attachments':
+        return 'Maximal $kMaxAttachments Bilder pro Nachricht.';
+      case 'image_too_large':
+      case 'image_dimensions_too_large':
+      case 'invalid_image':
+      case 'invalid_image_encoding':
+      case 'invalid_image_format':
+      case 'unsupported_image_format':
+      case 'invalid_attachment':
+      case 'invalid_attachment_type':
+        return 'Das Bild konnte nicht verarbeitet werden.';
+      case 'rate_limit_exceeded':
+        return 'Zu viele Nachrichten. Bitte kurz warten.';
+      case 'content_required':
+        return 'Bitte Text oder ein Bild hinzufügen.';
+      default:
+        return 'Senden fehlgeschlagen. Bitte erneut versuchen.';
+    }
+  }
+
+  /// Öffnet die Auswahl: Galerie (mehrfach) oder Kamera.
+  Future<void> _openAttachMenu() async {
+    final remaining = kMaxAttachments - _pendingAttachments.length;
+    if (remaining <= 0) {
+      _showError('Maximal $kMaxAttachments Bilder pro Nachricht.');
+      return;
+    }
+    final tokens = DesignTheme.of(context);
+    final source = await showDesignSheet<ImageSource>(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DesignListTile(
+            leading: Icon(Icons.photo_library_rounded, color: tokens.textHigh),
+            title: 'Galerie',
+            subtitle: 'Bis zu $remaining Bilder',
+            onTap: () => Navigator.pop(context, ImageSource.gallery),
+          ),
+          DesignListTile(
+            leading: Icon(Icons.photo_camera_rounded, color: tokens.textHigh),
+            title: 'Kamera',
+            onTap: () => Navigator.pop(context, ImageSource.camera),
+          ),
+        ],
+      ),
+    );
+    if (source == null) return;
+    await _pickImages(source);
+  }
+
+  /// Wählt Bilder, komprimiert sie auf die API-Grenzen (2000 px / 1 MB) und
+  /// hängt sie an die Nachricht an.
+  Future<void> _pickImages(ImageSource source) async {
+    final remaining = kMaxAttachments - _pendingAttachments.length;
+    if (remaining <= 0) return;
+    try {
+      final picker = ImagePicker();
+      final List<XFile> files;
+      if (source == ImageSource.camera) {
+        final shot = await picker.pickImage(source: ImageSource.camera);
+        files = shot == null ? const [] : [shot];
+      } else {
+        files = await picker.pickMultiImage();
+      }
+      if (files.isEmpty) return;
+      if (files.length > remaining) {
+        _showError('Maximal $kMaxAttachments Bilder pro Nachricht.');
+      }
+
+      final encoded = <String>[];
+      for (final file in files.take(remaining)) {
+        final bytes = await file.readAsBytes();
+        final compressed = compressImage(
+          bytes,
+          maxDimension: 2000,
+          maxBytes: 1024 * 1024,
+        );
+        if (compressed == null) continue;
+        encoded.add(base64Encode(compressed));
+      }
+      if (!mounted) return;
+      if (encoded.isEmpty) {
+        _showError('Das Bild konnte nicht verarbeitet werden.');
+        return;
+      }
+      setState(() => _pendingAttachments.addAll(encoded));
+    } catch (e, st) {
+      _log.warning('Picking chat images failed', e, st);
+      if (mounted) _showError('Bildauswahl fehlgeschlagen.');
     }
   }
 
@@ -467,7 +592,9 @@ class _ConversationBodyState extends State<ConversationBody> {
                   imageUrl: user.avatar,
                   name: user.displayName,
                 ),
-                title: user.displayName.isEmpty ? 'Unbekannt' : user.displayName,
+                title: user.displayName.isEmpty
+                    ? 'Unbekannt'
+                    : user.displayName,
                 subtitle: user.id == userId ? 'Das bist du' : null,
                 padding: EdgeInsets.symmetric(vertical: tokens.spaceXs),
               ),
@@ -487,9 +614,9 @@ class _ConversationBodyState extends State<ConversationBody> {
     if (scope == null) return;
 
     final loaded =
-        scope.chat.messagesOf(widget.conversationId)?.any(
-          (m) => m.id == messageId,
-        ) ??
+        scope.chat
+            .messagesOf(widget.conversationId)
+            ?.any((m) => m.id == messageId) ??
         false;
     if (!loaded) {
       try {
@@ -663,11 +790,15 @@ class _ConversationBodyState extends State<ConversationBody> {
     final allMessages = messages ?? const <DirectMessage>[];
     final otherLastReadSeq = conversation?.otherLastReadSeq ?? 0;
     final isGroup = conversation?.type == 'group';
+    final pending =
+        _scope?.chat.pendingMessagesOf(widget.conversationId) ??
+        const <PendingChatMessage>[];
+    final pendingCount = pending.length;
 
     return Column(
       children: [
         Expanded(
-          child: allMessages.isEmpty
+          child: allMessages.isEmpty && pendingCount == 0
               ? Center(
                   child: DesignText(
                     'Noch keine Nachrichten. Schreib die erste!',
@@ -682,11 +813,38 @@ class _ConversationBodyState extends State<ConversationBody> {
                     horizontal: tokens.spaceLg,
                     vertical: tokens.spaceMd,
                   ),
-                  itemCount: allMessages.length,
+                  itemCount: allMessages.length + pendingCount,
                   itemBuilder: (context, index) {
-                    final message = allMessages[allMessages.length - 1 - index];
+                    // Pending-Bilder liegen ganz unten (reverse: Index 0).
+                    if (index < pendingCount) {
+                      final p = pending[pendingCount - 1 - index];
+                      return Padding(
+                        padding: EdgeInsets.only(bottom: tokens.spaceMd),
+                        child: DesignMessageBubble(
+                          key: ValueKey('pending-${p.clientId}'),
+                          text: p.content,
+                          isOwn: true,
+                          pending: true,
+                          time: p.createdAt,
+                          images: [
+                            for (final image in p.images)
+                              DesignMessageImage(
+                                source: 'data:image/jpeg;base64,$image',
+                              ),
+                          ],
+                        ),
+                      );
+                    }
+                    final message =
+                        allMessages[allMessages.length -
+                            1 -
+                            (index - pendingCount)];
                     final isOwn = message.senderId == userId;
                     final reply = message.replyTo;
+                    final images = [
+                      for (final attachment in message.attachments)
+                        if (attachment.isImage) attachment,
+                    ];
                     return Padding(
                       padding: EdgeInsets.only(bottom: tokens.spaceMd),
                       child: DesignMessageBubble(
@@ -701,6 +859,21 @@ class _ConversationBodyState extends State<ConversationBody> {
                         edited: message.editedAt != null,
                         read: isOwn && message.seq <= otherLastReadSeq,
                         linkPreview: _linkPreview(message),
+                        images: [
+                          for (final attachment in images)
+                            DesignMessageImage(
+                              source: attachment.image ?? '',
+                              width: attachment.width.toDouble(),
+                              height: attachment.height.toDouble(),
+                            ),
+                        ],
+                        onImageTap: images.isEmpty
+                            ? null
+                            : (i) => ChatImageViewer.show(
+                                context,
+                                attachments: images,
+                                initialIndex: i,
+                              ),
                         onLongPress: _sending
                             ? null
                             : () => _showMessageActions(message),
@@ -712,6 +885,7 @@ class _ConversationBodyState extends State<ConversationBody> {
                               )
                             : null,
                         replySnippet: reply?.content,
+                        replyAttachmentCount: reply?.attachmentCount ?? 0,
                         replyDeleted: reply?.deleted ?? false,
                         onReplyTap: reply != null
                             ? () => _jumpToMessage(reply.id)
@@ -750,10 +924,19 @@ class _ConversationBodyState extends State<ConversationBody> {
             editInitialText: _editingMessage?.content,
             editLabel: _editingMessage != null ? 'Nachricht bearbeiten' : null,
             onCancelEdit: _editingMessage != null ? _cancelEdit : null,
+            attachments: [
+              for (final image in _pendingAttachments)
+                DesignComposerImage(source: 'data:image/jpeg;base64,$image'),
+            ],
+            onAttach: _editingMessage == null ? _openAttachMenu : null,
+            onRemoveAttachment: (index) =>
+                setState(() => _pendingAttachments.removeAt(index)),
+            allowEmptySend: _editingMessage?.hasAttachments ?? false,
             replySenderName: _replyTo != null
                 ? _senderLabel(_replyTo!.senderId, _replyTo!.sender.displayName)
                 : null,
             replySnippet: _replyTo?.content,
+            replyAttachmentCount: _replyTo?.attachments.length ?? 0,
             onCancelReply: _replyTo != null ? _cancelReply : null,
             onTyping: () {
               _scope?.chat.sendTyping(widget.conversationId);
