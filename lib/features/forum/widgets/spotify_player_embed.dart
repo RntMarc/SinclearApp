@@ -5,7 +5,12 @@ import '../../../core/utils/spotify_helper.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
 
+/// Spotify-Embed-Karte im Brand-Look.
+///
+/// Die Brand-Farbe `#1DB954` und die weißen Akzente sind die in `DESIGN.md`
+/// dokumentierte Ausnahme „Brand-Embeds".
 class SpotifyPlayerEmbed extends StatelessWidget {
   final SpotifyItem item;
   final String originalUrl;
@@ -68,7 +73,7 @@ class SpotifyPlayerEmbed extends StatelessWidget {
               ],
             ),
           ),
-          Divider(height: 1, color: tokens.border.withValues(alpha: 0.3)),
+          const DesignDivider(),
           Padding(
             padding: EdgeInsets.symmetric(
               horizontal: tokens.spaceLg,

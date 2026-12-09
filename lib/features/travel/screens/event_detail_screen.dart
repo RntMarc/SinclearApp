@@ -348,7 +348,6 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
   ) {
     final hasUrl = ticketUrl != null && ticketUrl.isNotEmpty;
     return DesignCard(
-      useGlass: false,
       onTap: hasUrl ? () => launchExternalUrl(ticketUrl) : null,
       margin: EdgeInsets.only(bottom: tokens.spaceSm),
       padding: EdgeInsets.all(tokens.spaceMd),
@@ -542,8 +541,11 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
           ? _service.removeStandaloneEventParticipant(eventId, userId)
           : _service.removeTripEventParticipant(tripId, eventId, userId),
       setRole: standalone
-          ? (userId, role) =>
-                _service.setStandaloneEventParticipantRole(eventId, userId, role)
+          ? (userId, role) => _service.setStandaloneEventParticipantRole(
+              eventId,
+              userId,
+              role,
+            )
           : null,
       loadCandidates: standalone || tripId == null
           ? null
@@ -790,7 +792,6 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
     final hasImg = t.image != null && resolveImageProvider(t.image) != null;
 
     return DesignCard(
-      useGlass: false,
       margin: EdgeInsets.only(bottom: tokens.spaceSm),
       padding: EdgeInsets.all(tokens.spaceMd),
       child: Column(

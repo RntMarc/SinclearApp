@@ -176,6 +176,7 @@ class ForumPostList extends StatelessWidget {
                   : context.go('/forum/$forumId/beitrag/${post.id}'),
               onVote: () => onVote(post),
               hasUnread: unreadPostIds.contains(post.id),
+              isAdmin: isAdmin,
               onDelete: (post.userId == currentUserId || isAdmin)
                   ? () => onDelete(post)
                   : null,

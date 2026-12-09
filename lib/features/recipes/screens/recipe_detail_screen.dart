@@ -6,6 +6,7 @@ import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
@@ -33,6 +34,8 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
 
   bool? _bookmarked;
   bool _bookmarkToggling = false;
+
+  int _tabIndex = 0;
 
   List<RecipeReview>? _reviews;
   bool _loadingReviews = false;
@@ -110,6 +113,10 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   }
 
   Future<void> _requestModeration() async {
+    if (!AppScope.of(context).auth.isLoggedIn) {
+      context.go('/login');
+      return;
+    }
     final recipe = _recipe;
     if (recipe == null) return;
     final isOwn =
@@ -129,7 +136,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       objectType: ModerationObjectType.recipeReview,
       objectId: review.id,
       objectName: 'Bewertung zu ${_recipe?.title ?? 'Rezept'}',
-      isOwn: false,
+      isOwn: review.userId == _currentUserId,
     );
   }
 
@@ -241,10 +248,10 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
           children: [
             DesignText(
               'Bewertung löschen',
-              style: DesignTextStyle.title,
+              style: DesignTextStyle.subtitle,
               color: tokens.textHigh,
             ),
-            SizedBox(height: tokens.spaceMd),
+            SizedBox(height: tokens.spaceLg),
             DesignText(
               'Wirklich löschen?',
               style: DesignTextStyle.body,
@@ -319,11 +326,11 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
                     onPressed: () =>
                         context.go('/rezepte/${widget.id}/bearbeiten'),
                   ),
-                DesignIconButton(
-                  icon: Icons.flag_rounded,
-                  onPressed: _requestModeration,
-                ),
               ],
+              DesignIconButton(
+                icon: Icons.flag_rounded,
+                onPressed: _requestModeration,
+              ),
             ],
           ),
           Expanded(child: _buildBody(tokens, guest)),
@@ -367,46 +374,41 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
 
     return RefreshIndicator(
       onRefresh: _load,
-      child: DefaultTabController(
-        length: 2,
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.only(right: tokens.spaceSm),
-              child: TabBar(
-                indicatorColor: tokens.primary,
-                labelColor: tokens.textHigh,
-                unselectedLabelColor: tokens.textLow,
-                labelStyle: tokens.bodyStyle(tokens.textHigh),
-                unselectedLabelStyle: tokens.labelStyle(tokens.textLow),
-                tabs: const [
-                  Tab(text: 'Rezept'),
-                  Tab(text: 'Bewertungen'),
-                ],
+      child: Column(
+        children: [
+          DesignTabBar(
+            index: _tabIndex,
+            onChanged: (index) => setState(() => _tabIndex = index),
+            items: const <DesignTabBarItem>[
+              DesignTabBarItem(
+                icon: Icons.restaurant_menu_rounded,
+                label: 'Rezept',
               ),
+              DesignTabBarItem(icon: Icons.star_rounded, label: 'Bewertungen'),
+            ],
+          ),
+          Expanded(
+            child: IndexedStack(
+              index: _tabIndex,
+              children: [
+                RecipeContent(recipe: _recipe!),
+                RecipeReviewsSection(
+                  reviews: _reviews,
+                  loading: _loadingReviews,
+                  error: _reviewsError,
+                  currentUserId: _currentUserId,
+                  reviewUsers: _reviewUsers,
+                  guest: guest,
+                  onLoadReviews: _loadReviews,
+                  onCreateReview: _showCreateReviewDialog,
+                  onEditReview: _showEditReviewDialog,
+                  onDeleteReview: _confirmDeleteReview,
+                  onReportReview: _reportReview,
+                ),
+              ],
             ),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  RecipeContent(recipe: _recipe!),
-                  RecipeReviewsSection(
-                    reviews: _reviews,
-                    loading: _loadingReviews,
-                    error: _reviewsError,
-                    currentUserId: _currentUserId,
-                    reviewUsers: _reviewUsers,
-                    guest: guest,
-                    onLoadReviews: _loadReviews,
-                    onCreateReview: _showCreateReviewDialog,
-                    onEditReview: _showEditReviewDialog,
-                    onDeleteReview: _confirmDeleteReview,
-                    onReportReview: _reportReview,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

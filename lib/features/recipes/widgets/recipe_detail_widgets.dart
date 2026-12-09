@@ -10,7 +10,10 @@ import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../../../design/widgets/primitives/design_chip.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_text_field.dart';
 import '../../user/models/user_models.dart';
 import '../models/recipes_models.dart';
 
@@ -55,19 +58,18 @@ class RecipeContent extends StatelessWidget {
             spacing: tokens.spaceSm,
             runSpacing: tokens.spaceXs,
             children: [
-              metaChip(
-                recipeCategoryIcons[recipe.category] ?? '🍴',
-                recipe.categoryLabel,
-                tokens,
+              DesignChip(
+                icon: recipeCategoryIcons[recipe.category] ?? '🍴',
+                label: recipe.categoryLabel,
               ),
               if (recipe.dietaryTags != null && recipe.dietaryTags!.isNotEmpty)
-                metaChip('🥗', recipe.dietaryTags!, tokens),
-              metaChip('👤', '${recipe.servings} Portionen', tokens),
+                DesignChip(icon: '🥗', label: recipe.dietaryTags!),
+              DesignChip(icon: '👤', label: '${recipe.servings} Portionen'),
               if (recipe.avgRating != null)
-                metaChip(
-                  '⭐',
-                  '${recipe.avgRating!.toStringAsFixed(1)} (${recipe.ratingCount})',
-                  tokens,
+                DesignChip(
+                  icon: '⭐',
+                  label:
+                      '${recipe.avgRating!.toStringAsFixed(1)} (${recipe.ratingCount})',
                 ),
             ],
           ),
@@ -80,16 +82,12 @@ class RecipeContent extends StatelessWidget {
             ),
             SizedBox(height: tokens.spaceMd),
             DesignCard(
+              margin: EdgeInsets.zero,
               padding: EdgeInsets.all(tokens.spaceLg),
               child: Column(
                 children: [
                   for (int i = 0; i < recipe.ingredients.length; i++) ...[
-                    if (i > 0)
-                      Divider(
-                        height: 0,
-                        thickness: 1,
-                        color: tokens.border.withValues(alpha: 0.3),
-                      ),
+                    if (i > 0) const DesignDivider(),
                     ingredientRow(recipe.ingredients[i], tokens),
                   ],
                   SizedBox(height: tokens.spaceLg),
@@ -162,30 +160,6 @@ class RecipeContent extends StatelessWidget {
       return iso.substring(0, 10);
     }
   }
-}
-
-Widget metaChip(String emoji, String label, DesignTokens tokens) {
-  return Container(
-    padding: EdgeInsets.symmetric(
-      horizontal: tokens.spaceSm,
-      vertical: tokens.spaceXs,
-    ),
-    decoration: BoxDecoration(
-      color: tokens.surfaceVariant,
-      borderRadius: BorderRadius.circular(tokens.radiusPill),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          emoji,
-          style: const TextStyle(fontSize: 14, decoration: TextDecoration.none),
-        ),
-        SizedBox(width: tokens.spaceXs),
-        DesignText(label, style: DesignTextStyle.label, color: tokens.textHigh),
-      ],
-    ),
-  );
 }
 
 Widget metaRow(String label, String value, DesignTokens tokens) {
@@ -294,10 +268,13 @@ class RecipeImageViewer extends StatelessWidget {
               alignment: Alignment.topRight,
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: IconButton(
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
-                  onPressed: () => Navigator.of(context).pop(),
-                  tooltip: 'Schließen',
+                child: Semantics(
+                  button: true,
+                  label: 'Schließen',
+                  child: DesignIconButton(
+                    icon: Icons.close_rounded,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
                 ),
               ),
             ),
@@ -553,6 +530,7 @@ class RecipeReviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     return DesignCard(
+      margin: EdgeInsets.zero,
       padding: EdgeInsets.all(tokens.spaceLg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -692,7 +670,7 @@ class _RecipeReviewFormState extends State<RecipeReviewForm> {
               Expanded(
                 child: DesignText(
                   isEditing ? 'Bewertung bearbeiten' : 'Bewertung schreiben',
-                  style: DesignTextStyle.title,
+                  style: DesignTextStyle.subtitle,
                   color: tokens.textHigh,
                 ),
               ),
@@ -714,34 +692,11 @@ class _RecipeReviewFormState extends State<RecipeReviewForm> {
             }),
           ),
           SizedBox(height: tokens.spaceMd),
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: tokens.spaceMd,
-              vertical: tokens.spaceSm,
-            ),
-            decoration: BoxDecoration(
-              color: tokens.surface,
-              borderRadius: BorderRadius.circular(tokens.radiusMd),
-              border: Border.all(
-                color: tokens.border.withValues(alpha: 0.8),
-                width: 1.5,
-              ),
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: TextField(
-                controller: _commentController,
-                decoration: InputDecoration(
-                  labelText: 'Kommentar (optional)',
-                  labelStyle: TextStyle(color: tokens.textLow, fontSize: 15),
-                  border: InputBorder.none,
-                  isCollapsed: true,
-                ),
-                style: TextStyle(color: tokens.textHigh, fontSize: 15),
-                cursorColor: tokens.primary,
-                maxLines: 3,
-              ),
-            ),
+          DesignTextField(
+            controller: _commentController,
+            hint: 'Kommentar (optional)',
+            maxLines: 3,
+            textCapitalization: TextCapitalization.sentences,
           ),
           SizedBox(height: tokens.spaceLg),
           DesignButton(

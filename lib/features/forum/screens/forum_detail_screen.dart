@@ -18,6 +18,7 @@ import '../../moderation/widgets/moderation_request_sheet.dart';
 import '../models/forum_models.dart';
 import '../widgets/forum_detail_widgets.dart';
 import '../widgets/member_sheet.dart';
+import '../widgets/post_type.dart';
 
 class ForumDetailScreen extends StatefulWidget {
   final String id;
@@ -236,35 +237,45 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
   }
 
   Future<void> _deletePost(FeedPost post) async {
+    final tokens = DesignTheme.of(context);
+    final auth = AppScope.of(context).auth;
+    final adminOnly = auth.isAdmin && post.userId != auth.userId;
     final confirmed = await showDesignSheet<bool>(
       context: context,
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DesignText(
-            'Post löschen',
+            adminOnly ? '👑 Post löschen' : 'Post löschen',
             style: DesignTextStyle.subtitle,
-            color: DesignTheme.of(context).textHigh,
+            color: tokens.textHigh,
           ),
-          SizedBox(height: DesignTheme.of(context).spaceMd),
+          SizedBox(height: tokens.spaceLg),
           DesignText(
             'Möchtest du diesen Post wirklich löschen?',
             style: DesignTextStyle.body,
-            color: DesignTheme.of(context).textHigh,
+            color: tokens.textHigh,
           ),
-          SizedBox(height: DesignTheme.of(context).spaceXl),
-          DesignButton(
-            variant: DesignButtonVariant.filled,
-            label: 'Löschen',
-            fullWidth: true,
-            onPressed: () => Navigator.pop(context, true),
-          ),
-          SizedBox(height: DesignTheme.of(context).spaceSm),
-          DesignButton(
-            variant: DesignButtonVariant.outlined,
-            label: 'Abbrechen',
-            fullWidth: true,
-            onPressed: () => Navigator.pop(context, false),
+          SizedBox(height: tokens.spaceXl),
+          Row(
+            children: [
+              Expanded(
+                child: DesignButton(
+                  variant: DesignButtonVariant.outlined,
+                  label: 'Abbrechen',
+                  onPressed: () => Navigator.pop(context, false),
+                ),
+              ),
+              SizedBox(width: tokens.spaceSm),
+              Expanded(
+                child: DesignButton(
+                  variant: DesignButtonVariant.filled,
+                  label: 'Löschen',
+                  onPressed: () => Navigator.pop(context, true),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -323,8 +334,8 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const DesignText('Entwürfe', style: DesignTextStyle.title),
-          SizedBox(height: DesignTheme.of(context).spaceMd),
+          const DesignText('Entwürfe', style: DesignTextStyle.subtitle),
+          SizedBox(height: DesignTheme.of(context).spaceLg),
           if (error != null)
             Padding(
               padding: EdgeInsets.all(DesignTheme.of(context).spaceLg),
@@ -364,7 +375,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     final tokens = DesignTheme.of(context);
     return DesignCard(
       margin: EdgeInsets.only(bottom: tokens.spaceSm),
-      useGlass: false,
       onTap: () {
         Navigator.pop(context);
         context.go('/forum/${widget.id}/bearbeiten/${draft.id}');
@@ -373,7 +383,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
         padding: EdgeInsets.all(tokens.spaceSm),
         child: Row(
           children: [
-            Icon(_typeIcon(draft.type), size: 24, color: tokens.textLow),
+            Icon(postTypeIcon(draft.type), size: 24, color: tokens.textLow),
             SizedBox(width: tokens.spaceSm),
             Expanded(
               child: Column(
@@ -401,13 +411,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       ),
     );
   }
-
-  IconData _typeIcon(String type) => switch (type) {
-    'music' => Icons.music_note_rounded,
-    'video' => Icons.videocam_rounded,
-    'web' => Icons.language_rounded,
-    _ => Icons.text_fields_rounded,
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -438,7 +441,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
           if (_forum?.isMember == true) ...[
             Positioned(
               right: tokens.spaceLg,
-              bottom: 80,
+              bottom: tokens.spaceLg + 56 + tokens.spaceSm,
               child: DesignFab(
                 size: DesignFabSize.small,
                 icon: Icons.edit_note_rounded,

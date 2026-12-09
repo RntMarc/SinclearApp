@@ -7,6 +7,10 @@ import '../../../core/utils/spotify_helper.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 
+/// Spotify-Vorschau mit OEmbed-Metadaten.
+///
+/// Die Brand-Farbe `#1DB954` und die weißen Badge-Texte sind die in
+/// `DESIGN.md` dokumentierte Ausnahme „Brand-Embeds".
 class SpotifyThumbnail extends StatefulWidget {
   final SpotifyItem item;
   final String originalUrl;
@@ -44,11 +48,9 @@ class _SpotifyThumbnailState extends State<SpotifyThumbnail> {
     }
 
     try {
-      final uri = Uri.https(
-        'open.spotify.com',
-        '/oembed',
-        {'url': widget.originalUrl},
-      );
+      final uri = Uri.https('open.spotify.com', '/oembed', {
+        'url': widget.originalUrl,
+      });
       final res = await http.get(uri).timeout(const Duration(seconds: 5));
       if (res.statusCode == 200 && mounted) {
         final json = _parseJson(res.body);
@@ -93,7 +95,10 @@ class _SpotifyThumbnailState extends State<SpotifyThumbnail> {
           child: SizedBox(
             width: 20,
             height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2, color: tokens.primary),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: tokens.primary,
+            ),
           ),
         ),
       );
@@ -156,7 +161,10 @@ class _SpotifyThumbnailState extends State<SpotifyThumbnail> {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFF1DB954),
                           borderRadius: BorderRadius.circular(4),

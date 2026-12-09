@@ -4,6 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/youtube_helper.dart';
 import '../../../design/theme/design_theme.dart';
 
+/// YouTube-Thumbnail mit Play-Overlay und Brand-Badge.
+///
+/// Die Brand-Farben (`Colors.red`, Schwarz/Weiß im Overlay) sind die in
+/// `DESIGN.md` dokumentierte Ausnahme „Brand-Embeds" und dürfen nur hier
+/// verwendet werden.
 class YouTubeThumbnail extends StatelessWidget {
   final String videoId;
   final double? width;
@@ -42,7 +47,11 @@ class YouTubeThumbnail extends StatelessWidget {
               ),
               errorWidget: (_, _, _) => Container(
                 color: tokens.surfaceVariant,
-                child: Icon(Icons.error_outline, size: 32, color: tokens.textLow),
+                child: Icon(
+                  Icons.error_outline,
+                  size: 32,
+                  color: tokens.textLow,
+                ),
               ),
             ),
             Container(

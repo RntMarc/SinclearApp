@@ -32,10 +32,10 @@ class MemberSheet extends StatelessWidget {
         children: [
           DesignText(
             'Mitglieder (${members.length})',
-            style: DesignTextStyle.title,
+            style: DesignTextStyle.subtitle,
             color: tokens.textHigh,
           ),
-          SizedBox(height: tokens.spaceMd),
+          SizedBox(height: tokens.spaceLg),
           Flexible(
             child: ListView.builder(
               shrinkWrap: true,
@@ -49,6 +49,7 @@ class MemberSheet extends StatelessWidget {
                     size: 36,
                   ),
                   title: member.displayName ?? 'Unbekannt',
+                  padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
                   onTap: () {
                     Navigator.pop(context);
                     context.go('/kontakte/${member.userId}');

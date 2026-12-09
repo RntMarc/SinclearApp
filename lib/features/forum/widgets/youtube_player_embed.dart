@@ -6,6 +6,10 @@ import '../../../core/utils/youtube_helper.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 
+/// Eingebettete YouTube-Vorschau mit Play-Overlay.
+///
+/// Die Brand-Farben (Schwarz/Weiß im Overlay) sind die in `DESIGN.md`
+/// dokumentierte Ausnahme „Brand-Embeds".
 class YouTubePlayerEmbed extends StatelessWidget {
   final String videoId;
 
@@ -44,7 +48,11 @@ class YouTubePlayerEmbed extends StatelessWidget {
                     width: double.infinity,
                     height: 220,
                     color: tokens.surfaceVariant,
-                    child: Icon(Icons.error_outline, size: 48, color: tokens.textLow),
+                    child: Icon(
+                      Icons.error_outline,
+                      size: 48,
+                      color: tokens.textLow,
+                    ),
                   ),
                 ),
                 Container(

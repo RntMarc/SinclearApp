@@ -1,6 +1,4 @@
-import 'dart:convert';
 import 'dart:developer' as developer;
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -14,6 +12,7 @@ import '../../../design/widgets/primitives/design_fab.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_card_chip_group.dart';
 import '../models/recipes_models.dart';
+import '../widgets/recipe_card.dart';
 
 class RecipeListScreen extends StatefulWidget {
   const RecipeListScreen({super.key});
@@ -42,11 +41,6 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
       _loadBookmarks();
       _loadDrafts();
     }
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
   }
 
   Future<void> _loadRecent() async {
@@ -140,8 +134,8 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const DesignText('Entwürfe', style: DesignTextStyle.title),
-          SizedBox(height: DesignTheme.of(context).spaceMd),
+          const DesignText('Entwürfe', style: DesignTextStyle.subtitle),
+          SizedBox(height: DesignTheme.of(context).spaceLg),
           if (_loadingDrafts)
             Padding(
               padding: EdgeInsets.all(DesignTheme.of(context).spaceLg),
@@ -164,164 +158,16 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
               ),
             )
           else
-            ..._drafts.map((draft) => _draftTile(draft)),
+            ..._drafts.map(
+              (draft) => RecipeCard(
+                recipe: draft,
+                onTap: () {
+                  Navigator.pop(context);
+                  context.go('/rezepte/${draft.id}/bearbeiten');
+                },
+              ),
+            ),
         ],
-      ),
-    );
-  }
-
-  Widget _draftTile(RecipeListItem draft) {
-    final tokens = DesignTheme.of(context);
-    return DesignCard(
-      margin: EdgeInsets.only(bottom: tokens.spaceSm),
-      useGlass: false,
-      onTap: () {
-        Navigator.pop(context);
-        context.go('/rezepte/${draft.id}/bearbeiten');
-      },
-      child: Padding(
-        padding: EdgeInsets.all(tokens.spaceSm),
-        child: Row(
-          children: [
-            _recipeThumb(draft, tokens, 48),
-            SizedBox(width: tokens.spaceSm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DesignText(
-                    draft.title,
-                    style: DesignTextStyle.body,
-                    color: tokens.textHigh,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  SizedBox(height: tokens.spaceXs),
-                  DesignText(
-                    draft.categoryLabel,
-                    style: DesignTextStyle.label,
-                    color: tokens.textLow,
-                  ),
-                ],
-              ),
-            ),
-            Icon(Icons.chevron_right_rounded, color: tokens.textLow),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _recipeThumb(RecipeListItem recipe, DesignTokens tokens, double size) {
-    final icon = recipeCategoryIcons[recipe.category] ?? '🍴';
-    final fallback = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: tokens.surfaceVariant,
-        borderRadius: BorderRadius.circular(tokens.radiusMd),
-      ),
-      child: Center(
-        child: Text(
-          icon,
-          style: TextStyle(
-            fontSize: size * 0.42,
-            decoration: TextDecoration.none,
-          ),
-        ),
-      ),
-    );
-    final image = recipe.image;
-    if (image == null) return fallback;
-    if (image.startsWith('http')) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(tokens.radiusMd),
-        child: CachedNetworkImage(
-          imageUrl: image,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          placeholder: (_, _) => fallback,
-          errorWidget: (_, _, _) => fallback,
-        ),
-      );
-    }
-    try {
-      final bytes = image.startsWith('data:')
-          ? base64Decode(image.split(',').last)
-          : base64Decode(image);
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(tokens.radiusMd),
-        child: Image.memory(
-          bytes,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => fallback,
-        ),
-      );
-    } catch (_) {
-      return fallback;
-    }
-  }
-
-  Widget _recipeTile(RecipeListItem recipe, DesignTokens tokens) {
-    return DesignCard(
-      margin: EdgeInsets.only(bottom: tokens.spaceMd),
-      useGlass: false,
-      onTap: () => context.go('/rezepte/${recipe.id}'),
-      child: Padding(
-        padding: EdgeInsets.all(tokens.spaceSm),
-        child: Row(
-          children: [
-            _recipeThumb(recipe, tokens, 64),
-            SizedBox(width: tokens.spaceSm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DesignText(
-                    recipe.title,
-                    style: DesignTextStyle.body,
-                    color: tokens.textHigh,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  SizedBox(height: tokens.spaceXs),
-                  DesignText(
-                    recipe.categoryLabel,
-                    style: DesignTextStyle.label,
-                    color: tokens.textLow,
-                  ),
-                  if (recipe.avgRating != null) ...[
-                    SizedBox(height: tokens.spaceXs),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.star_rounded,
-                          size: 14,
-                          color: tokens.primary,
-                        ),
-                        SizedBox(width: tokens.spaceXs),
-                        DesignText(
-                          recipe.avgRating!.toStringAsFixed(1),
-                          style: DesignTextStyle.label,
-                          color: tokens.textHigh,
-                        ),
-                        SizedBox(width: tokens.spaceXs),
-                        DesignText(
-                          '(${recipe.ratingCount})',
-                          style: DesignTextStyle.label,
-                          color: tokens.textLow,
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -390,7 +236,7 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
                       children: [
                         const DesignText(
                           'Neueste Rezepte',
-                          style: DesignTextStyle.title,
+                          style: DesignTextStyle.subtitle,
                         ),
                         const Spacer(),
                         if (_recentRecipes.isNotEmpty)
@@ -430,7 +276,7 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
                       child: Column(
                         children: [
                           for (final recipe in _recentRecipes)
-                            _recipeTile(recipe, tokens),
+                            RecipeCard(recipe: recipe),
                         ],
                       ),
                     ),
@@ -454,7 +300,7 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
                       ),
                       child: const DesignText(
                         'Lesezeichen',
-                        style: DesignTextStyle.title,
+                        style: DesignTextStyle.subtitle,
                       ),
                     ),
                     if (_loadingBookmarks)
@@ -495,7 +341,7 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
                         child: Column(
                           children: [
                             for (final recipe in _bookmarks)
-                              _recipeTile(recipe, tokens),
+                              RecipeCard(recipe: recipe),
                           ],
                         ),
                       ),

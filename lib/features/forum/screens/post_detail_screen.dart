@@ -205,12 +205,13 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   Future<void> _report() async {
     final post = _post;
     if (post == null) return;
+    final auth = AppScope.of(context).auth;
     await showModerationRequestSheet(
       context,
       objectType: ModerationObjectType.forumPost,
       objectId: post.id,
       objectName: post.title ?? post.text ?? 'Beitrag',
-      isOwn: false,
+      isOwn: post.userId == (auth.userId ?? ''),
     );
   }
 

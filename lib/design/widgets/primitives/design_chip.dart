@@ -7,12 +7,17 @@ import 'press_scale.dart';
 class DesignChip extends StatelessWidget {
   const DesignChip({
     required this.label,
+    this.icon,
     this.selected = false,
     this.onTap,
     super.key,
   });
 
   final String label;
+
+  /// Optionales Emoji vor dem Label (z. B. Kategorie-Symbol). Wird wie bei
+  /// [DesignCardChipItem] als reiner Text und nicht als Icon gerendert.
+  final String? icon;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -33,7 +38,22 @@ class DesignChip extends StatelessWidget {
             ? null
             : Border.all(color: tokens.border.withValues(alpha: 0.6)),
       ),
-      child: DesignText(label, style: DesignTextStyle.label, color: fg),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...<Widget>[
+            Text(
+              icon!,
+              style: const TextStyle(
+                fontSize: 14,
+                decoration: TextDecoration.none,
+              ),
+            ),
+            SizedBox(width: tokens.spaceXs),
+          ],
+          DesignText(label, style: DesignTextStyle.label, color: fg),
+        ],
+      ),
     );
     if (onTap == null) return chip;
     return PressScale(onTap: onTap, child: chip);

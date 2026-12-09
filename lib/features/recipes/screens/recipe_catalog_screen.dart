@@ -4,16 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
-import '../../../core/image/image_provider_helper.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
-import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_card_chip_group.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../models/recipes_models.dart';
+import '../widgets/recipe_card.dart';
 
 class RecipeCatalogScreen extends StatefulWidget {
   const RecipeCatalogScreen({super.key, this.initialCategory});
@@ -80,89 +79,6 @@ class _RecipeCatalogScreenState extends State<RecipeCatalogScreen> {
     }
   }
 
-  Widget _recipeThumb(RecipeListItem recipe, DesignTokens tokens) {
-    final icon = recipeCategoryIcons[recipe.category] ?? '🍴';
-    final fallback = Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        color: tokens.surfaceVariant,
-        borderRadius: BorderRadius.circular(tokens.radiusMd),
-      ),
-      child: Center(
-        child: Text(
-          icon,
-          style: const TextStyle(
-            fontSize: 20,
-            decoration: TextDecoration.none,
-          ),
-        ),
-      ),
-    );
-    final provider = resolveImageProvider(recipe.image);
-    if (provider == null) return fallback;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(tokens.radiusMd),
-      child: Image(
-        image: provider,
-        width: 48,
-        height: 48,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => fallback,
-      ),
-    );
-  }
-
-  Widget _recipeCard(RecipeListItem recipe, DesignTokens tokens) {
-    return DesignCard(
-      margin: EdgeInsets.only(bottom: tokens.spaceMd),
-      useGlass: false,
-      onTap: () => context.go('/rezepte/${recipe.id}'),
-      child: Padding(
-        padding: EdgeInsets.all(tokens.spaceSm),
-        child: Row(
-          children: [
-            _recipeThumb(recipe, tokens),
-            SizedBox(width: tokens.spaceSm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DesignText(
-                    recipe.title,
-                    style: DesignTextStyle.body,
-                    color: tokens.textHigh,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  SizedBox(height: tokens.spaceXs),
-                  DesignText(
-                    recipe.categoryLabel,
-                    style: DesignTextStyle.label,
-                    color: tokens.textLow,
-                  ),
-                ],
-              ),
-            ),
-            if (recipe.avgRating != null)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.star_rounded, size: 14, color: tokens.primary),
-                  SizedBox(width: tokens.spaceXs),
-                  DesignText(
-                    recipe.avgRating!.toStringAsFixed(1),
-                    style: DesignTextStyle.label,
-                    color: tokens.textHigh,
-                  ),
-                ],
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
@@ -171,6 +87,9 @@ class _RecipeCatalogScreenState extends State<RecipeCatalogScreen> {
     final initialScrollIndex = _selectedCategory != null
         ? categoryKeys.indexOf(_selectedCategory!)
         : null;
+    final categoryHeading = _selectedCategory == null
+        ? null
+        : recipeCategories[_selectedCategory] ?? 'Rezepte';
 
     return DesignSurface(
       child: Column(
@@ -209,20 +128,21 @@ class _RecipeCatalogScreenState extends State<RecipeCatalogScreen> {
                         ],
                       ),
                     ),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        tokens.spaceLg,
-                        tokens.spaceXl,
-                        tokens.spaceLg,
-                        tokens.spaceSm,
-                      ),
-                      child: DesignText(
-                        _selectedCategory != null
-                            ? recipeCategories[_selectedCategory] ?? 'Rezepte'
-                            : 'Alle Rezepte',
-                        style: DesignTextStyle.title,
-                      ),
-                    ),
+                    if (categoryHeading != null)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          tokens.spaceLg,
+                          tokens.spaceXl,
+                          tokens.spaceLg,
+                          tokens.spaceSm,
+                        ),
+                        child: DesignText(
+                          categoryHeading,
+                          style: DesignTextStyle.subtitle,
+                        ),
+                      )
+                    else
+                      SizedBox(height: tokens.spaceLg),
                     if (_loading && _allRecipes.isEmpty)
                       Padding(
                         padding: EdgeInsets.all(tokens.spaceLg),
@@ -273,7 +193,7 @@ class _RecipeCatalogScreenState extends State<RecipeCatalogScreen> {
                         child: Column(
                           children: [
                             for (final recipe in filtered)
-                              _recipeCard(recipe, tokens),
+                              RecipeCard(recipe: recipe),
                             if (_loading)
                               Padding(
                                 padding: EdgeInsets.all(tokens.spaceMd),

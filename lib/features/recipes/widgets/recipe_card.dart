@@ -1,15 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/design_adaptive_image.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../models/recipes_models.dart';
 
+/// Feature-Adapter für einen Rezept-Listeneintrag.
+///
+/// Baut ausschließlich auf Katalog-Widgets auf. Das Bild läuft über
+/// [DesignAdaptiveImage], damit HTTP-, `data:`- und rohe Base64-Quellen
+/// gleichermaßen funktionieren.
 class RecipeCard extends StatelessWidget {
   final RecipeListItem recipe;
 
-  const RecipeCard({super.key, required this.recipe});
+  /// Überschreibt die Standard-Navigation zur Detailseite (z. B. für Entwürfe,
+  /// die in den Bearbeiten-Flow führen).
+  final VoidCallback? onTap;
+
+  const RecipeCard({super.key, required this.recipe, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -17,23 +27,19 @@ class RecipeCard extends StatelessWidget {
     final icon = recipeCategoryIcons[recipe.category] ?? '🍴';
 
     return DesignCard(
-      useGlass: false,
-      onTap: () => context.go('/rezepte/${recipe.id}'),
+      margin: EdgeInsets.only(bottom: tokens.spaceMd),
+      onTap: onTap ?? () => context.go('/rezepte/${recipe.id}'),
       child: Row(
         children: [
-          if (recipe.image != null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(tokens.radiusSm),
-              child: Image.network(
-                recipe.image!,
-                width: 64,
-                height: 64,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => _FallbackImage(icon: icon, tokens: tokens),
-              ),
-            )
-          else
-            _FallbackImage(icon: icon, tokens: tokens),
+          DesignAdaptiveImage(
+            source: recipe.image,
+            width: 64,
+            height: 64,
+            fit: BoxFit.cover,
+            enableHd: false,
+            borderRadius: BorderRadius.circular(tokens.radiusSm),
+            placeholder: _FallbackImage(icon: icon, tokens: tokens),
+          ),
           SizedBox(width: tokens.spaceSm),
           Expanded(
             child: Column(
@@ -73,7 +79,8 @@ class RecipeCard extends StatelessWidget {
                     ],
                   ),
                 ],
-                if (recipe.dietaryTags != null && recipe.dietaryTags!.isNotEmpty) ...[
+                if (recipe.dietaryTags != null &&
+                    recipe.dietaryTags!.isNotEmpty) ...[
                   SizedBox(height: tokens.spaceXs),
                   DesignText(
                     recipe.dietaryTags!,
@@ -108,7 +115,10 @@ class _FallbackImage extends StatelessWidget {
         borderRadius: BorderRadius.circular(tokens.radiusSm),
       ),
       child: Center(
-        child: Text(icon, style: const TextStyle(fontSize: 28, decoration: TextDecoration.none)),
+        child: Text(
+          icon,
+          style: const TextStyle(fontSize: 28, decoration: TextDecoration.none),
+        ),
       ),
     );
   }

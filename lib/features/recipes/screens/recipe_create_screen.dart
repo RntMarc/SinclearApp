@@ -11,6 +11,7 @@ import '../../../core/image/image_compressor.dart';
 import '../../../core/image/image_provider_helper.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_picker_field.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
@@ -110,14 +111,15 @@ class _RecipeCreateScreenState extends State<RecipeCreateScreen> {
   }
 
   Future<void> _showImagePicker() async {
+    final tokens = DesignTheme.of(context);
     final source = await showDesignSheet<ImageSource>(
       context: context,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const DesignText('Bild hinzufügen', style: DesignTextStyle.title),
-          SizedBox(height: DesignTheme.of(context).spaceMd),
+          const DesignText('Bild hinzufügen', style: DesignTextStyle.subtitle),
+          SizedBox(height: tokens.spaceLg),
           _sheetOption(
             Icons.camera_alt_rounded,
             'Foto aufnehmen',
@@ -125,7 +127,7 @@ class _RecipeCreateScreenState extends State<RecipeCreateScreen> {
           ),
           _sheetOption(
             Icons.photo_library_rounded,
-            'Aus Gallery wählen',
+            'Aus Galerie wählen',
             () => Navigator.pop(context, ImageSource.gallery),
           ),
           if (_currentImage != null)
@@ -167,18 +169,15 @@ class _RecipeCreateScreenState extends State<RecipeCreateScreen> {
     bool danger = false,
   }) {
     final tokens = DesignTheme.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: danger ? tokens.danger : null),
-            SizedBox(width: tokens.spaceMd),
-            DesignText(label, color: danger ? tokens.danger : tokens.textHigh),
-          ],
-        ),
+    return DesignListTile(
+      leading: Icon(
+        icon,
+        size: 20,
+        color: danger ? tokens.danger : tokens.textLow,
       ),
+      title: label,
+      onTap: onTap,
+      padding: EdgeInsets.symmetric(vertical: tokens.spaceMd + tokens.spaceXs),
     );
   }
 

@@ -3,11 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../models/forum_models.dart';
 import '../widgets/forum_card.dart';
+
+/// Foren, in denen der eingeloggte Nutzer Mitglied ist („Meine Foren").
+List<Forum> joinedForums(Iterable<Forum> forums) =>
+    forums.where((forum) => forum.isMember).toList(growable: false);
 
 class ForumListScreen extends StatefulWidget {
   const ForumListScreen({super.key});
@@ -20,6 +25,15 @@ class _ForumListScreenState extends State<ForumListScreen> {
   List<Forum> _allForums = [];
   bool _loading = true;
   String? _error;
+  int _tabIndex = 0;
+
+  final _pageController = PageController();
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -66,37 +80,31 @@ class _ForumListScreenState extends State<ForumListScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final myForums = _allForums.where((f) {
-      return f.memberCount > 0;
-    }).toList();
+    final myForums = joinedForums(_allForums);
 
     return DesignSurface(
-      child: DefaultTabController(
-        length: 2,
-        child: Column(
-          children: [
-            TabBar(
-              labelColor: tokens.primary,
-              unselectedLabelColor: tokens.textLow,
-              indicatorColor: tokens.primary,
-              labelStyle: TextStyle(
-                fontFamily: tokens.fontFamily,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
+      child: Column(
+        children: [
+          DesignTabBar(
+            index: _tabIndex,
+            onChanged: (index) {
+              setState(() => _tabIndex = index);
+              _pageController.animateToPage(
+                index,
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOut,
+              );
+            },
+            items: const <DesignTabBarItem>[
+              DesignTabBarItem(
+                icon: Icons.groups_rounded,
+                label: 'Meine Foren',
               ),
-              unselectedLabelStyle: TextStyle(
-                fontFamily: tokens.fontFamily,
-                fontSize: 15,
-                fontWeight: FontWeight.w400,
-              ),
-              tabs: const [
-                Tab(text: 'Meine Foren'),
-                Tab(text: 'Alle Foren'),
-              ],
-            ),
-            Expanded(child: _buildBody(context, myForums, tokens)),
-          ],
-        ),
+              DesignTabBarItem(icon: Icons.public_rounded, label: 'Alle Foren'),
+            ],
+          ),
+          Expanded(child: _buildBody(context, myForums, tokens)),
+        ],
       ),
     );
   }
@@ -106,53 +114,44 @@ class _ForumListScreenState extends State<ForumListScreen> {
     List<Forum> myForums,
     DesignTokens tokens,
   ) {
-    if (_loading) {
-      return RefreshIndicator(
-        onRefresh: _load,
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              const SizedBox(height: 120),
-              Center(child: CircularProgressIndicator(color: tokens.primary)),
-            ],
-          ),
-        ),
-      );
+    if (_loading && _allForums.isEmpty) {
+      return Center(child: CircularProgressIndicator(color: tokens.primary));
     }
-    if (_error != null) {
+    if (_error != null && _allForums.isEmpty) {
       return RefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
-          child: Column(
-            children: [
-              SizedBox(height: MediaQuery.of(context).size.height * 0.3),
-              Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.error_outline, size: 48, color: tokens.danger),
-                    SizedBox(height: tokens.spaceSm),
-                    DesignText(
-                      _error!,
-                      style: DesignTextStyle.body,
-                      color: tokens.textHigh,
-                    ),
-                    SizedBox(height: tokens.spaceLg),
-                    DesignButton(
-                      variant: DesignButtonVariant.filled,
-                      label: 'Erneut versuchen',
-                      onPressed: _load,
-                    ),
-                  ],
-                ),
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceXxl),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.error_outline, size: 48, color: tokens.danger),
+                  SizedBox(height: tokens.spaceSm),
+                  DesignText(
+                    _error!,
+                    style: DesignTextStyle.body,
+                    color: tokens.textHigh,
+                  ),
+                  SizedBox(height: tokens.spaceLg),
+                  DesignButton(
+                    variant: DesignButtonVariant.filled,
+                    label: 'Erneut versuchen',
+                    onPressed: _load,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       );
     }
 
-    return TabBarView(
+    return PageView(
+      controller: _pageController,
+      onPageChanged: (index) => setState(() => _tabIndex = index),
       children: [
         _ForumList(
           forums: myForums,
@@ -195,19 +194,16 @@ class _ForumList extends StatelessWidget {
           onRefresh: onRefresh,
           child: forums.isEmpty
               ? SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      SizedBox(
-                        height: MediaQuery.of(context).size.height * 0.3,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: tokens.spaceXxl),
+                    child: Center(
+                      child: DesignText(
+                        emptyText,
+                        style: DesignTextStyle.body,
+                        color: tokens.textLow,
                       ),
-                      Center(
-                        child: DesignText(
-                          emptyText,
-                          style: DesignTextStyle.body,
-                          color: tokens.textLow,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 )
               : ListView.builder(

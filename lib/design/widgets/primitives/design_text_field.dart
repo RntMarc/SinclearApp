@@ -12,6 +12,8 @@ class DesignTextField extends StatefulWidget {
     this.keyboardType,
     this.textAlign = TextAlign.start,
     this.maxLines = 1, // null = auto-expand
+    this.minLines,
+    this.textCapitalization = TextCapitalization.none,
     this.maxLength,
     this.prefixIcon,
     this.suffix,
@@ -30,6 +32,12 @@ class DesignTextField extends StatefulWidget {
   final TextInputType? keyboardType;
   final TextAlign textAlign;
   final int? maxLines;
+
+  /// Mindesthöhe bei autowachsendem Feld ([maxLines] `null`).
+  final int? minLines;
+
+  /// Groß-/Kleinschreibung der Tastatur (z. B. Wörter für Titel).
+  final TextCapitalization textCapitalization;
   final int? maxLength;
   final IconData? prefixIcon;
 
@@ -112,6 +120,8 @@ class _DesignTextFieldState extends State<DesignTextField> {
                 keyboardType: widget.keyboardType,
                 textAlign: widget.textAlign,
                 maxLines: widget.maxLines,
+                minLines: widget.minLines,
+                textCapitalization: widget.textCapitalization,
                 maxLength: widget.maxLength,
                 style: tokens.bodyStyle(tokens.textHigh),
                 scrollPadding: widget.scrollPadding,

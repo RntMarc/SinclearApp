@@ -10,36 +10,12 @@ import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/comment_input.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/forum_models.dart';
+import 'post_type.dart';
 import 'youtube_player_embed.dart';
 import 'spotify_thumbnail.dart';
 import 'og_preview_card.dart';
-
-IconData postTypeIcon(String type) {
-  switch (type) {
-    case 'music':
-      return Icons.music_note_rounded;
-    case 'video':
-      return Icons.videocam_rounded;
-    case 'web':
-      return Icons.language_rounded;
-    default:
-      return Icons.text_fields_rounded;
-  }
-}
-
-String postTypeLabel(String type) {
-  switch (type) {
-    case 'music':
-      return 'Musik';
-    case 'video':
-      return 'Video';
-    case 'web':
-      return 'Web';
-    default:
-      return 'Text';
-  }
-}
 
 List<Widget> postLinkDetailEntries(DesignTokens tokens, FeedPost post) {
   final links = post.type == 'video' || post.type == 'music'
@@ -414,12 +390,18 @@ class PostCommentTile extends StatelessWidget {
               color: tokens.textHigh,
             ),
             SizedBox(height: tokens.spaceXs),
-            GestureDetector(
-              onTap: () => onReply(comment.id),
-              child: DesignText(
-                'Antworten',
-                style: DesignTextStyle.label,
-                color: tokens.primary,
+            Semantics(
+              button: true,
+              child: PressScale(
+                onTap: () => onReply(comment.id),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: tokens.spaceXs),
+                  child: DesignText(
+                    'Antworten',
+                    style: DesignTextStyle.label,
+                    color: tokens.primary,
+                  ),
+                ),
               ),
             ),
           ],

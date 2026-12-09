@@ -8,7 +8,9 @@ import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/forum_models.dart';
+import 'post_type.dart';
 import 'youtube_thumbnail.dart';
 import 'spotify_thumbnail.dart';
 import 'og_preview_card.dart';
@@ -20,6 +22,10 @@ class PostCard extends StatelessWidget {
   final VoidCallback onVote;
   final VoidCallback? onDelete;
   final VoidCallback? onReport;
+
+  /// Admins dürfen fremde Beiträge löschen; die Aktion wird dann mit 👑
+  /// gekennzeichnet.
+  final bool isAdmin;
 
   /// Kennzeichnet ungelesene Aktivität in diesem Post mit einem
   /// pulsierenden Karten-Glow.
@@ -33,14 +39,17 @@ class PostCard extends StatelessWidget {
     required this.onVote,
     this.onDelete,
     this.onReport,
+    this.isAdmin = false,
     this.hasUnread = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final typeIcon = _typeIcon(post.type);
-    final typeLabel = _typeLabel(post.type);
+    final typeIcon = postTypeIcon(post.type);
+    final typeLabel = postTypeLabel(post.type);
+    final isOwn = post.userId == currentUserId;
+    final adminDelete = isAdmin && !isOwn;
 
     return DesignCard(
       onTap: onTap,
@@ -84,7 +93,7 @@ class PostCard extends StatelessWidget {
               ),
               if (onReport != null)
                 DesignIconButton(icon: Icons.flag_rounded, onPressed: onReport),
-              if (post.userId == currentUserId && onDelete != null)
+              if ((isOwn || isAdmin) && onDelete != null)
                 DesignIconButton(
                   icon: Icons.more_vert_rounded,
                   onPressed: () {
@@ -99,11 +108,11 @@ class PostCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             DesignText(
-                              'Post löschen',
-                              style: DesignTextStyle.title,
+                              adminDelete ? '👑 Post löschen' : 'Post löschen',
+                              style: DesignTextStyle.subtitle,
                               color: tokens.textHigh,
                             ),
-                            SizedBox(height: tokens.spaceMd),
+                            SizedBox(height: tokens.spaceLg),
                             DesignText(
                               'Möchtest du diesen Post wirklich löschen?',
                               style: DesignTextStyle.body,
@@ -199,25 +208,39 @@ class PostCard extends StatelessWidget {
           SizedBox(height: tokens.spaceMd),
           Row(
             children: [
-              GestureDetector(
-                onTap: onVote,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      post.hasVoted
-                          ? Icons.thumb_up_rounded
-                          : Icons.thumb_up_outlined,
-                      size: 18,
-                      color: post.hasVoted ? tokens.primary : tokens.textLow,
+              Semantics(
+                button: true,
+                toggled: post.hasVoted,
+                label:
+                    '${post.hasVoted ? 'Gefällt mir entfernen' : 'Gefällt mir'}, '
+                    '${post.upvoteCount} Stimmen',
+                child: PressScale(
+                  onTap: onVote,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: tokens.spaceXs),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          post.hasVoted
+                              ? Icons.thumb_up_rounded
+                              : Icons.thumb_up_outlined,
+                          size: 18,
+                          color: post.hasVoted
+                              ? tokens.primary
+                              : tokens.textLow,
+                        ),
+                        SizedBox(width: tokens.spaceXs),
+                        DesignText(
+                          '${post.upvoteCount}',
+                          style: DesignTextStyle.label,
+                          color: post.hasVoted
+                              ? tokens.primary
+                              : tokens.textLow,
+                        ),
+                      ],
                     ),
-                    SizedBox(width: tokens.spaceXs),
-                    DesignText(
-                      '${post.upvoteCount}',
-                      style: DesignTextStyle.label,
-                      color: post.hasVoted ? tokens.primary : tokens.textLow,
-                    ),
-                  ],
+                  ),
                 ),
               ),
               SizedBox(width: tokens.spaceLg),
@@ -237,32 +260,6 @@ class PostCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  IconData _typeIcon(String type) {
-    switch (type) {
-      case 'music':
-        return Icons.music_note_rounded;
-      case 'video':
-        return Icons.videocam_rounded;
-      case 'web':
-        return Icons.language_rounded;
-      default:
-        return Icons.text_fields_rounded;
-    }
-  }
-
-  String _typeLabel(String type) {
-    switch (type) {
-      case 'music':
-        return 'Musik';
-      case 'video':
-        return 'Video';
-      case 'web':
-        return 'Web';
-      default:
-        return 'Text';
-    }
   }
 
   List<Widget> _linkListEntries(DesignTokens tokens, FeedPost post) {

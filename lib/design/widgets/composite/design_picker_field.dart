@@ -63,10 +63,10 @@ class DesignPickerField extends StatelessWidget {
         children: [
           DesignText(
             hint ?? 'Auswählen',
-            style: DesignTextStyle.title,
+            style: DesignTextStyle.subtitle,
             color: tokens.textHigh,
           ),
-          SizedBox(height: tokens.spaceMd),
+          SizedBox(height: tokens.spaceLg),
           ...items.map((item) {
             final selected = item.value == value;
             return PressScale(

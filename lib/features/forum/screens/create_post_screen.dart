@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_picker_field.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_text_field.dart';
 
 /// Formular zum Erstellen und Bearbeiten von Forum-Beiträgen.
 ///
@@ -131,16 +133,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       final urlList = _urls
           .where((e) => e.urlController.text.trim().isNotEmpty)
           .map((e) {
-        final platform = _selectedType == 'music'
-            ? e.selectedPlatform ?? 'other'
-            : _selectedType == 'video'
+            final platform = _selectedType == 'music'
+                ? e.selectedPlatform ?? 'other'
+                : _selectedType == 'video'
                 ? e.selectedPlatform ?? 'other'
                 : 'other';
-        return {
-          'platform': platform,
-          'url': e.urlController.text.trim(),
-        };
-      }).toList();
+            return {'platform': platform, 'url': e.urlController.text.trim()};
+          })
+          .toList();
       if (urlList.isNotEmpty) content['urls'] = urlList;
     }
 
@@ -188,7 +188,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       developer.log('Failed to save post', error: e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Post konnte nicht gespeichert werden.')),
+          const SnackBar(
+            content: Text('Post konnte nicht gespeichert werden.'),
+          ),
         );
       }
     } finally {
@@ -254,12 +256,11 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     SizedBox(height: tokens.spaceMd),
                     LayoutBuilder(
                       builder: (context, constraints) {
-                        final columns =
-                            constraints.maxWidth > 360 ? 4 : 2;
+                        final columns = constraints.maxWidth > 360 ? 4 : 2;
                         final spacing = tokens.spaceSm;
                         final buttonWidth =
                             (constraints.maxWidth - spacing * (columns - 1)) /
-                                columns;
+                            columns;
                         return Wrap(
                           spacing: spacing,
                           runSpacing: spacing,
@@ -286,105 +287,18 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                       },
                     ),
                     SizedBox(height: tokens.spaceXl),
-                    Material(
-                      type: MaterialType.transparency,
-                      child: TextField(
-                        controller: _titleController,
-                        textCapitalization: TextCapitalization.words,
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: tokens.textHigh,
-                          fontSize: 15,
-                          fontFamily: tokens.fontFamily,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'Titel (optional)',
-                          hintStyle: TextStyle(
-                            color: tokens.textLow,
-                            fontSize: 15,
-                            fontFamily: tokens.fontFamily,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              tokens.radiusMd,
-                            ),
-                            borderSide: BorderSide(
-                              color: tokens.border.withValues(alpha: 0.8),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              tokens.radiusMd,
-                            ),
-                            borderSide: BorderSide(
-                              color: tokens.border.withValues(alpha: 0.8),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              tokens.radiusMd,
-                            ),
-                            borderSide: BorderSide(
-                              color: tokens.primary,
-                              width: 1.5,
-                            ),
-                          ),
-                          contentPadding: EdgeInsets.all(tokens.spaceMd),
-                          filled: true,
-                          fillColor: tokens.surface,
-                        ),
-                      ),
+                    DesignTextField(
+                      controller: _titleController,
+                      hint: 'Titel (optional)',
+                      textCapitalization: TextCapitalization.words,
                     ),
                     SizedBox(height: tokens.spaceMd),
-                    Material(
-                      type: MaterialType.transparency,
-                      child: TextField(
-                        controller: _textController,
-                        textCapitalization: TextCapitalization.sentences,
-                        maxLines: null,
-                        minLines: 3,
-                        style: TextStyle(
-                          color: tokens.textHigh,
-                          fontSize: 15,
-                          fontFamily: tokens.fontFamily,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'Was möchtest du teilen?',
-                          hintStyle: TextStyle(
-                            color: tokens.textLow,
-                            fontSize: 15,
-                            fontFamily: tokens.fontFamily,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              tokens.radiusMd,
-                            ),
-                            borderSide: BorderSide(
-                              color: tokens.border.withValues(alpha: 0.8),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              tokens.radiusMd,
-                            ),
-                            borderSide: BorderSide(
-                              color: tokens.border.withValues(alpha: 0.8),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              tokens.radiusMd,
-                            ),
-                            borderSide: BorderSide(
-                              color: tokens.primary,
-                              width: 1.5,
-                            ),
-                          ),
-                          contentPadding: EdgeInsets.all(tokens.spaceMd),
-                          filled: true,
-                          fillColor: tokens.surface,
-                        ),
-                      ),
+                    DesignTextField(
+                      controller: _textController,
+                      hint: 'Was möchtest du teilen?',
+                      maxLines: null,
+                      minLines: 3,
+                      textCapitalization: TextCapitalization.sentences,
                     ),
                     if (_selectedType != 'text') ...[
                       SizedBox(height: tokens.spaceXl),
@@ -394,8 +308,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                             _selectedType == 'music'
                                 ? 'Streaming-Links'
                                 : _selectedType == 'video'
-                                    ? 'Video-Links'
-                                    : 'Links',
+                                ? 'Video-Links'
+                                : 'Links',
                             style: DesignTextStyle.subtitle,
                             color: tokens.textHigh,
                           ),
@@ -497,6 +411,22 @@ class _UrlField extends StatefulWidget {
 }
 
 class _UrlFieldState extends State<_UrlField> {
+  static const _musicPlatforms = <DesignPickerItem>[
+    DesignPickerItem(value: 'spotify', label: 'Spotify'),
+    DesignPickerItem(value: 'apple_music', label: 'Apple Music'),
+    DesignPickerItem(value: 'youtube_music', label: 'YouTube Music'),
+    DesignPickerItem(value: 'youtube', label: 'YouTube'),
+    DesignPickerItem(value: 'other', label: 'Sonstige'),
+  ];
+
+  static const _videoPlatforms = <DesignPickerItem>[
+    DesignPickerItem(value: 'youtube', label: 'YouTube'),
+    DesignPickerItem(value: 'peertube', label: 'PeerTube'),
+    DesignPickerItem(value: 'odysee', label: 'Odysee'),
+    DesignPickerItem(value: 'tv_mediathek', label: 'TV Mediathek'),
+    DesignPickerItem(value: 'other', label: 'Sonstige'),
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -511,175 +441,34 @@ class _UrlFieldState extends State<_UrlField> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
+    final platformItems = widget.type == 'music'
+        ? _musicPlatforms
+        : _videoPlatforms;
 
     return Padding(
       padding: EdgeInsets.only(bottom: tokens.spaceMd),
       child: Row(
         children: [
-          if (widget.type == 'music')
+          if (widget.type == 'music' || widget.type == 'video')
             SizedBox(
               width: 140,
-              child: Material(
-                type: MaterialType.transparency,
-                child: DropdownButtonFormField<String>(
-                  initialValue: widget.entry.selectedPlatform,
-                  isExpanded: true,
-                  style: TextStyle(
-                    color: tokens.textHigh,
-                    fontSize: 15,
-                    fontFamily: tokens.fontFamily,
-                  ),
-                  decoration: InputDecoration(
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: tokens.spaceMd,
-                      vertical: tokens.spaceMd,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(tokens.radiusMd),
-                      borderSide: BorderSide(
-                        color: tokens.border.withValues(alpha: 0.8),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(tokens.radiusMd),
-                      borderSide: BorderSide(
-                        color: tokens.border.withValues(alpha: 0.8),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(tokens.radiusMd),
-                      borderSide: BorderSide(
-                        color: tokens.primary,
-                        width: 1.5,
-                      ),
-                    ),
-                    filled: true,
-                    fillColor: tokens.surface,
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'spotify', child: Text('Spotify')),
-                    DropdownMenuItem(
-                      value: 'apple_music',
-                      child: Text('Apple Music'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'youtube_music',
-                      child: Text('YouTube Music'),
-                    ),
-                    DropdownMenuItem(value: 'youtube', child: Text('YouTube')),
-                    DropdownMenuItem(value: 'other', child: Text('Sonstige')),
-                  ],
-                  onChanged: (v) => setState(
-                    () => widget.entry.selectedPlatform = v,
-                  ),
-                ),
-              ),
-            )
-          else if (widget.type == 'video')
-            SizedBox(
-              width: 140,
-              child: Material(
-                type: MaterialType.transparency,
-                child: DropdownButtonFormField<String>(
-                  initialValue: widget.entry.selectedPlatform,
-                  isExpanded: true,
-                  style: TextStyle(
-                    color: tokens.textHigh,
-                    fontSize: 15,
-                    fontFamily: tokens.fontFamily,
-                  ),
-                  decoration: InputDecoration(
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: tokens.spaceMd,
-                      vertical: tokens.spaceMd,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(tokens.radiusMd),
-                      borderSide: BorderSide(
-                        color: tokens.border.withValues(alpha: 0.8),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(tokens.radiusMd),
-                      borderSide: BorderSide(
-                        color: tokens.border.withValues(alpha: 0.8),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(tokens.radiusMd),
-                      borderSide: BorderSide(
-                        color: tokens.primary,
-                        width: 1.5,
-                      ),
-                    ),
-                    filled: true,
-                    fillColor: tokens.surface,
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'youtube', child: Text('YouTube')),
-                    DropdownMenuItem(
-                      value: 'peertube',
-                      child: Text('PeerTube'),
-                    ),
-                    DropdownMenuItem(value: 'odysee', child: Text('Odysee')),
-                    DropdownMenuItem(
-                      value: 'tv_mediathek',
-                      child: Text('TV Mediathek'),
-                    ),
-                    DropdownMenuItem(value: 'other', child: Text('Sonstige')),
-                  ],
-                  onChanged: (v) => setState(
-                    () => widget.entry.selectedPlatform = v,
-                  ),
-                ),
+              child: DesignPickerField(
+                items: platformItems,
+                value: widget.entry.selectedPlatform,
+                onChanged: (value) =>
+                    setState(() => widget.entry.selectedPlatform = value),
+                hint: 'Plattform',
               ),
             ),
           SizedBox(width: tokens.spaceSm),
           Expanded(
-            child: Material(
-              type: MaterialType.transparency,
-              child: TextField(
-                controller: widget.entry.urlController,
-                keyboardType: TextInputType.url,
-                style: TextStyle(
-                  color: tokens.textHigh,
-                  fontSize: 15,
-                  fontFamily: tokens.fontFamily,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'https://...',
-                  hintStyle: TextStyle(
-                    color: tokens.textLow,
-                    fontSize: 15,
-                    fontFamily: tokens.fontFamily,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(tokens.radiusMd),
-                    borderSide: BorderSide(
-                      color: tokens.border.withValues(alpha: 0.8),
-                    ),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(tokens.radiusMd),
-                    borderSide: BorderSide(
-                      color: tokens.border.withValues(alpha: 0.8),
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(tokens.radiusMd),
-                    borderSide: BorderSide(
-                      color: tokens.primary,
-                      width: 1.5,
-                    ),
-                  ),
-                  suffixIcon: DesignIconButton(
-                    icon: Icons.remove_circle_outline_rounded,
-                    onPressed: widget.onRemove,
-                  ),
-                  filled: true,
-                  fillColor: tokens.surface,
-                  contentPadding: EdgeInsets.all(tokens.spaceMd),
-                ),
+            child: DesignTextField(
+              controller: widget.entry.urlController,
+              hint: 'https://...',
+              keyboardType: TextInputType.url,
+              suffix: DesignIconButton(
+                icon: Icons.remove_circle_outline_rounded,
+                onPressed: widget.onRemove,
               ),
             ),
           ),

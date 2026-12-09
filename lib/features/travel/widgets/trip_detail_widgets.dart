@@ -89,11 +89,12 @@ class TripOverviewSection extends StatelessWidget {
                       orElse: () => accommodations.first,
                     )
                   : null;
-              final hasWeatherLocation = myAccommodation != null &&
+              final hasWeatherLocation =
+                  myAccommodation != null &&
                   ((myAccommodation.citySlug != null &&
-                      myAccommodation.citySlug!.isNotEmpty) ||
-                  (myAccommodation.latitude != null &&
-                      myAccommodation.longitude != null));
+                          myAccommodation.citySlug!.isNotEmpty) ||
+                      (myAccommodation.latitude != null &&
+                          myAccommodation.longitude != null));
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -258,7 +259,6 @@ class _MyAccommodationTile extends StatelessWidget {
     final tokens = DesignTheme.of(context);
     final mine = _mine;
     return DesignCard(
-      useGlass: false,
       onTap: () => _pick(context),
       padding: EdgeInsets.all(tokens.spaceMd),
       child: Row(
@@ -730,7 +730,6 @@ class TripTicketsTab extends StatelessWidget {
   ) {
     final hasUrl = ticketUrl != null && ticketUrl.isNotEmpty;
     return DesignCard(
-      useGlass: false,
       onTap: hasUrl ? () => launchExternalUrl(ticketUrl) : null,
       margin: EdgeInsets.only(bottom: tokens.spaceSm),
       padding: EdgeInsets.all(tokens.spaceMd),
@@ -791,7 +790,6 @@ class TripTicketsTab extends StatelessWidget {
     final hasImg = t.image != null && resolveImageProvider(t.image) != null;
 
     return DesignCard(
-      useGlass: false,
       margin: EdgeInsets.only(bottom: tokens.spaceSm),
       padding: EdgeInsets.all(tokens.spaceMd),
       child: Column(
@@ -1293,7 +1291,6 @@ class _TicketsSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     Widget card() => DesignCard(
-      useGlass: false,
       margin: EdgeInsets.only(bottom: tokens.spaceSm),
       padding: EdgeInsets.all(tokens.spaceMd),
       child: const Column(

@@ -374,6 +374,27 @@ Diese Regel stellt sicher, dass **jeder Input denselben Fokus-Glow, dieselbe
 Border, dieselbe Hintergrundfarbe und dieselbe Schrift** aus den aktiven
 Design-Tokens bekommt.
 
+### Konsistenzregel: Glas auf Karten
+**Karten sind glas-first.** Feature-Screens setzen `useGlass` nicht selbst;
+die Oberfläche kommt aus den aktiven Tokens (`tokens.useGlass`). Ein lokales
+`useGlass: false` auf Inhaltskarten ist ein Verstoß, weil es Aurora Glass den
+Charakter nimmt. Einzige Ausnahme sind **opake Sonderflächen**, bei denen Glas
+technisch unsichtbar wäre (z. B. `DesignMapCard`, deren Kartenkacheln die
+Fläche vollständig ausfüllen). Solche Fälle müssen im Katalog liegen und hier
+dokumentiert sein.
+
+### Ausnahme: Brand-Embeds (YouTube / Spotify)
+Drittanbieter-Embeds dürfen ihre **Brand-Farben** behalten, weil sie sonst
+nicht mehr als YouTube bzw. Spotify erkennbar wären:
+- YouTube: `Colors.red` für das Badge, Schwarz/Weiß im Play-Overlay.
+- Spotify: `#1DB954` für Badge, Icon-Fläche und Rahmen.
+
+Die Ausnahme gilt **nur innerhalb der Embed-/Thumbnail-Adapter**
+(`youtube_thumbnail.dart`, `youtube_player_embed.dart`,
+`spotify_thumbnail.dart`, `spotify_player_embed.dart`). Brand-Farben dürfen
+nie als allgemeine UI-Farbe (Buttons, Chips, Status) verwendet werden. Texte
+außerhalb der Brand-Badges bleiben `DesignText`; Tap-Ziele bleiben ≥ 48 px.
+
 ### Bereits migrierte Katalog-Widgets
 - **`DesignAvatar`** (`primitives`) – Kreis-Avatar mit Bild oder Initialen.
   Unterstützt HTTP(S)-, `data:`- und rohe Base64-Bilder (via
@@ -384,7 +405,8 @@ Design-Tokens bekommt.
   (`imageUrl`, `name`, `subtitle?`, `isSelf`, `onTap`); Feature-Screens
   mappen ihr Modell darüber (Adapter: `UserCard`).
 - **`DesignCard`** / **`DesignCard.list`** (`primitives`) – Erhöhte
-  Oberflächen-Karte (glas-first oder solid mit Shadow/Border).
+  Oberflächen-Karte, glas-first über die aktiven Tokens (siehe
+  [Konsistenzregel: Glas auf Karten](#konsistenzregel-glas-auf-karten)).
   `DesignCard.list` rendert vertikal gestapelte Kinder mit konsistentem
   horizontalem Padding (`spaceLg`) und vertikalem Abstand (`spaceMd`).
   Schatten (`surfaceShadow`) wird **sowohl in Solid- als auch in Glas-Mode**
@@ -396,9 +418,15 @@ Design-Tokens bekommt.
   den Abstand steuert, wie bei `ListView`-Padding oder Screen-Padding).
 - **`DesignTextField`** (`primitives`) – Katalog-Textfeld (ersetzt Material
   `TextField`). Parameter: `hint`, `controller`, `obscure`, `keyboardType`,
-  `textAlign`, `maxLines` (default 1), `maxLength` (blendet den Zähler via
-  `counterText: ''` aus), `prefixIcon`, `suffix` (Widget, z.B. VisibilityBadge).
+  `textAlign`, `maxLines` (default 1), `minLines`, `textCapitalization`,
+  `maxLength` (blendet den Zähler via `counterText: ''` aus), `prefixIcon`,
+  `suffix` (Widget, z.B. VisibilityBadge).
   Baut auf Token-Palette + `radiusMd`; Fokus zeigt Primärfarbe und Glow-Schatten.
+- **`DesignChip`** (`primitives`) – Pill-Label für Tags, Kategorien und
+  Status. Optionales `icon` (Emoji) steht vor dem Label, `selected` färbt den
+  Chip in der Primärfarbe, `onTap` macht ihn interaktiv.
+- **`CommentInput`** (`composite`) – Kommentarfeld mit Sende-Button und
+  optionalem Antwort-Abbruch; wird von Forum und Feedback gemeinsam genutzt.
 - **`DesignButton`** (`primitives`) – Katalog-Button mit den Varianten
   `filled` / `outlined` / `ghost` / `patterned` / `text`. `text` rendert einen
   reinen Text-Link (transparenter Hintergrund, Primärfarbe). `loading: true`
@@ -572,6 +600,51 @@ und hält nur zwei feature-spezifische Adapter:
 Das Masonry-Layout kommt ohne zusätzliche Dependency aus: die reine
 Hilfsfunktion `distributeIntoColumns` (`utils/masonry.dart`) verteilt die
 Kacheln greedy auf 2/3/4 Spalten (mobil/Tablet/Desktop).
+
+### Feature-Adapter: Rezepte
+
+Der Rezepte-Bereich (`lib/features/recipes/`, Routen `/rezepte`,
+`/rezepte/alle`, `/rezepte/kategorie/:key`, `/rezepte/:id`,
+`/rezepte/neu`, `/rezepte/:id/bearbeiten`) nutzt ausschließlich den Katalog
+(`DesignSurface`, `DesignCard`, `DesignChip`, `DesignButton`, `DesignFab`,
+`DesignTabBar`, `DesignTextField`, `DesignPickerField`,
+`DesignSubpageHeader`, `showDesignSheet`). Feature-spezifisch bleiben:
+
+- **`RecipeCard`** (`widgets/recipe_card.dart`) – einziger
+  Rezept-Listeneintrag für Startseite, Katalog und Entwürfe. Baut auf
+  `DesignCard` + `DesignAdaptiveImage` (HTTP/`data:`/Base64) + `DesignText`;
+  `onTap` überschreibt die Standard-Navigation (Entwürfe → Bearbeiten).
+- **`RecipeImageViewer`** (`widgets/recipe_detail_widgets.dart`) – schwarzer
+  Vollbild-Viewer mit Pinch-Zoom (analog `PhotoViewer`).
+
+Bewertungen laufen über `RecipeReviewsSection` / `RecipeReviewCard`; das
+Formular ist ein `DesignTextField` in einem `showDesignSheet`.
+
+### Feature-Adapter: Forum
+
+Der Forum-Bereich (`lib/features/forum/`, Routen `/forum`, `/forum/:id`,
+`/forum/:id/beitrag/:postId`, `/forum/:id/erstellen`,
+`/forum/:id/bearbeiten/:postId`) nutzt ausschließlich den Katalog. Zusätzlich
+gelten die Unread-Regeln aus [Notifications & Deep Links](#notifications--deep-links).
+
+Feature-spezifisch bleiben:
+
+- **`ForumCard`** (`widgets/forum_card.dart`) – Forenzeile mit
+  `DesignPulseGlow` (`pulseColor`) für ungelesene Aktivität.
+- **`PostCard`** / **`PostDetailCard`** – Beitragsdarstellung mit
+  `DesignAvatar`, `DesignText` und Typ-Icon/-Label; die Vote-Aktion trägt
+  Semantik-Label und `PressScale`. Löschen ist für eigene Beiträge und für
+  Admins möglich; bei Admin-Löschung fremder Beiträge trägt der Sheet-Titel
+  die Krone (`👑 Post löschen`).
+- **`PostCommentTile`** – Kommentarzeile mit Melde-Flag, Antworten und
+  Lösch-Menü (Admin-Krone wie oben).
+- **`CommentInput`** – Katalog-Composite für neue Kommentare/Antworten.
+- **`postTypeIcon` / `postTypeLabel`** (`widgets/post_type.dart`) – einzige
+  Quelle für Typ-Icon und -Label (Text, Musik, Video, Web).
+- **`MemberSheet`**, **`OgPreviewCard`**, **`YouTubeThumbnail` /
+  `YouTubePlayerEmbed`**, **`SpotifyThumbnail` / `SpotifyPlayerEmbed`** –
+  Medien-Adapter; für die Brand-Farben gilt die dokumentierte
+  [Ausnahme](#ausnahme-brand-embeds-youtube--spotify).
 
 ### Feature-Adapter: Spiele
 

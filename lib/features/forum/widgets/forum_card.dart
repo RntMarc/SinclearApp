@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import '../../../core/utils/base64_helper.dart';
+import '../../../core/widgets/design_adaptive_image.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_card.dart';
@@ -30,22 +30,15 @@ class ForumCard extends StatelessWidget {
       pulseColor: hasUnread ? tokens.accentA : null,
       child: Row(
         children: [
-          if (forum.image != null)
-            Material(
-              type: MaterialType.transparency,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(tokens.radiusSm),
-                child: Image.memory(
-                  decodeBase64Image(forum.image!),
-                  width: 56,
-                  height: 56,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => _fallbackIcon(tokens),
-                ),
-              ),
-            )
-          else
-            _fallbackIcon(tokens),
+          DesignAdaptiveImage(
+            source: forum.image,
+            width: 56,
+            height: 56,
+            fit: BoxFit.cover,
+            enableHd: false,
+            borderRadius: BorderRadius.circular(tokens.radiusSm),
+            placeholder: _fallbackIcon(tokens),
+          ),
           SizedBox(width: tokens.spaceLg),
           Expanded(
             child: Column(
