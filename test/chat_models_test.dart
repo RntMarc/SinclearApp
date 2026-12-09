@@ -136,4 +136,54 @@ void main() {
 
     expect(message.replyTo?.attachmentCount, 2);
   });
+
+  group('isSameMessageGroup', () {
+    test('gleicher Absender innerhalb von zwei Minuten', () {
+      expect(
+        isSameMessageGroup(
+          senderId: 'u1',
+          createdAt: DateTime(2026, 8, 17, 10, 0),
+          newerSenderId: 'u1',
+          newerCreatedAt: DateTime(2026, 8, 17, 10, 2),
+        ),
+        isTrue,
+      );
+    });
+
+    test('mehr als zwei Minuten trennt', () {
+      expect(
+        isSameMessageGroup(
+          senderId: 'u1',
+          createdAt: DateTime(2026, 8, 17, 10, 0),
+          newerSenderId: 'u1',
+          newerCreatedAt: DateTime(2026, 8, 17, 10, 2, 1),
+        ),
+        isFalse,
+      );
+    });
+
+    test('anderer Absender trennt', () {
+      expect(
+        isSameMessageGroup(
+          senderId: 'u1',
+          createdAt: DateTime(2026, 8, 17, 10, 0),
+          newerSenderId: 'u2',
+          newerCreatedAt: DateTime(2026, 8, 17, 10, 1),
+        ),
+        isFalse,
+      );
+    });
+
+    test('Datumswechsel trennt auch unter zwei Minuten', () {
+      expect(
+        isSameMessageGroup(
+          senderId: 'u1',
+          createdAt: DateTime(2026, 8, 17, 23, 59, 30),
+          newerSenderId: 'u1',
+          newerCreatedAt: DateTime(2026, 8, 18, 0, 0, 30),
+        ),
+        isFalse,
+      );
+    });
+  });
 }

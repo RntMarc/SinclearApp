@@ -27,6 +27,26 @@ const int kMaxAttachments = 5;
 /// Spiegelt `DirectMessageService::EDIT_WINDOW_SECONDS`.
 const Duration kMessageEditWindow = Duration(minutes: 10);
 
+/// Zeitfenster, in dem aufeinanderfolgende Nachrichten desselben Absenders
+/// gebündelt dargestellt werden.
+const Duration kMessageGroupWindow = Duration(minutes: 2);
+
+/// Ob [newerCreatedAt] mit [createdAt] zu einer Nachrichtengruppe gehört.
+///
+/// Gebündelt wird nur bei gleichem Absender, gleichem Kalendertag und einem
+/// Abstand bis einschließlich [kMessageGroupWindow]; ein Datumswechsel trennt
+/// die Gruppe unabhängig vom Zeitabstand.
+bool isSameMessageGroup({
+  required String senderId,
+  required DateTime createdAt,
+  required String newerSenderId,
+  required DateTime newerCreatedAt,
+}) {
+  if (senderId != newerSenderId) return false;
+  if (daysBetween(createdAt, newerCreatedAt) != 0) return false;
+  return newerCreatedAt.difference(createdAt) <= kMessageGroupWindow;
+}
+
 /// Nutzer-Kurzform, wie sie die Chat-Endpunkte liefern (`id`,
 /// `displayName`, `avatar`).
 class ChatUser {

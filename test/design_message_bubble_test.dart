@@ -93,6 +93,32 @@ void main() {
     expect(find.text(''), findsNothing);
   });
 
+  testWidgets('gebündelte Bubble zeigt keine eigene Uhrzeit', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        DesignMessageBubble(
+          text: 'Hallo',
+          time: DateTime(2026, 8, 17, 10, 30),
+          lastInGroup: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('10:30'), findsNothing);
+  });
+
+  testWidgets('letzte Bubble einer Gruppe zeigt die Uhrzeit', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        DesignMessageBubble(text: 'Hallo', time: DateTime(2026, 8, 17, 10, 30)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('10:30'), findsOneWidget);
+  });
+
   testWidgets('Zitat einer Bildnachricht zeigt ein Bild-Symbol', (
     tester,
   ) async {

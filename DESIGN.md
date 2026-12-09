@@ -215,6 +215,24 @@ nach.
 - **Keine** eigene "Kalender"-Überschrift im Body – die globale AppBar zeigt
   den Titel bereits.
 
+### Chat
+Die Chat-Darstellung folgt dem Messenger-Standard (Signal/WhatsApp/Telegram)
+und darf dafür bewusst engere Abstände als der Card-Rhythmus verwenden:
+
+- **Datums-Trenner:** oberhalb der ersten Nachricht eines Kalendertags
+  (`DesignChatDateDivider`), ca. 88 % Breite, Linie in der Mitte durch das
+  Tageslabel unterbrochen. Label: `Heute`, `Gestern`, Wochentag (letzte sechs
+  Tage) oder vollständiges Datum.
+- **Schwebendes Datum:** Beim Scrollen zeigt `DesignChatFloatingDate` direkt
+  unter der Status-/Kopfzeile den Tag der obersten sichtbaren Nachricht; am
+  Listenende (neueste Nachrichten) ist es ausgeblendet.
+- **Bündelung:** Aufeinanderfolgende Nachrichten desselben Absenders mit
+  höchstens zwei Minuten Abstand und ohne Datumswechsel bilden eine Gruppe.
+  Innerhalb der Gruppe gilt `spaceXs` statt `spaceMd`; nur die letzte Bubble
+  zeigt Uhrzeit und Lesestatus, der Absendername (Gruppenchat) steht nur an
+  der ersten. Bildnachrichten und optimistische Pending-Bubbles durchlaufen
+  dieselbe Regel.
+
 ---
 
 # Eigenes Design-System
@@ -458,6 +476,17 @@ Design-Tokens bekommt.
   Zitat (`replySenderName`, `replySnippet`, `replyDeleted`) mit Akzentbalken,
   Absender und max. zwei Zeilen (`onReplyTap` springt zur Originalnachricht).
   `highlighted` hebt die Blase kurz als Sprungziel hervor (Akzentrahmen).
+  `lastInGroup` (Default `true`) markiert die letzte Bubble einer
+  Nachrichtengruppe: nur sie zeigt Zeitstempel/Lesestatus und behält den
+  asymmetrischen „Schwanz", gebündelte Vorgänger bleiben voll gerundet.
+- **`DesignChatDateDivider`** (`composite`) – Sanfter Datums-Trenner im
+  Chat-Verlauf. Eine in der Mitte unterbrochene Gradient-Linie (rund 88 % der
+  verfügbaren Breite, außen transparent auslaufend) mit zentriertem
+  Tageslabel (`label`-Style, `textLow`).
+- **`DesignChatFloatingDate`** (`composite`) – Schwebende Datums-Pill am
+  oberen Listenrand: `label` zeigt den Tag der obersten sichtbaren Nachricht,
+  `null` blendet weich aus. Baut auf `DesignCard` (Glass/Solid je Design) und
+  respektiert reduzierte Bewegung; `Semantics` meldet den Tag als Live-Region.
 - **`DesignChatComposer`** (`composite`) – Eingabefeld mit Edit-, Antwort- und
   Anhang-Modus. Im Antwort-Modus (`replySenderName`, `replySnippet`,
   `replyAttachmentCount`, `onCancelReply`) erscheint ein Banner über dem Feld

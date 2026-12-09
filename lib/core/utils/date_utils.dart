@@ -338,6 +338,21 @@ String formatRelativeDayTime(String iso) {
   return '${formatDate(date)}, $time';
 }
 
+/// Tageslabel für Chat-Datums-Trenner: „Heute", „Gestern", Wochentag oder
+/// vollständiges Datum.
+///
+/// Die letzten sechs Tage erscheinen als Wochentag (`Freitag`), ältere Tage
+/// als `24. Dezember 2025`. [now] ist für Tests injizierbar.
+String formatChatDayLabel(DateTime date, {DateTime? now}) {
+  final local = date.toLocal();
+  final reference = (now ?? DateTime.now()).toLocal();
+  final days = daysBetween(local, reference);
+  if (days <= 0) return 'Heute';
+  if (days == 1) return 'Gestern';
+  if (days < 7) return DateFormat('EEEE', 'de').format(local);
+  return DateFormat('d. MMMM yyyy', 'de').format(local);
+}
+
 String _unit(int value, String singular, String plural) =>
     '$value ${value == 1 ? singular : plural}';
 

@@ -14,6 +14,7 @@ import '../../../core/utils/url_helper.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_chat_composer.dart';
+import '../../../design/widgets/composite/design_chat_date.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_message_bubble.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -60,6 +61,16 @@ class _ConversationBodyState extends State<ConversationBody> {
   Timer? _highlightTimer;
   final Map<String, GlobalKey> _messageKeys = {};
 
+  /// Tageslabel der obersten sichtbaren Nachricht (schwebendes Datum).
+  final ValueNotifier<String?> _floatingDay = ValueNotifier<String?>(null);
+
+  /// Scroll-Viewport für die Sichtbarkeitsermittlung des schwebenden Datums.
+  final GlobalKey _listKey = GlobalKey();
+  bool _floatingDayScheduled = false;
+
+  /// Abstand vom Listenende, ab dem das schwebende Datum erscheint.
+  static const double _floatingDayThreshold = 24;
+
   /// Noch nicht gesendete Bilder als Base64 (bereits komprimiert).
   final List<String> _pendingAttachments = [];
 
@@ -72,6 +83,7 @@ class _ConversationBodyState extends State<ConversationBody> {
     _scope!.chat.registerActive();
     _scope!.chat.watchConversation(widget.conversationId);
     _scroll.addListener(_maybeMarkRead);
+    _scroll.addListener(_scheduleFloatingDay);
     _scope!.chat.addListener(_onChatChanged);
     _load();
   }
@@ -82,6 +94,7 @@ class _ConversationBodyState extends State<ConversationBody> {
     _scope?.chat.unwatchConversation(widget.conversationId);
     _scope?.chat.unregisterActive();
     _highlightTimer?.cancel();
+    _floatingDay.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -98,6 +111,7 @@ class _ConversationBodyState extends State<ConversationBody> {
         break;
       }
       _dropDeletedTargets(scope.chat.messagesOf(widget.conversationId));
+      _syncFloatingDay();
     });
   }
 
@@ -156,6 +170,56 @@ class _ConversationBodyState extends State<ConversationBody> {
     if (position.pixels <= 200) {
       unawaited(_markRead());
     }
+  }
+
+  /// Drosselt die Neuberechnung des schwebenden Datums auf einen Lauf pro
+  /// Frame.
+  void _scheduleFloatingDay() {
+    if (_floatingDayScheduled) return;
+    _floatingDayScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _floatingDayScheduled = false;
+      if (mounted) _syncFloatingDay();
+    });
+  }
+
+  /// Zeigt das Tageslabel der obersten sichtbaren Nachricht über der Liste.
+  void _syncFloatingDay() {
+    if (!_scroll.hasClients ||
+        _scroll.position.pixels <= _floatingDayThreshold) {
+      _floatingDay.value = null;
+      return;
+    }
+    final viewport = _listKey.currentContext?.findRenderObject();
+    if (viewport is! RenderBox || !viewport.hasSize) return;
+    final viewportTop = viewport.localToGlobal(Offset.zero).dy;
+
+    String? topmostId;
+    var topmostTop = double.infinity;
+    // ponytail: lineare Suche über die gerenderten Keys; bei sehr großen
+    // Verläufen auf Sliver-Offsets umstellen.
+    for (final entry in _messageKeys.entries) {
+      final box = entry.value.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize || !box.attached) continue;
+      final top = box.localToGlobal(Offset.zero).dy;
+      if (top + box.size.height <= viewportTop) continue;
+      if (top < topmostTop) {
+        topmostTop = top;
+        topmostId = entry.key;
+      }
+    }
+    final messages = _scope?.chat.messagesOf(widget.conversationId);
+    if (topmostId == null || messages == null) {
+      _floatingDay.value = null;
+      return;
+    }
+    for (final message in messages) {
+      if (message.id == topmostId) {
+        _floatingDay.value = app_date.formatChatDayLabel(message.createdAt);
+        return;
+      }
+    }
+    _floatingDay.value = null;
   }
 
   // ─── Senden / Bearbeiten ──────────────────────────────────────────────
@@ -793,12 +857,17 @@ class _ConversationBodyState extends State<ConversationBody> {
     final pending =
         _scope?.chat.pendingMessagesOf(widget.conversationId) ??
         const <PendingChatMessage>[];
-    final pendingCount = pending.length;
+    // Neueste zuerst: pending-Bilder unten, danach der echte Verlauf.
+    final rows = <_ChatRow>[
+      for (final pendingMessage in pending.reversed)
+        _ChatRow.pending(pendingMessage, userId),
+      for (final message in allMessages.reversed) _ChatRow.message(message),
+    ];
 
     return Column(
       children: [
         Expanded(
-          child: allMessages.isEmpty && pendingCount == 0
+          child: rows.isEmpty
               ? Center(
                   child: DesignText(
                     'Noch keine Nachrichten. Schreib die erste!',
@@ -806,109 +875,41 @@ class _ConversationBodyState extends State<ConversationBody> {
                     color: tokens.textLow,
                   ),
                 )
-              : ListView.builder(
-                  controller: _scroll,
-                  reverse: true,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: tokens.spaceLg,
-                    vertical: tokens.spaceMd,
-                  ),
-                  itemCount: allMessages.length + pendingCount,
-                  itemBuilder: (context, index) {
-                    // Pending-Bilder liegen ganz unten (reverse: Index 0).
-                    if (index < pendingCount) {
-                      final p = pending[pendingCount - 1 - index];
-                      return Padding(
-                        padding: EdgeInsets.only(bottom: tokens.spaceMd),
-                        child: DesignMessageBubble(
-                          key: ValueKey('pending-${p.clientId}'),
-                          text: p.content,
-                          isOwn: true,
-                          pending: true,
-                          time: p.createdAt,
-                          images: [
-                            for (final image in p.images)
-                              DesignMessageImage(
-                                source: 'data:image/jpeg;base64,$image',
-                              ),
-                          ],
+              : Stack(
+                  children: [
+                    Positioned.fill(
+                      child: ListView.builder(
+                        key: _listKey,
+                        controller: _scroll,
+                        reverse: true,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: tokens.spaceLg,
+                          vertical: tokens.spaceMd,
                         ),
-                      );
-                    }
-                    final message =
-                        allMessages[allMessages.length -
-                            1 -
-                            (index - pendingCount)];
-                    final isOwn = message.senderId == userId;
-                    final reply = message.replyTo;
-                    final images = [
-                      for (final attachment in message.attachments)
-                        if (attachment.isImage) attachment,
-                    ];
-                    return Padding(
-                      padding: EdgeInsets.only(bottom: tokens.spaceMd),
-                      child: DesignMessageBubble(
-                        key: _messageKeys.putIfAbsent(
-                          message.id,
-                          () => GlobalKey(),
+                        itemCount: rows.length,
+                        itemBuilder: (context, index) => _buildRow(
+                          rows,
+                          index,
+                          tokens,
+                          userId: userId,
+                          otherLastReadSeq: otherLastReadSeq,
+                          isGroup: isGroup,
                         ),
-                        text: message.content,
-                        isOwn: isOwn,
-                        time: message.createdAt,
-                        deleted: message.deleted,
-                        edited: message.editedAt != null,
-                        read: isOwn && message.seq <= otherLastReadSeq,
-                        linkPreview: _linkPreview(message),
-                        images: [
-                          for (final attachment in images)
-                            DesignMessageImage(
-                              source: attachment.image ?? '',
-                              width: attachment.width.toDouble(),
-                              height: attachment.height.toDouble(),
-                            ),
-                        ],
-                        onImageTap: images.isEmpty
-                            ? null
-                            : (i) => ChatImageViewer.show(
-                                context,
-                                attachments: images,
-                                initialIndex: i,
-                              ),
-                        onLongPress: _sending
-                            ? null
-                            : () => _showMessageActions(message),
-                        highlighted: _highlightedMessageId == message.id,
-                        replySenderName: reply != null
-                            ? _senderLabel(
-                                reply.senderId,
-                                reply.sender.displayName,
-                              )
-                            : null,
-                        replySnippet: reply?.content,
-                        replyAttachmentCount: reply?.attachmentCount ?? 0,
-                        replyDeleted: reply?.deleted ?? false,
-                        onReplyTap: reply != null
-                            ? () => _jumpToMessage(reply.id)
-                            : null,
-                        reactions: [
-                          for (final r in message.reactions)
-                            DesignReaction(
-                              emoji: r.emoji,
-                              count: r.count,
-                              selected: r.isMine(userId),
-                            ),
-                        ],
-                        onReactionTap: message.deleted || _sending
-                            ? null
-                            : (emoji) => _toggleReaction(message, emoji),
-                        senderName: isGroup && !isOwn
-                            ? message.sender.displayName.isNotEmpty
-                                  ? message.sender.displayName
-                                  : null
-                            : null,
                       ),
-                    );
-                  },
+                    ),
+                    Positioned(
+                      top: tokens.spaceXs,
+                      left: 0,
+                      right: 0,
+                      child: IgnorePointer(
+                        child: ValueListenableBuilder<String?>(
+                          valueListenable: _floatingDay,
+                          builder: (context, label, _) =>
+                              DesignChatFloatingDate(label: label),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
         ),
         Padding(
@@ -947,12 +948,188 @@ class _ConversationBodyState extends State<ConversationBody> {
     );
   }
 
+  /// Rendert eine Listenzeile inklusive Tages-Trenner und Gruppen-Metadaten.
+  Widget _buildRow(
+    List<_ChatRow> rows,
+    int index,
+    DesignTokens tokens, {
+    required String? userId,
+    required int otherLastReadSeq,
+    required bool isGroup,
+  }) {
+    final row = rows[index];
+    final newer = index > 0 ? rows[index - 1] : null;
+    final older = index + 1 < rows.length ? rows[index + 1] : null;
+    final joinsNewer =
+        newer != null &&
+        isSameMessageGroup(
+          senderId: row.senderId,
+          createdAt: row.createdAt,
+          newerSenderId: newer.senderId,
+          newerCreatedAt: newer.createdAt,
+        );
+    final joinsOlder =
+        older != null &&
+        isSameMessageGroup(
+          senderId: older.senderId,
+          createdAt: older.createdAt,
+          newerSenderId: row.senderId,
+          newerCreatedAt: row.createdAt,
+        );
+    final message = row.message;
+    // Reaktionen brauchen Abstand zur nächsten Bubble.
+    final tightGap = joinsNewer && (message?.reactions.isEmpty ?? true);
+
+    final Widget bubble = message != null
+        ? _buildMessageBubble(
+            message,
+            userId: userId,
+            otherLastReadSeq: otherLastReadSeq,
+            isGroup: isGroup,
+            lastInGroup: !joinsNewer,
+            firstInGroup: !joinsOlder,
+          )
+        : _buildPendingBubble(row.pending!, lastInGroup: !joinsNewer);
+
+    final Key key = message != null
+        ? _messageKeys.putIfAbsent(message.id, () => GlobalKey())
+        : ValueKey<String>('pending-${row.pending!.clientId}');
+
+    final showsDay =
+        older == null ||
+        app_date.daysBetween(older.createdAt, row.createdAt) != 0;
+
+    return Padding(
+      key: key,
+      padding: EdgeInsets.only(
+        bottom: tightGap ? tokens.spaceXs : tokens.spaceMd,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showsDay)
+            Padding(
+              padding: EdgeInsets.only(bottom: tokens.spaceSm),
+              child: DesignChatDateDivider(
+                label: app_date.formatChatDayLabel(row.createdAt),
+              ),
+            ),
+          bubble,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMessageBubble(
+    DirectMessage message, {
+    required String? userId,
+    required int otherLastReadSeq,
+    required bool isGroup,
+    required bool lastInGroup,
+    required bool firstInGroup,
+  }) {
+    final isOwn = message.senderId == userId;
+    final reply = message.replyTo;
+    final images = [
+      for (final attachment in message.attachments)
+        if (attachment.isImage) attachment,
+    ];
+
+    return DesignMessageBubble(
+      text: message.content,
+      isOwn: isOwn,
+      time: message.createdAt,
+      deleted: message.deleted,
+      edited: message.editedAt != null,
+      read: isOwn && message.seq <= otherLastReadSeq,
+      linkPreview: _linkPreview(message),
+      lastInGroup: lastInGroup,
+      images: [
+        for (final attachment in images)
+          DesignMessageImage(
+            source: attachment.image ?? '',
+            width: attachment.width.toDouble(),
+            height: attachment.height.toDouble(),
+          ),
+      ],
+      onImageTap: images.isEmpty
+          ? null
+          : (i) => ChatImageViewer.show(
+              context,
+              attachments: images,
+              initialIndex: i,
+            ),
+      onLongPress: _sending ? null : () => _showMessageActions(message),
+      highlighted: _highlightedMessageId == message.id,
+      replySenderName: reply != null
+          ? _senderLabel(reply.senderId, reply.sender.displayName)
+          : null,
+      replySnippet: reply?.content,
+      replyAttachmentCount: reply?.attachmentCount ?? 0,
+      replyDeleted: reply?.deleted ?? false,
+      onReplyTap: reply != null ? () => _jumpToMessage(reply.id) : null,
+      reactions: [
+        for (final r in message.reactions)
+          DesignReaction(
+            emoji: r.emoji,
+            count: r.count,
+            selected: r.isMine(userId),
+          ),
+      ],
+      onReactionTap: message.deleted || _sending
+          ? null
+          : (emoji) => _toggleReaction(message, emoji),
+      senderName: isGroup && !isOwn
+          ? (firstInGroup && message.sender.displayName.isNotEmpty
+                ? message.sender.displayName
+                : null)
+          : null,
+    );
+  }
+
+  Widget _buildPendingBubble(
+    PendingChatMessage pending, {
+    required bool lastInGroup,
+  }) {
+    return DesignMessageBubble(
+      text: pending.content,
+      isOwn: true,
+      pending: true,
+      time: pending.createdAt,
+      lastInGroup: lastInGroup,
+      images: [
+        for (final image in pending.images)
+          DesignMessageImage(source: 'data:image/jpeg;base64,$image'),
+      ],
+    );
+  }
+
   Widget? _linkPreview(DirectMessage message) {
     if (message.deleted || message.type != 'text') return null;
     final url = firstUrlIn(message.content);
     if (url == null) return null;
     return OgPreviewCard(url: url);
   }
+}
+
+/// Eine Zeile der Chat-Liste: echte oder optimistische Nachricht.
+class _ChatRow {
+  final DirectMessage? message;
+  final PendingChatMessage? pending;
+  final String senderId;
+  final DateTime createdAt;
+
+  _ChatRow.message(DirectMessage message)
+    : message = message,
+      pending = null,
+      senderId = message.senderId,
+      createdAt = message.createdAt;
+
+  _ChatRow.pending(PendingChatMessage pending, String? ownUserId)
+    : message = null,
+      pending = pending,
+      senderId = ownUserId ?? '',
+      createdAt = pending.createdAt;
 }
 
 /// Animierter Typing-Indikator: "schreibt..." mit pulsierenden Punkten.

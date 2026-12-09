@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:sinclear_beyond/core/utils/date_utils.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
 void main() {
-  setUpAll(tzdata.initializeTimeZones);
+  setUpAll(() async {
+    tzdata.initializeTimeZones();
+    await initializeDateFormatting('de');
+  });
   group('formatDuration', () {
     test('Jahre, Monate und Tage', () {
       expect(
@@ -163,6 +167,30 @@ void main() {
         ),
       );
       expect(formatRelativeDayTime(iso), '${formatDate(parseApiDate(iso))}, 14:00');
+    });
+  });
+
+  group('formatChatDayLabel', () {
+    final now = DateTime(2026, 8, 17, 12);
+
+    test('Heute und Gestern', () {
+      expect(formatChatDayLabel(DateTime(2026, 8, 17, 8), now: now), 'Heute');
+      expect(
+        formatChatDayLabel(DateTime(2026, 8, 16, 23), now: now),
+        'Gestern',
+      );
+      expect(formatChatDayLabel(DateTime(2026, 8, 18), now: now), 'Heute');
+    });
+
+    test('Wochentag innerhalb der letzten sechs Tage', () {
+      expect(formatChatDayLabel(DateTime(2026, 8, 14, 9), now: now), 'Freitag');
+    });
+
+    test('ältere Tage als vollständiges Datum', () {
+      expect(
+        formatChatDayLabel(DateTime(2026, 6, 5), now: now),
+        '5. Juni 2026',
+      );
     });
   });
 

@@ -118,6 +118,12 @@ class DesignMessageBubble extends StatelessWidget {
   /// (Toggle der eigenen Reaktion).
   final ValueChanged<String>? onReactionTap;
 
+  /// `true` für die letzte Bubble einer Nachrichtengruppe (Standard).
+  ///
+  /// Nur sie zeigt Uhrzeit und Lesestatus und behält den asymmetrischen
+  /// „Schwanz"; gebündelte Vorgänger bleiben ohne Meta und voll gerundet.
+  final bool lastInGroup;
+
   const DesignMessageBubble({
     required this.text,
     this.isOwn = false,
@@ -139,6 +145,7 @@ class DesignMessageBubble extends StatelessWidget {
     this.pending = false,
     this.reactions = const [],
     this.onReactionTap,
+    this.lastInGroup = true,
     super.key,
   });
 
@@ -322,10 +329,10 @@ class DesignMessageBubble extends StatelessWidget {
             topLeft: Radius.circular(tokens.radiusLg),
             topRight: Radius.circular(tokens.radiusLg),
             bottomLeft: Radius.circular(
-              isOwn ? tokens.radiusLg : tokens.radiusSm,
+              isOwn || lastInGroup ? tokens.radiusLg : tokens.radiusSm,
             ),
             bottomRight: Radius.circular(
-              isOwn ? tokens.radiusSm : tokens.radiusLg,
+              isOwn && lastInGroup ? tokens.radiusSm : tokens.radiusLg,
             ),
           ),
           border: highlighted
@@ -427,28 +434,29 @@ class DesignMessageBubble extends StatelessWidget {
               ],
             ),
           ),
-        Padding(
-          padding: EdgeInsets.only(
-            top: tokens.spaceXs,
-            left: tokens.spaceSm,
-            right: tokens.spaceSm,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (time != null)
-                DesignText(
-                  formatTime(time),
-                  style: DesignTextStyle.label,
-                  color: tokens.textLow,
-                ),
-              if (isOwn && read) ...[
-                SizedBox(width: tokens.spaceXs),
-                Icon(Icons.done_all_rounded, size: 14, color: tokens.primary),
+        if (lastInGroup)
+          Padding(
+            padding: EdgeInsets.only(
+              top: tokens.spaceXs,
+              left: tokens.spaceSm,
+              right: tokens.spaceSm,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (time != null)
+                  DesignText(
+                    formatTime(time),
+                    style: DesignTextStyle.label,
+                    color: tokens.textLow,
+                  ),
+                if (isOwn && read) ...[
+                  SizedBox(width: tokens.spaceXs),
+                  Icon(Icons.done_all_rounded, size: 14, color: tokens.primary),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
       ],
     );
   }
