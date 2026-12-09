@@ -504,9 +504,11 @@ außerhalb der Brand-Badges bleiben `DesignText`; Tap-Ziele bleiben ≥ 48 px.
   Zitat (`replySenderName`, `replySnippet`, `replyDeleted`) mit Akzentbalken,
   Absender und max. zwei Zeilen (`onReplyTap` springt zur Originalnachricht).
   `highlighted` hebt die Blase kurz als Sprungziel hervor (Akzentrahmen).
-  `lastInGroup` (Default `true`) markiert die letzte Bubble einer
-  Nachrichtengruppe: nur sie zeigt Zeitstempel/Lesestatus und behält den
-  asymmetrischen „Schwanz", gebündelte Vorgänger bleiben voll gerundet.
+  `firstInGroup`/`lastInGroup` (Default je `true`) steuern die Gruppenform:
+  nur die erste Bubble ist oben voll gerundet, nur die letzte unten (inkl.
+  asymmetrischem „Schwanz", Zeitstempel und Lesestatus). Angrenzende Kanten
+  innenliegender Bubbles sind mit `radiusSm / 2` nur leicht gerundet, sodass
+  die Gruppe zusammenhängt.
 - **`DesignChatDateDivider`** (`composite`) – Sanfter Datums-Trenner im
   Chat-Verlauf. Eine in der Mitte unterbrochene Gradient-Linie (rund 88 % der
   verfügbaren Breite, außen transparent auslaufend) mit zentriertem

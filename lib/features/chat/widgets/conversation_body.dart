@@ -989,7 +989,11 @@ class _ConversationBodyState extends State<ConversationBody> {
             lastInGroup: !joinsNewer,
             firstInGroup: !joinsOlder,
           )
-        : _buildPendingBubble(row.pending!, lastInGroup: !joinsNewer);
+        : _buildPendingBubble(
+            row.pending!,
+            firstInGroup: !joinsOlder,
+            lastInGroup: !joinsNewer,
+          );
 
     final Key key = message != null
         ? _messageKeys.putIfAbsent(message.id, () => GlobalKey())
@@ -1043,6 +1047,7 @@ class _ConversationBodyState extends State<ConversationBody> {
       edited: message.editedAt != null,
       read: isOwn && message.seq <= otherLastReadSeq,
       linkPreview: _linkPreview(message),
+      firstInGroup: firstInGroup,
       lastInGroup: lastInGroup,
       images: [
         for (final attachment in images)
@@ -1089,6 +1094,7 @@ class _ConversationBodyState extends State<ConversationBody> {
 
   Widget _buildPendingBubble(
     PendingChatMessage pending, {
+    required bool firstInGroup,
     required bool lastInGroup,
   }) {
     return DesignMessageBubble(
@@ -1096,6 +1102,7 @@ class _ConversationBodyState extends State<ConversationBody> {
       isOwn: true,
       pending: true,
       time: pending.createdAt,
+      firstInGroup: firstInGroup,
       lastInGroup: lastInGroup,
       images: [
         for (final image in pending.images)

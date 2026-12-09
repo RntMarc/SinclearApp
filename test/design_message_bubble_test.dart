@@ -93,6 +93,73 @@ void main() {
     expect(find.text(''), findsNothing);
   });
 
+  BorderRadius bubbleRadius(WidgetTester tester) {
+    for (final container in tester.widgetList<Container>(
+      find.byType(Container),
+    )) {
+      final decoration = container.decoration;
+      if (decoration is BoxDecoration &&
+          decoration.borderRadius is BorderRadius) {
+        return decoration.borderRadius! as BorderRadius;
+      }
+    }
+    fail('Keine Bubble-Dekoration gefunden');
+  }
+
+  testWidgets('Gruppen-Blasen runden nur die Außenkanten stark', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      wrap(
+        const DesignMessageBubble(
+          text: 'Hallo',
+          isOwn: true,
+          firstInGroup: false,
+          lastInGroup: false,
+        ),
+      ),
+    );
+    final middle = bubbleRadius(tester);
+    expect(
+      [
+        middle.topLeft.x,
+        middle.topRight.x,
+        middle.bottomLeft.x,
+        middle.bottomRight.x,
+      ],
+      [7, 7, 7, 7],
+    );
+
+    await tester.pumpWidget(
+      wrap(
+        const DesignMessageBubble(
+          text: 'Hallo',
+          isOwn: true,
+          firstInGroup: true,
+          lastInGroup: false,
+        ),
+      ),
+    );
+    final top = bubbleRadius(tester);
+    expect([top.topLeft.x, top.topRight.x], [26, 26]);
+    expect([top.bottomLeft.x, top.bottomRight.x], [7, 7]);
+
+    await tester.pumpWidget(
+      wrap(
+        const DesignMessageBubble(
+          text: 'Hallo',
+          isOwn: true,
+          firstInGroup: false,
+          lastInGroup: true,
+        ),
+      ),
+    );
+    final bottom = bubbleRadius(tester);
+    expect([bottom.topLeft.x, bottom.topRight.x], [7, 7]);
+    expect(bottom.bottomLeft.x, 26);
+    expect(bottom.bottomRight.x, 14);
+  });
+
   testWidgets('gebündelte Bubble zeigt keine eigene Uhrzeit', (tester) async {
     await tester.pumpWidget(
       wrap(

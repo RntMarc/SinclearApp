@@ -118,10 +118,16 @@ class DesignMessageBubble extends StatelessWidget {
   /// (Toggle der eigenen Reaktion).
   final ValueChanged<String>? onReactionTap;
 
+  /// `true` für die erste Bubble einer Nachrichtengruppe (Standard).
+  ///
+  /// Nur sie ist oben voll gerundet; innenliegende Kanten zur nächsten Bubble
+  /// sind deutlich schwächer gerundet, damit die Gruppe zusammenhängt.
+  final bool firstInGroup;
+
   /// `true` für die letzte Bubble einer Nachrichtengruppe (Standard).
   ///
-  /// Nur sie zeigt Uhrzeit und Lesestatus und behält den asymmetrischen
-  /// „Schwanz"; gebündelte Vorgänger bleiben ohne Meta und voll gerundet.
+  /// Nur sie zeigt Uhrzeit und Lesestatus, ist unten voll gerundet und behält
+  /// den asymmetrischen „Schwanz"; gebündelte Vorgänger bleiben ohne Meta.
   final bool lastInGroup;
 
   const DesignMessageBubble({
@@ -145,6 +151,7 @@ class DesignMessageBubble extends StatelessWidget {
     this.pending = false,
     this.reactions = const [],
     this.onReactionTap,
+    this.firstInGroup = true,
     this.lastInGroup = true,
     super.key,
   });
@@ -312,6 +319,9 @@ class DesignMessageBubble extends StatelessWidget {
     final tokens = DesignTheme.of(context);
     final bg = isOwn ? tokens.primary : tokens.surfaceVariant;
     final fg = isOwn ? tokens.textOnPrimary : tokens.textHigh;
+    // Angrenzende Kanten einer Gruppe bleiben leicht, aber deutlich schwächer
+    // gerundet als die außenliegenden Ecken.
+    final connectedRadius = tokens.radiusSm / 2;
 
     final bubble = GestureDetector(
       onLongPress: onLongPress,
@@ -326,13 +336,21 @@ class DesignMessageBubble extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(tokens.radiusLg),
-            topRight: Radius.circular(tokens.radiusLg),
+            topLeft: Radius.circular(
+              firstInGroup ? tokens.radiusLg : connectedRadius,
+            ),
+            topRight: Radius.circular(
+              firstInGroup ? tokens.radiusLg : connectedRadius,
+            ),
             bottomLeft: Radius.circular(
-              isOwn || lastInGroup ? tokens.radiusLg : tokens.radiusSm,
+              !lastInGroup
+                  ? connectedRadius
+                  : (isOwn ? tokens.radiusLg : tokens.radiusSm),
             ),
             bottomRight: Radius.circular(
-              isOwn && lastInGroup ? tokens.radiusSm : tokens.radiusLg,
+              !lastInGroup
+                  ? connectedRadius
+                  : (isOwn ? tokens.radiusSm : tokens.radiusLg),
             ),
           ),
           border: highlighted
