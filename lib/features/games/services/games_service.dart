@@ -5,6 +5,7 @@ import '../../auth/services/auth_service.dart';
 import '../models/game_models.dart';
 import '../models/minecraft_overview.dart';
 import '../models/minecraft_server_status.dart';
+import '../models/minecraft_telemetry.dart';
 import 'minecraft_status_service.dart';
 
 /// Zugriff auf verknüpfte Spiele-Accounts und Spielstatistiken.
@@ -113,6 +114,87 @@ class GamesService {
     final overview = data['data'];
     return MinecraftOverview.fromJson(
       overview is Map<String, dynamic> ? overview : const <String, dynamic>{},
+    );
+  }
+
+  /// Abgeschlossene Sessions eines Minecraft-Spielers (höchstens [limit]).
+  Future<MinecraftPlayerSessions> minecraftPlayerSessions(
+    String uuid, {
+    String? serverId,
+    int limit = 3,
+  }) async {
+    final query = <String, String>{
+      if (serverId != null && serverId.isNotEmpty) 'serverId': serverId,
+      'limit': '$limit',
+    };
+    final data = await _api.get(
+      '/minecraft/players/$uuid/sessions',
+      queryParams: query,
+      token: await _token(),
+    );
+    final payload = data['data'];
+    return MinecraftPlayerSessions.fromJson(
+      payload is Map<String, dynamic> ? payload : const <String, dynamic>{},
+    );
+  }
+
+  /// Zuletzt abgeschlossene Sessions aller getrackten Spieler eines Servers.
+  Future<List<MinecraftSession>> minecraftRecentSessions({
+    String? serverId,
+    int limit = 20,
+  }) async {
+    final query = <String, String>{
+      if (serverId != null && serverId.isNotEmpty) 'serverId': serverId,
+      'limit': '$limit',
+    };
+    final data = await _api.get(
+      '/minecraft/sessions',
+      queryParams: query,
+      token: await _token(),
+    );
+    final payload = data['data'];
+    if (payload is! Map<String, dynamic>) {
+      return const <MinecraftSession>[];
+    }
+    return MinecraftSession.listFromJson(payload['sessions']);
+  }
+
+  /// Erfolge eines Minecraft-Spielers inklusive Katalog und Fehlend-Liste.
+  Future<MinecraftPlayerAdvancements> minecraftPlayerAdvancements(
+    String uuid, {
+    String? serverId,
+  }) async {
+    final query = <String, String>{
+      if (serverId != null && serverId.isNotEmpty) 'serverId': serverId,
+    };
+    final data = await _api.get(
+      '/minecraft/players/$uuid/advancements',
+      queryParams: query.isEmpty ? null : query,
+      token: await _token(),
+    );
+    final payload = data['data'];
+    return MinecraftPlayerAdvancements.fromJson(
+      payload is Map<String, dynamic> ? payload : const <String, dynamic>{},
+    );
+  }
+
+  /// Erfolge-Rangliste eines Servers (wer hat wie viele).
+  Future<MinecraftAdvancementRanking> minecraftAdvancementRanking({
+    String? serverId,
+    int? limit,
+  }) async {
+    final query = <String, String>{
+      if (serverId != null && serverId.isNotEmpty) 'serverId': serverId,
+      if (limit != null) 'limit': '$limit',
+    };
+    final data = await _api.get(
+      '/minecraft/advancements/ranking',
+      queryParams: query.isEmpty ? null : query,
+      token: await _token(),
+    );
+    final payload = data['data'];
+    return MinecraftAdvancementRanking.fromJson(
+      payload is Map<String, dynamic> ? payload : const <String, dynamic>{},
     );
   }
 

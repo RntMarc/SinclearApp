@@ -728,7 +728,7 @@ class MinecraftStats {
   }
 
   /// Aggregierte Zähler einer Kategorie, absteigend nach Wert.
-  List<MinecraftStatEntry> top(String category, {int limit = 5}) {
+  List<MinecraftStatEntry> entriesForCategory(String category) {
     final aggregated = <String, int>{};
     for (final source in sources) {
       final values = source.stats[category];
@@ -737,15 +737,24 @@ class MinecraftStats {
         aggregated[entry.key] = (aggregated[entry.key] ?? 0) + entry.value;
       }
     }
-    final entries = <MinecraftStatEntry>[
-      for (final entry in aggregated.entries)
-        MinecraftStatEntry(
-          category: category,
-          stat: entry.key,
-          value: entry.value,
-        ),
-    ]..sort((a, b) => b.value.compareTo(a.value));
-    return entries.take(limit).toList();
+    final entries =
+        <MinecraftStatEntry>[
+          for (final entry in aggregated.entries)
+            MinecraftStatEntry(
+              category: category,
+              stat: entry.key,
+              value: entry.value,
+            ),
+        ]..sort((a, b) {
+          final byValue = b.value.compareTo(a.value);
+          return byValue != 0 ? byValue : a.stat.compareTo(b.stat);
+        });
+    return entries;
+  }
+
+  /// Die größten Zähler einer Kategorie, absteigend nach Wert.
+  List<MinecraftStatEntry> top(String category, {int limit = 5}) {
+    return entriesForCategory(category).take(limit).toList();
   }
 
   /// Alle Zähler über alle Quellen aggregiert, nach Kategorie und Name sortiert.

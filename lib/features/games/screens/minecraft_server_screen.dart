@@ -19,6 +19,7 @@ import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_pulse_dot.dart';
 import '../models/minecraft_overview.dart';
 import '../models/minecraft_server_status.dart';
+import '../models/minecraft_telemetry.dart';
 import '../utils/game_error_messages.dart';
 import '../utils/game_format.dart';
 import '../widgets/minecraft_overview_tab.dart';
@@ -47,6 +48,8 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen>
 
   MinecraftServerOverview? _server;
   MinecraftServerStatus? _status;
+  List<MinecraftSession> _sessions = const <MinecraftSession>[];
+  MinecraftAdvancementRanking? _achievementRanking;
   Timer? _statusTimer;
   bool _loading = true;
   bool _hasLoaded = false;
@@ -105,13 +108,44 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen>
       _error = null;
     });
     try {
-      final overview = await AppScope.of(context).games.minecraftOverview(
+      final games = AppScope.of(context).games;
+      final overview = await games.minecraftOverview(
         serverId: widget.serverId,
         limit: _rankingLimit,
       );
+      var sessions = const <MinecraftSession>[];
+      try {
+        sessions = await games.minecraftRecentSessions(
+          serverId: widget.serverId,
+          limit: 10,
+        );
+      } catch (e, st) {
+        developer.log(
+          'Failed to load minecraft sessions',
+          error: e,
+          stackTrace: st,
+          name: 'games',
+        );
+      }
+      MinecraftAdvancementRanking? achievementRanking;
+      try {
+        achievementRanking = await games.minecraftAdvancementRanking(
+          serverId: widget.serverId,
+          limit: 50,
+        );
+      } catch (e, st) {
+        developer.log(
+          'Failed to load minecraft advancement ranking',
+          error: e,
+          stackTrace: st,
+          name: 'games',
+        );
+      }
       if (!mounted) return;
       setState(() {
         _server = overview.servers.isEmpty ? null : overview.servers.first;
+        _sessions = sessions;
+        _achievementRanking = achievementRanking;
         _loading = false;
       });
       // Status im Hintergrund aktualisieren; die Statistik soll nicht auf den
@@ -189,7 +223,15 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen>
                           if (_status != null) SizedBox(height: tokens.spaceSm),
                           _overview(context, _server!),
                           SizedBox(height: tokens.spaceLg),
+                          if (_sessions.isNotEmpty) ...<Widget>[
+                            _sessionsCard(context),
+                            SizedBox(height: tokens.spaceLg),
+                          ],
                           _ranking(context, _server!),
+                          if (_achievementRanking != null) ...<Widget>[
+                            SizedBox(height: tokens.spaceLg),
+                            _achievementsCard(context, _achievementRanking!),
+                          ],
                         ],
                       ],
                     ),
@@ -283,6 +325,148 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen>
           ],
         ),
       ),
+    );
+  }
+
+  Widget _sessionsCard(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final timezone = AppScope.of(context).timeZones.effective;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+      child: DesignCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const DesignText(
+              'Letzte Sessions',
+              style: DesignTextStyle.subtitle,
+            ),
+            SizedBox(height: tokens.spaceXs),
+            DesignText(
+              'Abgeschlossene Spielsessions der zuletzt aktiven Spieler',
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
+            ),
+            SizedBox(height: tokens.spaceSm),
+            for (var index = 0; index < _sessions.length; index++) ...<Widget>[
+              if (index > 0) const DesignDivider(),
+              _sessionTile(context, _sessions[index], timezone),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sessionTile(
+    BuildContext context,
+    MinecraftSession session,
+    String timezone,
+  ) {
+    final tokens = DesignTheme.of(context);
+    final player = session.player;
+    final linkedUserId = player?.linkedUserId;
+    final top = session.topEntries(limit: 1);
+    final topLabel = top.isEmpty
+        ? ''
+        : ' · ${minecraftStatLabel(top.first.stat)} '
+              '${formatMinecraftStatValue(top.first.category, top.first.stat, top.first.value)}';
+    final subtitle =
+        '${formatTicksAsDuration(session.durationTicks)} · '
+        '${formatDateTimeInZone(parseApiInstant(session.endedAt), timezone)}'
+        '$topLabel';
+    return DesignListTile(
+      leading: DesignAvatar(
+        imageUrl: player?.avatarUrl,
+        name: player?.displayName ?? 'Unbekannt',
+        size: 28,
+      ),
+      title: player?.displayName ?? 'Unbekannt',
+      subtitle: subtitle,
+      padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+      onTap: linkedUserId == null
+          ? null
+          : () => context.push('/karriere/minecraft?spieler=$linkedUserId'),
+    );
+  }
+
+  Widget _achievementsCard(
+    BuildContext context,
+    MinecraftAdvancementRanking ranking,
+  ) {
+    final tokens = DesignTheme.of(context);
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+      child: DesignCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const DesignText('Erfolge', style: DesignTextStyle.subtitle),
+            SizedBox(height: tokens.spaceXs),
+            DesignText(
+              'Rangliste nach erledigten Erfolgen'
+              '${ranking.catalogSize > 0 ? ' (${ranking.catalogSize} insgesamt)' : ''}',
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
+            ),
+            SizedBox(height: tokens.spaceSm),
+            if (ranking.ranking.isEmpty)
+              DesignText(
+                'Noch keine erledigten Erfolge gemeldet.',
+                style: DesignTextStyle.body,
+                color: tokens.textLow,
+              )
+            else
+              for (
+                var index = 0;
+                index < ranking.ranking.length;
+                index++
+              ) ...<Widget>[
+                if (index > 0) const DesignDivider(),
+                _achievementRankingTile(context, ranking.ranking[index]),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _achievementRankingTile(
+    BuildContext context,
+    MinecraftAdvancementRankingEntry entry,
+  ) {
+    final tokens = DesignTheme.of(context);
+    final linkedUserId = entry.linkedUserId;
+    return DesignListTile(
+      leading: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SizedBox(
+            width: 28,
+            child: DesignText(
+              '${entry.rank}',
+              style: DesignTextStyle.label,
+              color: entry.rank <= 3 ? tokens.primary : tokens.textLow,
+            ),
+          ),
+          DesignAvatar(
+            imageUrl: entry.avatarUrl,
+            name: entry.displayName,
+            size: 28,
+          ),
+        ],
+      ),
+      title: entry.displayName,
+      subtitle: linkedUserId == null ? 'Nicht mit Beyond verknüpft' : null,
+      trailing: DesignText(
+        '${entry.completedCount}/${entry.total}',
+        style: DesignTextStyle.body,
+        color: tokens.textHigh,
+      ),
+      padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+      onTap: linkedUserId == null
+          ? null
+          : () => context.push('/karriere/minecraft?spieler=$linkedUserId'),
     );
   }
 

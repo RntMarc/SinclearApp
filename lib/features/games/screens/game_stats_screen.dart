@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
@@ -19,19 +20,25 @@ import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
 import '../models/game_catalog.dart';
 import '../models/game_models.dart';
+import '../models/minecraft_telemetry.dart';
 import '../utils/game_account.dart';
 import '../utils/game_error_messages.dart';
 import '../utils/game_format.dart';
+import '../utils/minecraft_advancements.dart';
 import '../utils/minecraft_stats_sort.dart';
 import '../widgets/game_heroes_tab.dart';
 import '../widgets/game_matches_tab.dart';
 import '../widgets/game_overview_tab.dart';
-import '../widgets/minecraft_overview_tab.dart';
+import '../widgets/minecraft_achievements_view.dart';
+import '../widgets/minecraft_hub_tab.dart';
+import '../widgets/minecraft_sessions_view.dart';
 import '../widgets/minecraft_sort_chips.dart';
 import '../widgets/minecraft_sources_tab.dart';
 import '../widgets/player_picker_sheet.dart';
 
 enum _StatsTab { overview, heroes, matches }
+
+enum _MinecraftSection { overview, sessions, achievements, stats, servers }
 
 /// Statistiken eines Spielers für ein Spiel.
 class GameStatsScreen extends StatefulWidget {
@@ -53,18 +60,26 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
   bool _notLinked = false;
   bool _hasLoaded = false;
   _StatsTab _tab = _StatsTab.overview;
+  _MinecraftSection _minecraftSection = _MinecraftSection.overview;
   final TextEditingController _statsSearch = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   String _statsQuery = '';
   MinecraftStatSort _statSort = MinecraftStatSort.grouped;
 
   /// Server-Filter für Übersicht und Statistiken (null = global).
   String? _serverFilter;
 
+  MinecraftPlayerSessions? _playerSessions;
+  MinecraftPlayerAdvancements? _advancements;
+  Map<String, String> _advancementTranslations = const <String, String>{};
+  bool _telemetryLoading = false;
+
   bool get _isMinecraft => widget.game == 'minecraft';
 
   @override
   void dispose() {
     _statsSearch.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -73,13 +88,19 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.game != widget.game) {
       _tab = _StatsTab.overview;
+      _minecraftSection = _MinecraftSection.overview;
       _statsQuery = '';
       _serverFilter = null;
       _statSort = MinecraftStatSort.grouped;
       _statsSearch.clear();
+      _playerSessions = null;
+      _advancements = null;
     }
     if (oldWidget.userId != widget.userId || oldWidget.game != widget.game) {
       _serverFilter = null;
+      _minecraftSection = _MinecraftSection.overview;
+      _playerSessions = null;
+      _advancements = null;
       _load();
     }
   }
@@ -99,6 +120,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
       _error = null;
       _notLinked = false;
       _stats = null;
+      _telemetryLoading = false;
     });
     final scope = AppScope.of(context);
     final targetUserId = widget.userId ?? scope.auth.userId;
@@ -121,6 +143,9 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
         _imageUrl = account?.avatarUrl;
         _loading = false;
       });
+      if (_isMinecraft) {
+        unawaited(_loadMinecraftTelemetry());
+      }
     } catch (e, st) {
       developer.log(
         'Failed to load game stats',
@@ -135,6 +160,63 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
             e is ApiException && e.errorCode == 'game_account_not_found';
         _error = gameErrorMessage(e, game: widget.game);
       });
+    }
+  }
+
+  /// Lädt Sessions und Erfolge des verknüpften Minecraft-Accounts. Fehler
+  /// lassen die Statistik-Ansicht intakt.
+  Future<void> _loadMinecraftTelemetry() async {
+    final uuid = _stats?.accountId;
+    if (!_isMinecraft || uuid == null || uuid.isEmpty) return;
+    if (mounted) {
+      setState(() => _telemetryLoading = true);
+    }
+
+    final games = AppScope.of(context).games;
+    try {
+      final sessionsFuture = games.minecraftPlayerSessions(
+        uuid,
+        serverId: _serverFilter,
+        limit: 3,
+      );
+      final advancementsFuture = games.minecraftPlayerAdvancements(
+        uuid,
+        serverId: _serverFilter,
+      );
+      final translationsFuture = loadMinecraftAdvancementTranslations();
+      final sessions = await sessionsFuture;
+      final advancements = await advancementsFuture;
+      final translations = await translationsFuture;
+      if (!mounted) return;
+      setState(() {
+        _playerSessions = sessions;
+        _advancements = advancements;
+        _advancementTranslations = translations;
+        _telemetryLoading = false;
+      });
+    } catch (e, st) {
+      developer.log(
+        'Failed to load minecraft telemetry',
+        error: e,
+        stackTrace: st,
+        name: 'games',
+      );
+      if (!mounted) return;
+      setState(() => _telemetryLoading = false);
+    }
+  }
+
+  void _onServerChanged(String? value) {
+    setState(() => _serverFilter = value);
+    if (_isMinecraft) {
+      _loadMinecraftTelemetry();
+    }
+  }
+
+  void _openMinecraftSection(_MinecraftSection section) {
+    setState(() => _minecraftSection = section);
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
     }
   }
 
@@ -202,65 +284,96 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
     final tokens = DesignTheme.of(context);
     final game = gameForSlug(widget.game);
     final title = game?.name ?? widget.game;
+    final inMinecraftSubpage =
+        _isMinecraft && _minecraftSection != _MinecraftSection.overview;
+    final headerTitle = inMinecraftSubpage
+        ? '$title · ${_minecraftSectionTitle(_minecraftSection)}'
+        : title;
 
-    return DesignSurface(
-      child: Column(
-        children: <Widget>[
-          DesignSubpageHeader(
-            leading: DesignIconButton(
-              icon: Icons.arrow_back_rounded,
-              onPressed: () => context.pop(),
+    return PopScope(
+      canPop: !inMinecraftSubpage,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (inMinecraftSubpage) {
+          _openMinecraftSection(_MinecraftSection.overview);
+        }
+      },
+      child: DesignSurface(
+        child: Column(
+          children: <Widget>[
+            DesignSubpageHeader(
+              leading: DesignIconButton(
+                icon: Icons.arrow_back_rounded,
+                onPressed: () {
+                  if (inMinecraftSubpage) {
+                    _openMinecraftSection(_MinecraftSection.overview);
+                  } else {
+                    context.pop();
+                  }
+                },
+              ),
+              title: headerTitle,
             ),
-            title: title,
-          ),
-          Expanded(
-            child: _loading
-                ? Center(
-                    child: CircularProgressIndicator(color: tokens.primary),
-                  )
-                : RefreshIndicator(
-                    onRefresh: _load,
-                    child: CustomScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      slivers: <Widget>[
-                        SliverToBoxAdapter(
-                          child: _PlayerCard(
-                            displayName: _displayName,
-                            imageUrl: _imageUrl,
-                            badgeLabel: _isMinecraft
-                                ? 'Minecraft'
-                                : (_stats?.stats?.rank?.label ??
-                                      'Unkalibriert'),
-                            badgeIconUrl: _isMinecraft
-                                ? null
-                                : _stats?.stats?.rank?.iconUrl,
-                            accountIdLabel: gameAccountIdLabel(widget.game),
-                            stats: _stats,
-                            serverIds:
-                                _stats?.minecraft?.serverIds ??
-                                const <String>[],
-                            serverFilter: _serverFilter,
-                            onServerChanged: (value) =>
-                                setState(() => _serverFilter = value),
-                            onSwitch: _switchPlayer,
-                            onCompare: _compare,
+            Expanded(
+              child: _loading
+                  ? Center(
+                      child: CircularProgressIndicator(color: tokens.primary),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: CustomScrollView(
+                        controller: _scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: <Widget>[
+                          SliverToBoxAdapter(
+                            child: _PlayerCard(
+                              displayName: _displayName,
+                              imageUrl: _imageUrl,
+                              badgeLabel: _isMinecraft
+                                  ? 'Minecraft'
+                                  : (_stats?.stats?.rank?.label ??
+                                        'Unkalibriert'),
+                              badgeIconUrl: _isMinecraft
+                                  ? null
+                                  : _stats?.stats?.rank?.iconUrl,
+                              accountIdLabel: gameAccountIdLabel(widget.game),
+                              stats: _stats,
+                              serverIds:
+                                  _stats?.minecraft?.serverIds ??
+                                  const <String>[],
+                              serverFilter: _serverFilter,
+                              onServerChanged: _onServerChanged,
+                              onSwitch: _switchPlayer,
+                              onCompare: _compare,
+                            ),
                           ),
-                        ),
-                        if (_error != null)
-                          SliverToBoxAdapter(child: _errorState(context))
-                        else if (_stats?.hasStats != true)
-                          SliverToBoxAdapter(child: _emptyState(context))
-                        else ...<Widget>[
-                          SliverToBoxAdapter(child: _tabs(context)),
-                          ..._contentSlivers(context),
+                          if (_error != null)
+                            SliverToBoxAdapter(child: _errorState(context))
+                          else if (_stats?.hasStats != true)
+                            SliverToBoxAdapter(child: _emptyState(context))
+                          else ...<Widget>[
+                            if (!_isMinecraft)
+                              SliverToBoxAdapter(child: _tabs(context)),
+                            ..._contentSlivers(context),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  String _minecraftSectionTitle(_MinecraftSection section) {
+    return switch (section) {
+      _MinecraftSection.overview => 'Übersicht',
+      _MinecraftSection.sessions => 'Sessions',
+      _MinecraftSection.achievements => 'Erfolge',
+      _MinecraftSection.stats => 'Statistiken',
+      _MinecraftSection.servers => 'Server',
+    };
   }
 
   Widget _tabs(BuildContext context) {
@@ -274,26 +387,11 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
         tokens.spaceLg,
         tokens.spaceMd,
       ),
-      items: _isMinecraft
-          ? const <DesignTabBarItem>[
-              DesignTabBarItem(
-                icon: Icons.insights_rounded,
-                label: 'Übersicht',
-              ),
-              DesignTabBarItem(icon: Icons.dns_rounded, label: 'Server'),
-              DesignTabBarItem(
-                icon: Icons.list_alt_rounded,
-                label: 'Statistiken',
-              ),
-            ]
-          : const <DesignTabBarItem>[
-              DesignTabBarItem(
-                icon: Icons.insights_rounded,
-                label: 'Übersicht',
-              ),
-              DesignTabBarItem(icon: Icons.shield_rounded, label: 'Helden'),
-              DesignTabBarItem(icon: Icons.history_rounded, label: 'Matches'),
-            ],
+      items: const <DesignTabBarItem>[
+        DesignTabBarItem(icon: Icons.insights_rounded, label: 'Übersicht'),
+        DesignTabBarItem(icon: Icons.shield_rounded, label: 'Helden'),
+        DesignTabBarItem(icon: Icons.history_rounded, label: 'Matches'),
+      ],
     );
   }
 
@@ -303,19 +401,51 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
     if (_isMinecraft) {
       final all = _stats!.minecraft!;
       final data = all.forServer(_serverFilter);
-      return switch (_tab) {
-        _StatsTab.overview when data.sources.isEmpty => _noSourceSlivers(
-          context,
-        ),
-        _StatsTab.matches when data.sources.isEmpty => _noSourceSlivers(
-          context,
-        ),
-        _StatsTab.overview => <Widget>[
+      return switch (_minecraftSection) {
+        _MinecraftSection.overview when data.sources.isEmpty =>
+          _noSourceSlivers(context),
+        _MinecraftSection.overview => <Widget>[
           SliverToBoxAdapter(
-            child: MinecraftOverviewTab(data: data, timezone: timezone),
+            child: MinecraftHubTab(
+              data: data,
+              timezone: timezone,
+              sessions: _playerSessions?.sessions ?? const <MinecraftSession>[],
+              advancements: _advancements,
+              translations: _advancementTranslations,
+              onOpenSessions: () =>
+                  _openMinecraftSection(_MinecraftSection.sessions),
+              onOpenAchievements: () =>
+                  _openMinecraftSection(_MinecraftSection.achievements),
+              onOpenStats: () => _openMinecraftSection(_MinecraftSection.stats),
+              onOpenServers: () =>
+                  _openMinecraftSection(_MinecraftSection.servers),
+            ),
           ),
         ],
-        _StatsTab.heroes => <Widget>[
+        _MinecraftSection.sessions => <Widget>[
+          SliverToBoxAdapter(
+            child: MinecraftSessionsView(
+              sessions: _playerSessions?.sessions ?? const <MinecraftSession>[],
+              timezone: timezone,
+              isLoading: _telemetryLoading,
+            ),
+          ),
+        ],
+        _MinecraftSection.achievements => <Widget>[
+          SliverToBoxAdapter(
+            child: MinecraftAchievementsView(
+              data: _advancements,
+              translations: _advancementTranslations,
+              timezone: timezone,
+              isLoading: _telemetryLoading,
+            ),
+          ),
+        ],
+        _MinecraftSection.stats when data.sources.isEmpty => _noSourceSlivers(
+          context,
+        ),
+        _MinecraftSection.stats => _minecraftStatsSlivers(context, data),
+        _MinecraftSection.servers => <Widget>[
           SliverToBoxAdapter(
             child: MinecraftSourcesTab(
               data: all,
@@ -324,7 +454,6 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
             ),
           ),
         ],
-        _StatsTab.matches => _minecraftStatsSlivers(context, data),
       };
     }
 

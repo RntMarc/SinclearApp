@@ -7,6 +7,7 @@ import '../../../design/widgets/composite/design_stat_tile.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../models/game_models.dart';
+import '../screens/minecraft_stat_list_screen.dart';
 import '../utils/game_format.dart';
 
 /// Übersicht der Minecraft-Statistiken: Kennzahlen und Top-Listen.
@@ -42,14 +43,14 @@ class MinecraftOverviewTab extends StatelessWidget {
         _topCard(
           context,
           title: 'Top-Mobs',
-          entries: data.top('minecraft:killed'),
+          entries: data.entriesForCategory('minecraft:killed'),
           icon: Icons.bug_report_rounded,
         ),
         SizedBox(height: tokens.spaceLg),
         _topCard(
           context,
           title: 'Top-Blöcke',
-          entries: data.top('minecraft:mined'),
+          entries: data.entriesForCategory('minecraft:mined'),
           icon: Icons.terrain_rounded,
         ),
         SizedBox(height: tokens.spaceLg),
@@ -126,23 +127,54 @@ class MinecraftOverviewTab extends StatelessWidget {
     required IconData icon,
   }) {
     final tokens = DesignTheme.of(context);
-    final maxValue = entries.isEmpty ? 0 : entries.first.value;
+    final preview = entries.take(5).toList(growable: false);
+    final maxValue = preview.isEmpty ? 0 : preview.first.value;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
       child: DesignCard(
+        onTap: entries.isEmpty
+            ? null
+            : () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => MinecraftStatListScreen(
+                    title: title.replaceFirst('Top-', 'Alle '),
+                    entries: entries,
+                    icon: icon,
+                  ),
+                ),
+              ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            DesignText(title, style: DesignTextStyle.subtitle),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: DesignText(title, style: DesignTextStyle.subtitle),
+                ),
+                if (entries.isNotEmpty) ...<Widget>[
+                  DesignText(
+                    'Alle anzeigen',
+                    style: DesignTextStyle.label,
+                    color: tokens.primary,
+                  ),
+                  SizedBox(width: tokens.spaceXs),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: tokens.textLow,
+                  ),
+                ],
+              ],
+            ),
             SizedBox(height: tokens.spaceMd),
-            if (entries.isEmpty)
+            if (preview.isEmpty)
               DesignText(
                 'Noch keine Daten.',
                 style: DesignTextStyle.label,
                 color: tokens.textLow,
               )
             else
-              for (final entry in entries)
+              for (final entry in preview)
                 Padding(
                   padding: EdgeInsets.only(bottom: tokens.spaceSm),
                   child: DesignMetricBar(
