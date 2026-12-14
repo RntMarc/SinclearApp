@@ -11,10 +11,15 @@ import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/stories_models.dart';
 import '../services/stories_service.dart';
+import 'pinch_zoom.dart';
 import 'story_viewers_sheet.dart';
 
 /// Eigener Vollbild-Viewer mit eigenem [PageView]. Timeline, Nutzername und Buttons werden in einem einzigen
 /// [SafeArea]-Header am oberen Bildschirmrand verankert.
+///
+/// Ein Zwei-Finger-Pinch zoomt die Seiten ([PinchZoom]); sobald ein Finger das
+/// Display verlässt, springt die Ansicht animiert auf 1:1 zurück. Einfingrige
+/// Gesten (Taps, Wisch nach unten zum Schließen) bleiben unverändert.
 class StoryViewer extends StatefulWidget {
   const StoryViewer({
     required this.items,
@@ -345,143 +350,146 @@ class _StoryViewerState extends State<StoryViewer> {
         onVerticalDragUpdate: _onVerticalDragUpdate,
         onVerticalDragEnd: _onVerticalDragEnd,
         onVerticalDragCancel: () => _dragDistance = 0,
-        child: Stack(
-          children: [
-            // Story pages
-            PageView.builder(
-              controller: _pageController,
-              itemCount: _pages.length + 1,
-              onPageChanged: _onPageChanged,
-              itemBuilder: (context, index) {
-                if (index >= _pages.length) return const SizedBox.expand();
-                return _pages[index];
-              },
-            ),
-
-            // Tap zones: left third = prev, right two-thirds = next
-            Positioned.fill(
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 1,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _canGoBack ? _goBack : null,
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _goForward,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Top header: gradient + timeline + name
-            SafeArea(
-              bottom: false,
-              child: _HeaderOverlay(
-                currentPage: _currentPage,
-                groupIndex: groupIndex,
-                items: widget.items,
-              ),
-            ),
-
-            // Top-right action buttons
-            SafeArea(
-              child: Align(
-                alignment: Alignment.topRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 48, right: 16),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (!_isReportable(storyId))
-                        _ViewersButton(
-                          onTap: _busy ? null : () => _showViewers(storyId),
-                        ),
-                      if (!_isReportable(storyId)) const SizedBox(width: 8),
-                      _ReportButton(
-                        onTap: _busy ? null : () => _report(storyId),
+        child: PinchZoom(
+          overlay: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Tap zones: left third = prev, right two-thirds = next
+              Positioned.fill(
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 1,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _canGoBack ? _goBack : null,
                       ),
-                      const SizedBox(width: 8),
-                      _CloseButton(onTap: _close),
-                    ],
-                  ),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _goForward,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
 
-            // Bottom-right delete button
-            SafeArea(
-              child: Align(
-                alignment: Alignment.bottomRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 24, right: 16),
-                  child: _isDeletable(storyId)
-                      ? _DeleteButton(
-                          onTap: _busy ? null : () => _confirmDelete(storyId),
-                          busy: _busy,
-                        )
-                      : const SizedBox.shrink(),
+              // Top header: gradient + timeline + name
+              SafeArea(
+                bottom: false,
+                child: _HeaderOverlay(
+                  currentPage: _currentPage,
+                  groupIndex: groupIndex,
+                  items: widget.items,
                 ),
               ),
-            ),
 
-            // Bottom-left: reaction button, picker and reactions bar
-            if (canReact || reactions.isNotEmpty)
+              // Top-right action buttons
               SafeArea(
                 child: Align(
-                  alignment: Alignment.bottomLeft,
+                  alignment: Alignment.topRight,
                   child: Padding(
-                    padding: EdgeInsets.only(
-                      left: 16,
-                      bottom: 24,
-                      right: _isDeletable(storyId) ? 72 : 16,
-                    ),
-                    child: Column(
+                    padding: const EdgeInsets.only(top: 48, right: 16),
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (_pickerOpen && canReact) ...[
-                          _ReactionPicker(
-                            selectedEmoji: selectedEmoji,
-                            busy: _reactionBusy,
-                            onSelect: (emoji) =>
-                                _toggleReaction(storyId, emoji),
+                        if (!_isReportable(storyId))
+                          _ViewersButton(
+                            onTap: _busy ? null : () => _showViewers(storyId),
                           ),
-                          const SizedBox(height: 8),
-                        ],
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            if (canReact)
-                              _ReactionButton(
-                                active: _pickerOpen,
-                                onTap: _reactionBusy
-                                    ? null
-                                    : () => setState(
-                                        () => _pickerOpen = !_pickerOpen,
-                                      ),
-                              ),
-                            if (canReact && reactions.isNotEmpty)
-                              const SizedBox(width: 8),
-                            if (reactions.isNotEmpty)
-                              Flexible(
-                                child: _ReactionRow(reactions: reactions),
-                              ),
-                          ],
+                        if (!_isReportable(storyId)) const SizedBox(width: 8),
+                        _ReportButton(
+                          onTap: _busy ? null : () => _report(storyId),
                         ),
+                        const SizedBox(width: 8),
+                        _CloseButton(onTap: _close),
                       ],
                     ),
                   ),
                 ),
               ),
-          ],
+
+              // Bottom-right delete button
+              SafeArea(
+                child: Align(
+                  alignment: Alignment.bottomRight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 24, right: 16),
+                    child: _isDeletable(storyId)
+                        ? _DeleteButton(
+                            onTap: _busy ? null : () => _confirmDelete(storyId),
+                            busy: _busy,
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+
+              // Bottom-left: reaction button, picker and reactions bar
+              if (canReact || reactions.isNotEmpty)
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.bottomLeft,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: 16,
+                        bottom: 24,
+                        right: _isDeletable(storyId) ? 72 : 16,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_pickerOpen && canReact) ...[
+                            _ReactionPicker(
+                              selectedEmoji: selectedEmoji,
+                              busy: _reactionBusy,
+                              onSelect: (emoji) =>
+                                  _toggleReaction(storyId, emoji),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              if (canReact)
+                                _ReactionButton(
+                                  active: _pickerOpen,
+                                  onTap: _reactionBusy
+                                      ? null
+                                      : () => setState(
+                                          () => _pickerOpen = !_pickerOpen,
+                                        ),
+                                ),
+                              if (canReact && reactions.isNotEmpty)
+                                const SizedBox(width: 8),
+                              if (reactions.isNotEmpty)
+                                Flexible(
+                                  child: _ReactionRow(reactions: reactions),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          // Nur die Seiten zoomen; Kopfzeile, Buttons und Tap-Zonen bleiben
+          // unverändert an ihrem Platz und behalten ihre eigenen Gesten.
+          child: PageView.builder(
+            controller: _pageController,
+            itemCount: _pages.length + 1,
+            onPageChanged: _onPageChanged,
+            itemBuilder: (context, index) {
+              if (index >= _pages.length) return const SizedBox.expand();
+              return _pages[index];
+            },
+          ),
         ),
       ),
     );
