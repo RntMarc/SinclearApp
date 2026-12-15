@@ -56,6 +56,7 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
       return Padding(
         padding: EdgeInsets.all(tokens.spaceLg),
         child: DesignCard(
+          margin: EdgeInsets.zero,
           child: DesignText(
             'Noch keine Erfolgsdaten. Der Server muss den Advancement-Katalog '
             'und die Fortschritte synchronisieren.',
@@ -102,6 +103,7 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
         Padding(
           padding: EdgeInsets.all(tokens.spaceLg),
           child: DesignCard(
+            margin: EdgeInsets.zero,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -182,6 +184,7 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
               vertical: tokens.spaceSm,
             ),
             child: DesignCard(
+              margin: EdgeInsets.zero,
               child: Column(
                 children: <Widget>[
                   for (
@@ -261,7 +264,7 @@ class _AdvancementTileState extends State<_AdvancementTile> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.only(top: 2),
+            padding: EdgeInsets.only(top: tokens.spaceXs / 2),
             child: Icon(
               advancement.done
                   ? Icons.check_circle_rounded

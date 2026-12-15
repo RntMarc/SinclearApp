@@ -37,6 +37,7 @@ class MinecraftSessionsView extends StatelessWidget {
       return Padding(
         padding: EdgeInsets.all(tokens.spaceLg),
         child: DesignCard(
+          margin: EdgeInsets.zero,
           child: DesignText(
             'Noch keine abgeschlossenen Sessions. Sessions erscheinen, '
             'sobald ein Spieler den Server verlässt oder der Server '
@@ -56,7 +57,7 @@ class MinecraftSessionsView extends StatelessWidget {
             tokens.spaceLg,
             tokens.spaceMd,
             tokens.spaceLg,
-            tokens.spaceSm,
+            tokens.spaceMd,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,14 +77,13 @@ class MinecraftSessionsView extends StatelessWidget {
             ],
           ),
         ),
-        for (final session in sessions)
+        for (final (index, session) in sessions.indexed) ...<Widget>[
+          if (index > 0) SizedBox(height: tokens.spaceMd),
           Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: tokens.spaceLg,
-              vertical: tokens.spaceXs,
-            ),
+            padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
             child: _SessionCard(session: session, timezone: timezone),
           ),
+        ],
         SizedBox(height: tokens.spaceLg),
       ],
     );
@@ -115,6 +115,7 @@ class _SessionCardState extends State<_SessionCard> {
     final visible = _expanded ? entries : top;
 
     return DesignCard(
+      margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[

@@ -149,7 +149,8 @@ class _GamesScreenState extends State<GamesScreen> {
               ),
             ),
             SizedBox(height: tokens.spaceMd),
-            for (final game in gameCatalog)
+            for (final (index, game) in gameCatalog.indexed) ...<Widget>[
+              if (index > 0) SizedBox(height: tokens.spaceMd),
               _GameOverviewCard(
                 game: game,
                 account: _accountFor(game.slug),
@@ -157,6 +158,7 @@ class _GamesScreenState extends State<GamesScreen> {
                 onOpen: () => context.push('/karriere/${game.slug}'),
                 onManage: () => context.push('/einstellungen/spiele'),
               ),
+            ],
             SizedBox(height: tokens.spaceLg),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),

@@ -204,6 +204,59 @@ nach.
 
 ## Layout
 
+### Abstände & vertikale Auflistungen
+
+Alle Ränder und Abstände kommen aus den `DesignTokens` (`spaceXs` 4 ·
+`spaceSm` 8 · `spaceMd` 12 · `spaceLg` 16 · `spaceXl` 24 · `spaceXxl` 32).
+Nackte Pixelwerte in `SizedBox`/`EdgeInsets` sind verboten; für Feinausrichtung
+(≤ 2 px) wird vom Token abgeleitet (z. B. `tokens.spaceXs / 2`).
+
+- **Eigenständige Einträge untereinander** – Karten, Buttons oder Listenzeilen,
+  die als gleichrangige Einträge vertikal gestapelt werden (z. B.
+  Spiele-Auswahl im Karriere-Screen, Hub-Karten **Sessions | Erfolge |
+  Statistiken | Server**, Hero-/Match-/Quellen-Karten, Spiele-Account-Karten),
+  erhalten **`tokens.spaceMd`** (12 px) zwischen den Einträgen. Der letzte
+  Eintrag bekommt keinen Abschlussabstand.
+- **`DesignCard` nicht für vertikalen Abstand missbrauchen:** `DesignCard`
+  bringt standardmäßig nur horizontalen Außenabstand (`margin` links/rechts,
+  `spaceLg`) mit. Ohne expliziten Spacer im Parent kleben Karten vertikal
+  direkt aneinander – das ist ein Verstoß. Ebenso dürfen Karten-Margin und
+  Parent-Padding sich nicht horizontal doppeln: entweder den Default-Margin
+  der Karte nutzen **oder** der Parent setzt das Padding und die Karte erhält
+  `margin: EdgeInsets.zero`. Muster für Auflistungen:
+  ```dart
+  Column(
+    children: [
+      for (final (index, item) in items.indexed) ...[
+        if (index > 0) SizedBox(height: tokens.spaceMd),
+        CardItem(item: item),
+      ],
+    ],
+  )
+  ```
+- **Abschnitte/Gruppen** – zwischen inhaltlich getrennten Blöcken bzw.
+  Karten-Gruppen gilt **`tokens.spaceLg`** (16 px), z. B. Hub-Karten → nächste
+  Statistik-Sektion.
+- **Vertikale Button-Gruppen** – mindestens **`tokens.spaceMd`** zwischen den
+  Buttons; **horizontale Button-Gruppen** (z. B. Sheet-Aktionen) nutzen
+  **`tokens.spaceSm`** (8 px). Buttons dürfen nie ohne Spacer direkt
+  übereinander liegen.
+- **Innerhalb einer `DesignCard`** – Titel → Meta/Beschreibung `spaceXs`,
+  Titel → Inhalt `spaceMd`, Inhaltsblöcke untereinander `spaceMd` bzw.
+  `spaceLg` für größere Abschnitte.
+- **`DesignCard.list`** setzt den vertikalen Abstand (`spaceMd`) zwischen
+  seinen Kindern bereits selbst; dort keine zusätzlichen Spacer einfügen.
+  Außerhalb davon liegt der Abstand immer in der Verantwortung des Aufrufers.
+- **Chips/Filter** – `Wrap` mit `spacing: tokens.spaceXs`/`spaceSm` und
+  `runSpacing: tokens.spaceXs`.
+- **Scroll-Listen** – `ListView`/`CustomScrollView` enden mit
+  `padding: EdgeInsets.only(bottom: tokens.spaceXl)`; zwischen Karten gilt
+  `tokens.spaceMd`.
+
+Die Regel gilt ausdrücklich für alle Screens, auch für die Karriere- und
+Minecraft-Ansichten (Spiele-Auswahl, Spieler-Karten, Sessions-Karten,
+Ranglisten).
+
 ### Breakpoint
 - Desktop: `shortestSide >= 600` → Seitenleiste + Content.
 - Mobile: Bottom Navigation Bar.

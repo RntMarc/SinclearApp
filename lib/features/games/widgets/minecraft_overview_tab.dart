@@ -129,67 +129,64 @@ class MinecraftOverviewTab extends StatelessWidget {
     final tokens = DesignTheme.of(context);
     final preview = entries.take(5).toList(growable: false);
     final maxValue = preview.isEmpty ? 0 : preview.first.value;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-      child: DesignCard(
-        onTap: entries.isEmpty
-            ? null
-            : () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => MinecraftStatListScreen(
-                    title: title.replaceFirst('Top-', 'Alle '),
-                    entries: entries,
-                    icon: icon,
+    return DesignCard(
+      onTap: entries.isEmpty
+          ? null
+          : () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => MinecraftStatListScreen(
+                  title: title.replaceFirst('Top-', 'Alle '),
+                  entries: entries,
+                  icon: icon,
+                ),
+              ),
+            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: DesignText(title, style: DesignTextStyle.subtitle),
+              ),
+              if (entries.isNotEmpty) ...<Widget>[
+                DesignText(
+                  'Alle anzeigen',
+                  style: DesignTextStyle.label,
+                  color: tokens.primary,
+                ),
+                SizedBox(width: tokens.spaceXs),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: tokens.textLow,
+                ),
+              ],
+            ],
+          ),
+          SizedBox(height: tokens.spaceMd),
+          if (preview.isEmpty)
+            DesignText(
+              'Noch keine Daten.',
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
+            )
+          else
+            for (final entry in preview)
+              Padding(
+                padding: EdgeInsets.only(bottom: tokens.spaceSm),
+                child: DesignMetricBar(
+                  leading: Icon(icon, size: 16, color: tokens.primary),
+                  label: minecraftStatLabel(entry.stat),
+                  fraction: maxValue == 0 ? 0 : entry.value / maxValue,
+                  valueText: formatMinecraftStatValue(
+                    entry.category,
+                    entry.stat,
+                    entry.value,
                   ),
                 ),
               ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: DesignText(title, style: DesignTextStyle.subtitle),
-                ),
-                if (entries.isNotEmpty) ...<Widget>[
-                  DesignText(
-                    'Alle anzeigen',
-                    style: DesignTextStyle.label,
-                    color: tokens.primary,
-                  ),
-                  SizedBox(width: tokens.spaceXs),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: tokens.textLow,
-                  ),
-                ],
-              ],
-            ),
-            SizedBox(height: tokens.spaceMd),
-            if (preview.isEmpty)
-              DesignText(
-                'Noch keine Daten.',
-                style: DesignTextStyle.label,
-                color: tokens.textLow,
-              )
-            else
-              for (final entry in preview)
-                Padding(
-                  padding: EdgeInsets.only(bottom: tokens.spaceSm),
-                  child: DesignMetricBar(
-                    leading: Icon(icon, size: 16, color: tokens.primary),
-                    label: minecraftStatLabel(entry.stat),
-                    fraction: maxValue == 0 ? 0 : entry.value / maxValue,
-                    valueText: formatMinecraftStatValue(
-                      entry.category,
-                      entry.stat,
-                      entry.value,
-                    ),
-                  ),
-                ),
-          ],
-        ),
+        ],
       ),
     );
   }

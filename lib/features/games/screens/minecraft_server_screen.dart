@@ -302,6 +302,7 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen>
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
       child: DesignCard(
+        margin: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -334,6 +335,7 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen>
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
       child: DesignCard(
+        margin: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -398,6 +400,7 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen>
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
       child: DesignCard(
+        margin: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -569,6 +572,7 @@ class _MessageCard extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.all(tokens.spaceLg),
       child: DesignCard(
+        margin: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[

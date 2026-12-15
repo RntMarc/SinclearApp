@@ -520,29 +520,27 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
     final filtered = _serverFilter != null;
     return <Widget>[
       SliverToBoxAdapter(
-        child: Padding(
-          padding: EdgeInsets.all(tokens.spaceLg),
-          child: DesignCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                DesignText(
-                  filtered
-                      ? 'Auf diesem Server liegen keine Daten vor.'
-                      : 'Es liegen noch keine Serverdaten vor.',
-                  style: DesignTextStyle.body,
-                  color: tokens.textLow,
+        child: DesignCard(
+          margin: EdgeInsets.all(tokens.spaceLg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              DesignText(
+                filtered
+                    ? 'Auf diesem Server liegen keine Daten vor.'
+                    : 'Es liegen noch keine Serverdaten vor.',
+                style: DesignTextStyle.body,
+                color: tokens.textLow,
+              ),
+              if (filtered) ...<Widget>[
+                SizedBox(height: tokens.spaceMd),
+                DesignButton(
+                  label: 'Global anzeigen',
+                  variant: DesignButtonVariant.outlined,
+                  onPressed: () => setState(() => _serverFilter = null),
                 ),
-                if (filtered) ...<Widget>[
-                  SizedBox(height: tokens.spaceMd),
-                  DesignButton(
-                    label: 'Global anzeigen',
-                    variant: DesignButtonVariant.outlined,
-                    onPressed: () => setState(() => _serverFilter = null),
-                  ),
-                ],
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -718,42 +716,40 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
 
   Widget _emptyState(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return Padding(
-      padding: EdgeInsets.all(tokens.spaceLg),
-      child: DesignCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const DesignText(
-              'Noch keine Statistiken',
-              style: DesignTextStyle.subtitle,
+    return DesignCard(
+      margin: EdgeInsets.all(tokens.spaceLg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const DesignText(
+            'Noch keine Statistiken',
+            style: DesignTextStyle.subtitle,
+          ),
+          SizedBox(height: tokens.spaceXs),
+          DesignText(
+            _isSelf
+                ? (_isMinecraft
+                      ? 'Dein Account ist verknüpft. Die Statistiken '
+                            'erscheinen, sobald der Server Daten sendet.'
+                      : 'Dein Account ist verknüpft. Die Statistiken werden '
+                            'beim nächsten Cron-Lauf in den Cache geschrieben.')
+                : (_isMinecraft
+                      ? 'Der Account ist verknüpft, aber es liegen noch keine '
+                            'Minecraft-Statistiken vor.'
+                      : 'Der Account ist verknüpft, aber es liegen noch keine '
+                            'Statistiken im Cache.'),
+            style: DesignTextStyle.body,
+            color: tokens.textLow,
+          ),
+          if (_isSelf) ...<Widget>[
+            SizedBox(height: tokens.spaceLg),
+            DesignButton(
+              label: 'Account verwalten',
+              variant: DesignButtonVariant.outlined,
+              onPressed: () => context.push('/einstellungen/spiele'),
             ),
-            SizedBox(height: tokens.spaceXs),
-            DesignText(
-              _isSelf
-                  ? (_isMinecraft
-                        ? 'Dein Account ist verknüpft. Die Statistiken '
-                              'erscheinen, sobald der Server Daten sendet.'
-                        : 'Dein Account ist verknüpft. Die Statistiken werden '
-                              'beim nächsten Cron-Lauf in den Cache geschrieben.')
-                  : (_isMinecraft
-                        ? 'Der Account ist verknüpft, aber es liegen noch keine '
-                              'Minecraft-Statistiken vor.'
-                        : 'Der Account ist verknüpft, aber es liegen noch keine '
-                              'Statistiken im Cache.'),
-              style: DesignTextStyle.body,
-              color: tokens.textLow,
-            ),
-            if (_isSelf) ...<Widget>[
-              SizedBox(height: tokens.spaceLg),
-              DesignButton(
-                label: 'Account verwalten',
-                variant: DesignButtonVariant.outlined,
-                onPressed: () => context.push('/einstellungen/spiele'),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }

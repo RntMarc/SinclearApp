@@ -170,7 +170,9 @@ class _ManageGamesScreenState extends State<ManageGamesScreen> {
                             ),
                           ),
                         SizedBox(height: tokens.spaceMd),
-                        for (final game in gameCatalog)
+                        for (final (index, game)
+                            in gameCatalog.indexed) ...<Widget>[
+                          if (index > 0) SizedBox(height: tokens.spaceMd),
                           _GameAccountCard(
                             game: game,
                             account: _accountFor(game.slug),
@@ -178,6 +180,7 @@ class _ManageGamesScreenState extends State<ManageGamesScreen> {
                             onUnlink: () =>
                                 _unlink(game, _accountFor(game.slug)!),
                           ),
+                        ],
                       ],
                     ),
                   ),

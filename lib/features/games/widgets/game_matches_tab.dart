@@ -38,7 +38,8 @@ class GameMatchesTab extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        for (final match in matches) ...<Widget>[
+        for (final (index, match) in matches.indexed) ...<Widget>[
+          if (index > 0) SizedBox(height: tokens.spaceMd),
           DesignCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,7 +108,6 @@ class GameMatchesTab extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(height: tokens.spaceMd),
         ],
       ],
     );

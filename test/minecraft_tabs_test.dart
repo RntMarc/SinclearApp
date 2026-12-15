@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sinclear_beyond/design/design_variant.dart';
 import 'package:sinclear_beyond/design/theme/design_theme.dart';
+import 'package:sinclear_beyond/design/widgets/primitives/design_card.dart';
 import 'package:sinclear_beyond/features/games/models/game_models.dart';
+import 'package:sinclear_beyond/features/games/widgets/minecraft_hub_tab.dart';
 import 'package:sinclear_beyond/features/games/widgets/minecraft_overview_tab.dart';
 import 'package:sinclear_beyond/features/games/widgets/minecraft_sources_tab.dart';
 
@@ -104,5 +106,47 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(opened, 'survival-1');
+  });
+
+  testWidgets('Minecraft-Hub-Karten halten den Token-Abstand ein', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      _wrap(
+        MinecraftHubTab(
+          data: _stats(),
+          timezone: 'Europe/Berlin',
+          sessions: const [],
+          advancements: null,
+          translations: const <String, String>{},
+          onOpenSessions: () {},
+          onOpenAchievements: () {},
+          onOpenStats: () {},
+          onOpenServers: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final titles = <String>['Sessions', 'Erfolge', 'Statistiken', 'Server'];
+    final rects = [
+      for (final title in titles)
+        tester.getRect(
+          find
+              .ancestor(of: find.text(title), matching: find.byType(DesignCard))
+              .first,
+        ),
+    ];
+    for (var index = 1; index < rects.length; index++) {
+      expect(
+        rects[index].top - rects[index - 1].bottom,
+        greaterThanOrEqualTo(12),
+      );
+    }
   });
 }

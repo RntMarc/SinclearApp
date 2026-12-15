@@ -132,6 +132,7 @@ class _MinecraftSourcesTabState extends State<MinecraftSourcesTab>
       return Padding(
         padding: EdgeInsets.all(tokens.spaceLg),
         child: DesignCard(
+          margin: EdgeInsets.zero,
           child: DesignText(
             'Noch keine Server- oder Weltdaten.',
             style: DesignTextStyle.body,
@@ -144,7 +145,8 @@ class _MinecraftSourcesTabState extends State<MinecraftSourcesTab>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        for (final source in widget.data.sources) ...<Widget>[
+        for (final (index, source) in widget.data.sources.indexed) ...<Widget>[
+          if (index > 0) SizedBox(height: tokens.spaceMd),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
             child: _SourceCard(
@@ -158,8 +160,8 @@ class _MinecraftSourcesTabState extends State<MinecraftSourcesTab>
                   : () => widget.onOpenServer!(source.serverId),
             ),
           ),
-          SizedBox(height: tokens.spaceMd),
         ],
+        SizedBox(height: tokens.spaceMd),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
           child: DesignText(
@@ -196,6 +198,7 @@ class _SourceCard extends StatelessWidget {
     final tokens = DesignTheme.of(context);
     final collectedAt = source.collectedAt;
     return DesignCard(
+      margin: EdgeInsets.zero,
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

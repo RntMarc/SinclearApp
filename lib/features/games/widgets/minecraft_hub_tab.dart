@@ -74,12 +74,14 @@ class MinecraftHubTab extends StatelessWidget {
           summary: sessionsSummary,
           onTap: onOpenSessions,
         ),
+        SizedBox(height: tokens.spaceMd),
         _HubCard(
           icon: Icons.emoji_events_rounded,
           title: 'Erfolge',
           summary: advancementSummary,
           onTap: onOpenAchievements,
         ),
+        SizedBox(height: tokens.spaceMd),
         _HubCard(
           icon: Icons.insights_rounded,
           title: 'Statistiken',
@@ -88,13 +90,14 @@ class MinecraftHubTab extends StatelessWidget {
               '${formatInt(data.mobKills)} Mobs · ${formatInt(data.deaths)} Tode',
           onTap: onOpenStats,
         ),
+        SizedBox(height: tokens.spaceMd),
         _HubCard(
           icon: Icons.dns_rounded,
           title: 'Server',
           summary: serverSummary,
           onTap: onOpenServers,
         ),
-        SizedBox(height: tokens.spaceSm),
+        SizedBox(height: tokens.spaceLg),
         MinecraftOverviewTab(
           data: data,
           timezone: timezone,

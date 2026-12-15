@@ -65,9 +65,9 @@ class _GameHeroesTabState extends State<GameHeroesTab> {
           ),
         ),
         SizedBox(height: tokens.spaceMd),
-        for (final hero in heroes) ...<Widget>[
+        for (final (index, hero) in heroes.indexed) ...<Widget>[
+          if (index > 0) SizedBox(height: tokens.spaceMd),
           _HeroCard(hero: hero, timezone: widget.timezone),
-          SizedBox(height: tokens.spaceMd),
         ],
       ],
     );
