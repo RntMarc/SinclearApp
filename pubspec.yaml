@@ -1,7 +1,7 @@
 name: sinclear_beyond
 description: "Unsere neue Community-Plattform ist da. Gemeinsam sind wir Sinclear."
 publish_to: 'none'
-version: 0.11.6+100024   # Remember to up the number every time (don't ask why it's so high already)
+version: 0.11.7+100025   # Remember to up the number every time (don't ask why it's so high already)
 
 environment:
   sdk: ^3.12.2
@@ -40,7 +40,7 @@ dependencies:
   unifiedpush: ^6.2.0
   flutter_foreground_task: ^11.0.3
   workmanager: ^0.10.10
-  home_widget: ^0.10.0
+  home_widget: ^0.11.0
   centrifuge: ^0.21.0
   flutter_timezone: ^5.1.0
   timezone: ^0.11.1
@@ -63,3 +63,8 @@ flutter:
     - assets/env
     - assets/logo.png
     - assets/games/
+
+  fonts:
+    - family: Monocraft
+      fonts:
+        - asset: assets/fonts/Monocraft.ttf

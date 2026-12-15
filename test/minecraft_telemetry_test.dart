@@ -7,6 +7,7 @@ import 'package:sinclear_beyond/design/theme/design_theme.dart';
 import 'package:sinclear_beyond/design/widgets/foundation/design_text.dart';
 import 'package:sinclear_beyond/features/auth/services/auth_service.dart';
 import 'package:sinclear_beyond/features/games/models/game_models.dart';
+import 'package:sinclear_beyond/features/games/models/minecraft_overview.dart';
 import 'package:sinclear_beyond/features/games/models/minecraft_telemetry.dart';
 import 'package:sinclear_beyond/features/games/screens/minecraft_stat_list_screen.dart';
 import 'package:sinclear_beyond/features/games/services/games_service.dart';
@@ -15,6 +16,7 @@ import 'package:sinclear_beyond/features/games/utils/minecraft_stats_sort.dart';
 import 'package:sinclear_beyond/features/games/widgets/minecraft_achievements_view.dart';
 import 'package:sinclear_beyond/features/games/widgets/minecraft_overview_tab.dart';
 import 'package:sinclear_beyond/features/games/widgets/minecraft_sessions_view.dart';
+import 'package:sinclear_beyond/features/settings/models/minecraft_preferences.dart';
 
 class _MockApiClient extends ApiClient {
   _MockApiClient() : super(baseUrl: 'http://localhost');
@@ -246,6 +248,28 @@ void main() {
       expect(api.paths.last, 'GET /minecraft/advancements/ranking');
       expect(ranking.ranking.single.completedCount, 12);
     });
+
+    test('parst lastOnlineAt in Ranglisten-Einträgen', () {
+      final advancementEntry =
+          MinecraftAdvancementRankingEntry.fromJson(<String, dynamic>{
+            'rank': 1,
+            'uuid': 'p1',
+            'name': 'Notch',
+            'completedCount': 5,
+            'total': 127,
+            'lastOnlineAt': '2026-12-14T20:00:00Z',
+          });
+      expect(advancementEntry.lastOnlineAt, '2026-12-14T20:00:00Z');
+
+      final overviewEntry = MinecraftRankingEntry.fromJson(<String, dynamic>{
+        'rank': 1,
+        'uuid': 'p1',
+        'name': 'Notch',
+        'value': 144000,
+        'lastOnlineAt': '2026-12-14T20:00:00Z',
+      });
+      expect(overviewEntry.lastOnlineAt, '2026-12-14T20:00:00Z');
+    });
   });
 
   group('Minecraft-Telemetrie-UI', () {
@@ -344,6 +368,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('2 Std. 0 Min. · survival-1 · world'), findsOneWidget);
+      expect(find.textContaining('Zuletzt online:'), findsOneWidget);
       expect(find.text('Netherrack'), findsOneWidget);
       expect(find.text('4.210'), findsOneWidget);
 
@@ -394,6 +419,7 @@ void main() {
                 'advancements.story.mine_stone.title': 'Steinzeit',
               },
               timezone: 'Europe/Berlin',
+              hideHidden: false,
             ),
           ),
         ),
@@ -410,12 +436,100 @@ void main() {
       expect(find.text('Nether'), findsOneWidget);
       expect(find.text('Story 1/1'), findsOneWidget);
     });
+
+    testWidgets(
+      'Erfolge-Ansicht zeigt Geheimnisse in SGA-Schrift und deckt sie per Tap auf',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 1600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final data = MinecraftPlayerAdvancements.fromJson(<String, dynamic>{
+          'advancements': <dynamic>[
+            <String, dynamic>{
+              'key': 'minecraft:adventure/secret',
+              'root': 'minecraft:adventure/root',
+              'titleKey': 'advancements.adventure.secret.title',
+              'title': 'Secret',
+              'descriptionKey': 'advancements.adventure.secret.description',
+              'description': 'Hidden description',
+              'frame': 'challenge',
+              'hidden': true,
+              'done': true,
+              'completedAt': '2026-12-14T18:10:00Z',
+            },
+          ],
+          'summary': <String, dynamic>{'completed': 1, 'total': 1},
+        });
+        const translations = <String, String>{
+          'advancements.adventure.secret.title': 'Geheimnis',
+          'advancements.adventure.secret.description': 'Beschreibung',
+        };
+
+        await tester.pumpWidget(
+          _wrap(
+            SingleChildScrollView(
+              child: MinecraftAchievementsView(
+                data: data,
+                translations: translations,
+                timezone: 'Europe/Berlin',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final spoilerTexts = tester
+            .widgetList<DesignText>(find.byType(DesignText))
+            .where((text) => text.fontFamily == 'Monocraft')
+            .map((text) => text.text)
+            .toList();
+        expect(
+          spoilerTexts,
+          containsAll(<String>[
+            minecraftEnchantmentText('Geheimnis'),
+            minecraftEnchantmentText('Beschreibung'),
+          ]),
+        );
+        expect(find.text('Geheimnis'), findsNothing);
+
+        await tester.tap(find.text(minecraftEnchantmentText('Geheimnis')));
+        await tester.pumpAndSettle();
+        expect(find.text('Geheimnis'), findsOneWidget);
+        expect(find.text('Beschreibung'), findsOneWidget);
+        expect(
+          tester
+              .widgetList<DesignText>(find.byType(DesignText))
+              .where((text) => text.fontFamily == 'Monocraft'),
+          isEmpty,
+        );
+
+        await tester.tap(find.text('Geheimnis'));
+        await tester.pumpAndSettle();
+        expect(find.text('Geheimnis'), findsNothing);
+      },
+    );
   });
 
-  test('deutsches Advancement-Asset wird geladen', () async {
+  test('deutsche und englische Advancement-Assets werden geladen', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final translations = await loadMinecraftAdvancementTranslations();
-    expect(translations['advancements.story.mine_stone.title'], 'Steinzeit');
+    final de = await loadMinecraftAdvancementTranslations(MinecraftLanguage.de);
+    final en = await loadMinecraftAdvancementTranslations(MinecraftLanguage.en);
+    expect(de['advancements.story.mine_stone.title'], 'Steinzeit');
+    expect(en['advancements.story.mine_stone.title'], 'Stone Age');
+    expect(de.keys.toSet(), en.keys.toSet());
+    expect(de.length, 254);
+  });
+
+  test('minecraftEnchantmentText bildet Buchstaben und Umlaute ab', () {
+    final encoded = minecraftEnchantmentText('Äö?');
+    expect(encoded.codeUnitAt(0), 0xEB40);
+    expect(
+      encoded.codeUnitAt(1),
+      0xEB40 + ('o'.codeUnitAt(0) - 'a'.codeUnitAt(0)),
+    );
+    expect(encoded.codeUnitAt(2), '?'.codeUnitAt(0));
   });
 
   test('minecraftStatSort Standard ist absteigend', () {

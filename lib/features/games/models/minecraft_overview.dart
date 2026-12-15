@@ -148,6 +148,7 @@ class MinecraftRankingEntry {
     this.linkedUserId,
     this.avatarUrl,
     this.value = 0,
+    this.lastOnlineAt,
   });
 
   final int rank;
@@ -161,6 +162,9 @@ class MinecraftRankingEntry {
   /// Wert des Sortier-Zählers (Default: Spielzeit in Ticks).
   final int value;
 
+  /// Zeitpunkt der letzten abgeschlossenen Session im Ranglisten-Scope.
+  final String? lastOnlineAt;
+
   factory MinecraftRankingEntry.fromJson(Map<String, dynamic> json) {
     return MinecraftRankingEntry(
       rank: (json['rank'] as num?)?.toInt() ?? 0,
@@ -169,6 +173,7 @@ class MinecraftRankingEntry {
       linkedUserId: json['linkedUserId'] as String?,
       avatarUrl: json['avatarUrl'] as String?,
       value: (json['value'] as num?)?.toInt() ?? 0,
+      lastOnlineAt: json['lastOnlineAt'] as String?,
     );
   }
 

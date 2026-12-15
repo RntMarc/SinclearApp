@@ -457,7 +457,11 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen>
         ],
       ),
       title: entry.displayName,
-      subtitle: linkedUserId == null ? 'Nicht mit Beyond verknüpft' : null,
+      subtitle: _rankingSubtitle(
+        context,
+        lastOnlineAt: entry.lastOnlineAt,
+        unlinked: linkedUserId == null,
+      ),
       trailing: DesignText(
         '${entry.completedCount}/${entry.total}',
         style: DesignTextStyle.body,
@@ -468,6 +472,23 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen>
           ? null
           : () => context.push('/karriere/minecraft?spieler=$linkedUserId'),
     );
+  }
+
+  String? _rankingSubtitle(
+    BuildContext context, {
+    required String? lastOnlineAt,
+    required bool unlinked,
+  }) {
+    final parts = <String>[];
+    if (lastOnlineAt != null) {
+      final timezone = AppScope.of(context).timeZones.effective;
+      parts.add(
+        'Zuletzt online: '
+        '${formatDateTimeInZone(parseApiInstant(lastOnlineAt), timezone)}',
+      );
+    }
+    if (unlinked) parts.add('Nicht mit Beyond verknüpft');
+    return parts.isEmpty ? null : parts.join(' · ');
   }
 
   Widget _rankingTile(BuildContext context, MinecraftRankingEntry entry) {
@@ -513,7 +534,11 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen>
         ],
       ),
       title: entry.displayName,
-      subtitle: linkedUserId == null ? 'Nicht mit Beyond verknüpft' : null,
+      subtitle: _rankingSubtitle(
+        context,
+        lastOnlineAt: entry.lastOnlineAt,
+        unlinked: linkedUserId == null,
+      ),
       trailing: DesignText(
         formatTicksAsDuration(entry.value),
         style: DesignTextStyle.body,

@@ -34,6 +34,10 @@ damit Font, Weight und Farbe aus den aktiven `DesignTokens` kommen:
   "PROFIL BEARBEITEN").
 - Keine hardcoded Farben in Text-Styles – Farbe kommt aus
   `DesignTokens` (`tokens.textHigh` / `tokens.textLow`).
+- Einzige Schrift-Ausnahme: Verborgene Minecraft-Erfolge im Spoiler-Modus
+  nutzen `DesignText(fontFamily: 'Monocraft')` mit den Standard-Galactic-
+  Alphabet-Glyphen (`assets/fonts/Monocraft.ttf`, SIL OFL); nach dem
+  Aufdecken gilt wieder die normale Chivo-Schrift aus den Tokens.
 
 ### Links in Texten
 - `DesignText` erkennt vollständige `http://`/`https://`-URLs und rendert sie
@@ -668,10 +672,20 @@ Icon-Fallback), `GameResultBadge` (`widgets/game_result_badge.dart`, mappt
 Die Spieler-Auswahl (`player_picker_sheet.dart`) komponiert
 `showDesignSheet` + `DesignTextField` + `DesignListTile` + `DesignAvatar`.
 
-Die Tabs laufen über `DesignTabBar`: Deadlock zeigt
-**Übersicht | Helden | Matches**, Minecraft **Übersicht | Server | Statistiken**
-– die Sortier-Chips im Helden-Tab bleiben `DesignChip`s, damit Tabs und Filter
-visuell unterscheidbar sind. Name und Avatar in der Spieler-Infobox kommen
+Deadlock nutzt `DesignTabBar` mit **Übersicht | Helden | Matches** – die
+Sortier-Chips im Helden-Tab bleiben `DesignChip`s, damit Tabs und Filter
+visuell unterscheidbar sind. Minecraft nutzt stattdessen einen Hub
+(`MinecraftHubTab`) mit vier anklickbaren `DesignCard`-Karten für
+**Sessions | Erfolge | Statistiken | Server**; die Karten öffnen Unterseiten
+mit `DesignSubpageHeader` (Titel `Minecraft · <Bereich>`), die Zurück-Navigation
+führt in die Übersicht zurück. Die Erfolge-Unterseite (`MinecraftAchievementsView`)
+zeigt Filter-Chips, Fortschritt und die Advancement-Liste, wobei Titel und
+Beschreibungen standardmäßig deutsch sind und in den Einstellungen
+(nur für Minecraft) auf Englisch umgestellt werden können. Verborgene Erfolge
+werden im Spoiler-Modus (Standard) in der Enchantment-Schrift dargestellt und
+lassen sich per Tap aufdecken. Die Sessions-Unterseite (`MinecraftSessionsView`)
+zeigt die neuesten abgeschlossenen Sessions inklusive „Zuletzt online“.
+Name und Avatar in der Spieler-Infobox kommen
 aus dem verknüpften Spiele-Account (`/user/{userId}/games`), nicht aus dem
 Beyond-Profil. Die Top-Helden der Deadlock-Übersicht sind nach gespielter Zeit
 sortiert und öffnen beim Tipp den Helden-Tab.
@@ -687,11 +701,14 @@ Ein `DesignPickerField` neben den Spieler-Aktionen filtert Übersicht und
 Statistiken auf einen Server (Standard: Global). Jede Server-Karte öffnet
 `/karriere/minecraft/server/{serverId}` mit den über alle getrackten Spieler
 summierten Zählern und der Rangliste (auch unverknüpfte Spieler, Daten aus
-`GET /minecraft/sources`). Liefert die API eine öffentliche Serveradresse
-(`MINECRAFT_SERVER_ADDRESSES`), zeigt der Client dort und im Server-Tab den
-Live-Status (online/Spielerzahl) und markiert online Spieler in der Rangliste
-mit `DesignPulseDot`; die Status-Requests gehen direkt an `mcstatus.io`, nie
-über die Sinclear-API. Der Spieler-Vergleich gilt für beide Spiele:
+`GET /minecraft/sources`). Die Ranglisten (Spielzeit und Erfolge) zeigen
+zusätzlich „Zuletzt online“ aus dem `endedAt` der letzten abgeschlossenen
+Session im jeweiligen Server-Scope; dieselbe Angabe steht in der
+Spieler-Kopfkarte und der Sessions-Unterseite. Liefert die API eine öffentliche
+Serveradresse (`MINECRAFT_SERVER_ADDRESSES`), zeigt der Client dort und im
+Server-Tab den Live-Status (online/Spielerzahl) und markiert online Spieler in
+der Rangliste mit `DesignPulseDot`; die Status-Requests gehen direkt an
+`mcstatus.io`, nie über die Sinclear-API. Der Spieler-Vergleich gilt für beide Spiele:
 Deadlock über Rang/Helden, Minecraft über aggregierte Kennzahlen plus eine
 Tabelle der gemeinsamen Server/Welten sowie die vollständige, durchsuch- und
 sortierbare Liste aller Zähler beider Spieler (lazy `SliverList`). Dafür

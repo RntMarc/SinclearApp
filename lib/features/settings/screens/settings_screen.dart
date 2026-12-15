@@ -28,6 +28,7 @@ import '../models/api_environment.dart';
 import '../models/notification_preference.dart';
 import '../models/map_app_preference.dart';
 import '../models/media_quality_preference.dart';
+import '../models/minecraft_preferences.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -53,6 +54,96 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _hasLoaded = true;
       _load();
     }
+  }
+
+  Future<void> _selectMinecraftLanguage() async {
+    final scope = AppScope.of(context);
+    final current = scope.minecraftLanguage.value;
+    final selected = await showDesignSheet<MinecraftLanguage>(
+      context: context,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const DesignText('Minecraft-Sprache', style: DesignTextStyle.title),
+            const SizedBox(height: 8),
+            const DesignText(
+              'Gilt nur für Titel und Beschreibungen der Minecraft-Erfolge. '
+              'Die Sprache der übrigen App bleibt unverändert.',
+              style: DesignTextStyle.body,
+            ),
+            const SizedBox(height: 16),
+            for (final language in MinecraftLanguage.values)
+              DesignListTile(
+                leading: Icon(
+                  current == language
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                ),
+                title: language.label,
+                subtitle: language.description,
+                onTap: () => Navigator.pop(context, language),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    AppScope.of(context).minecraftLanguage.value = selected;
+  }
+
+  Future<void> _selectMinecraftHiddenAdvancements() async {
+    final scope = AppScope.of(context);
+    final current = scope.minecraftHiddenAdvancements.value;
+    final selected = await showDesignSheet<bool>(
+      context: context,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const DesignText(
+              'Minecraft-Geheimnisse',
+              style: DesignTextStyle.title,
+            ),
+            const SizedBox(height: 8),
+            const DesignText(
+              'Versteckte Erfolge werden in der Verzauberungsschrift '
+              'dargestellt und lassen sich durch Antippen aufdecken. Die '
+              'Einstellung gilt nur für Minecraft.',
+              style: DesignTextStyle.body,
+            ),
+            const SizedBox(height: 16),
+            DesignListTile(
+              leading: Icon(
+                current
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_unchecked_rounded,
+              ),
+              title: 'Versteckt (Spoiler-Schrift)',
+              subtitle: 'Beim Antippen werden Titel und Beschreibung sichtbar',
+              onTap: () => Navigator.pop(context, true),
+            ),
+            DesignListTile(
+              leading: Icon(
+                !current
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_unchecked_rounded,
+              ),
+              title: 'Sichtbar',
+              subtitle:
+                  'Verborgene Erfolge sofort in normaler Schrift anzeigen',
+              onTap: () => Navigator.pop(context, false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    AppScope.of(context).minecraftHiddenAdvancements.value = selected;
   }
 
   Future<void> _load() async {
@@ -193,6 +284,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       subtitle: 'Steam-ID verknüpfen und Statistiken ansehen',
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => context.push('/einstellungen/spiele'),
+                    ),
+                    const DesignDivider(),
+                    ListenableBuilder(
+                      listenable: AppScope.of(context).minecraftLanguage,
+                      builder: (context, _) {
+                        final language = AppScope.of(
+                          context,
+                        ).minecraftLanguage.value;
+                        return DesignListTile(
+                          leading: const Icon(Icons.translate_rounded),
+                          title: 'Minecraft-Sprache',
+                          subtitle: '${language.label} · nur für Minecraft',
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: _selectMinecraftLanguage,
+                        );
+                      },
+                    ),
+                    ListenableBuilder(
+                      listenable: AppScope.of(
+                        context,
+                      ).minecraftHiddenAdvancements,
+                      builder: (context, _) {
+                        final hidden = AppScope.of(
+                          context,
+                        ).minecraftHiddenAdvancements.value;
+                        return DesignListTile(
+                          leading: Icon(
+                            hidden
+                                ? Icons.visibility_off_rounded
+                                : Icons.visibility_rounded,
+                          ),
+                          title: 'Minecraft-Geheimnisse',
+                          subtitle:
+                              '${hidden ? 'Versteckt' : 'Sichtbar'} · nur für Minecraft',
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: _selectMinecraftHiddenAdvancements,
+                        );
+                      },
                     ),
                     DesignListTile(
                       leading: const Icon(Icons.chat_rounded),

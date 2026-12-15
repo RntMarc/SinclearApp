@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../../settings/models/minecraft_preferences.dart';
 import '../models/minecraft_telemetry.dart';
 
 const Map<String, String> _advancementCategoryLabels = <String, String>{
@@ -28,17 +29,26 @@ String minecraftAdvancementFrameLabel(String frame) {
   };
 }
 
-Future<Map<String, String>>? _cachedTranslations;
+final Map<MinecraftLanguage, Future<Map<String, String>>> _cachedTranslations =
+    <MinecraftLanguage, Future<Map<String, String>>>{};
 
-/// Lädt die gebündelten deutschen Advancement-Texte (Translation-Key → Text).
-Future<Map<String, String>> loadMinecraftAdvancementTranslations() {
-  return _cachedTranslations ??= _loadTranslations();
+/// Lädt die gebündelten Advancement-Texte der gewählten Sprache
+/// (Translation-Key → Text).
+Future<Map<String, String>> loadMinecraftAdvancementTranslations([
+  MinecraftLanguage language = MinecraftLanguage.de,
+]) {
+  return _cachedTranslations.putIfAbsent(
+    language,
+    () => _loadTranslations(language),
+  );
 }
 
-Future<Map<String, String>> _loadTranslations() async {
+Future<Map<String, String>> _loadTranslations(
+  MinecraftLanguage language,
+) async {
   try {
     final raw = await rootBundle.loadString(
-      'assets/games/minecraft_advancements_de.json',
+      'assets/games/minecraft_advancements_${language.name}.json',
     );
     final decoded = jsonDecode(raw);
     if (decoded is! Map<String, dynamic>) return const <String, String>{};
@@ -49,6 +59,42 @@ Future<Map<String, String>> _loadTranslations() async {
   } catch (_) {
     return const <String, String>{};
   }
+}
+
+/// Wandelt Text in die Standard-Galactic-Alphabet-Glyphen von Monocraft um,
+/// damit verborgene Erfolge wie ein Minecraft-Verzauberungstext aussehen.
+///
+/// Umlaute und ß werden auf ihre Grundbuchstaben abgebildet; Leer- und
+/// Satzzeichen bleiben unverändert, damit die Zeilenstruktur erhalten bleibt.
+String minecraftEnchantmentText(String input) {
+  const firstGlyph = 0xEB40;
+  final buffer = StringBuffer();
+  for (final rune in input.runes) {
+    final char = String.fromCharCode(rune);
+    final lower = char.toLowerCase();
+    if (rune >= 0x41 && rune <= 0x5A) {
+      buffer.writeCharCode(firstGlyph + rune - 0x41);
+    } else if (rune >= 0x61 && rune <= 0x7A) {
+      buffer.writeCharCode(firstGlyph + rune - 0x61);
+    } else if (lower == 'ä') {
+      buffer.writeCharCode(firstGlyph);
+    } else if (lower == 'ö') {
+      buffer.writeCharCode(
+        firstGlyph + ('o'.codeUnitAt(0) - 'a'.codeUnitAt(0)),
+      );
+    } else if (lower == 'ü') {
+      buffer.writeCharCode(
+        firstGlyph + ('u'.codeUnitAt(0) - 'a'.codeUnitAt(0)),
+      );
+    } else if (lower == 'ß') {
+      buffer.writeCharCode(
+        firstGlyph + ('s'.codeUnitAt(0) - 'a'.codeUnitAt(0)),
+      );
+    } else {
+      buffer.writeCharCode(rune);
+    }
+  }
+  return buffer.toString();
 }
 
 /// Zählt erledigte/fehlende Erfolge je Kategorie für Filter-Chips.

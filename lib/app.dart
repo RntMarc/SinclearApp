@@ -51,6 +51,7 @@ import 'features/notifications/services/web_push_service.dart';
 import 'features/settings/models/notification_preference.dart';
 import 'features/settings/models/map_app_preference.dart';
 import 'features/settings/models/media_quality_preference.dart';
+import 'features/settings/models/minecraft_preferences.dart';
 import 'core/notifications/notification_lifecycle_observer.dart';
 
 /// Globaler Zugriff auf den SnackBar-Host der App.
@@ -114,6 +115,12 @@ class SinclearApp extends StatelessWidget {
   /// Initial, lokal gespeicherte Bildqualitäts-Präferenz.
   final MediaQuality initialMediaQuality;
 
+  /// Initial, lokal gespeicherte Sprache der Minecraft-Erfolgstexte.
+  final MinecraftLanguage initialMinecraftLanguage;
+
+  /// Initial, lokal gespeicherter Spoiler-Modus für verborgene Erfolge.
+  final bool initialMinecraftHiddenAdvancements;
+
   /// Aktive Zustell-Methode; Änderungen werden in der UI sofort wirksam
   /// (z. B. Lifecycle-Observer pollt nur bei [NotificationMethod.polling]).
   final ValueNotifier<NotificationMethod> notificationMethod;
@@ -123,6 +130,12 @@ class SinclearApp extends StatelessWidget {
 
   /// Aktive Bildqualität; Änderungen werden sofort persistiert.
   final ValueNotifier<MediaQuality> mediaQuality;
+
+  /// Aktive Sprache der Minecraft-Erfolgstexte; lokal persistiert.
+  final ValueNotifier<MinecraftLanguage> minecraftLanguage;
+
+  /// Aktiver Spoiler-Modus verborgener Erfolge; lokal persistiert.
+  final ValueNotifier<bool> minecraftHiddenAdvancements;
 
   /// Initial, locally persisted design variant (survives logout/login).
   final DesignVariant initialDesignVariant;
@@ -202,6 +215,8 @@ class SinclearApp extends StatelessWidget {
     required this.initialNotificationMethod,
     required this.initialMapApp,
     required this.initialMediaQuality,
+    required this.initialMinecraftLanguage,
+    required this.initialMinecraftHiddenAdvancements,
     required this.router,
     required this.appBaseUrl,
     required this.apiBaseUrl,
@@ -225,7 +240,13 @@ class SinclearApp extends StatelessWidget {
          initialNotificationMethod,
        ),
        mapApp = MapAppController(initialMapApp),
-       mediaQuality = MediaQualityController(initialMediaQuality);
+       mediaQuality = MediaQualityController(initialMediaQuality),
+       minecraftLanguage = MinecraftLanguageController(
+         initialMinecraftLanguage,
+       ),
+       minecraftHiddenAdvancements = MinecraftHiddenAdvancementsController(
+         initialMinecraftHiddenAdvancements,
+       );
 
   @override
   Widget build(BuildContext context) {
@@ -275,6 +296,8 @@ class SinclearApp extends StatelessWidget {
       notificationMethod: notificationMethod,
       mapApp: mapApp,
       mediaQuality: mediaQuality,
+      minecraftLanguage: minecraftLanguage,
+      minecraftHiddenAdvancements: minecraftHiddenAdvancements,
       webUpdate: webUpdate,
       appBaseUrl: appBaseUrl,
       apiBaseUrl: apiBaseUrl,

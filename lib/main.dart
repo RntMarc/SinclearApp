@@ -54,6 +54,7 @@ import 'features/settings/models/api_environment.dart';
 import 'features/settings/models/notification_preference.dart';
 import 'features/settings/models/map_app_preference.dart';
 import 'features/settings/models/media_quality_preference.dart';
+import 'features/settings/models/minecraft_preferences.dart';
 import 'features/settings/services/dav_token_service.dart';
 import 'features/settings/services/dav_sync_service.dart';
 import 'features/settings/services/lametric_token_service.dart';
@@ -257,6 +258,9 @@ Future<void> _bootstrap() async {
 
   final initialNotificationMethod = await NotificationPreference.load();
   final initialMapApp = await MapAppPreference.load();
+  final initialMinecraftLanguage = await MinecraftLanguagePreference.load();
+  final initialMinecraftHiddenAdvancements =
+      await MinecraftHiddenAdvancementsPreference.load();
 
   if (!kIsWeb) {
     // Handler VOR der Router-Erstellung registrieren: Ein Cold-Start-Tap
@@ -431,6 +435,8 @@ Future<void> _bootstrap() async {
       initialNotificationMethod: initialNotificationMethod,
       initialMapApp: initialMapApp,
       initialMediaQuality: initialMediaQuality,
+      initialMinecraftLanguage: initialMinecraftLanguage,
+      initialMinecraftHiddenAdvancements: initialMinecraftHiddenAdvancements,
       initialDesignVariant: initialDesign,
       initialGrainOpacity: initialGrainOpacity,
       initialThemeMode: initialThemeMode,

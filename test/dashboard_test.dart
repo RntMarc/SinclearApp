@@ -47,6 +47,7 @@ import 'package:sinclear_beyond/features/photos/services/photos_service.dart';
 import 'package:sinclear_beyond/features/recipes/services/recipes_service.dart';
 import 'package:sinclear_beyond/features/settings/models/map_app_preference.dart';
 import 'package:sinclear_beyond/features/settings/models/media_quality_preference.dart';
+import 'package:sinclear_beyond/features/settings/models/minecraft_preferences.dart';
 import 'package:sinclear_beyond/features/settings/models/notification_preference.dart';
 import 'package:sinclear_beyond/features/settings/services/dav_sync_service.dart';
 import 'package:sinclear_beyond/features/settings/services/dav_token_service.dart';
@@ -851,6 +852,8 @@ AppScope _buildScope({
     ),
     mapApp: ValueNotifier<MapApp>(MapApp.ask),
     mediaQuality: ValueNotifier<MediaQuality>(MediaQuality.auto),
+    minecraftLanguage: ValueNotifier<MinecraftLanguage>(MinecraftLanguage.de),
+    minecraftHiddenAdvancements: ValueNotifier<bool>(true),
     appBaseUrl: api.baseUrl,
     apiBaseUrl: api.baseUrl,
     child: child,

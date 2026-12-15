@@ -28,6 +28,7 @@ class DesignText extends StatelessWidget {
     this.maxLines,
     this.overflow,
     this.letterSpacing,
+    this.fontFamily,
     this.linkColor,
     this.linkify,
     super.key,
@@ -40,6 +41,11 @@ class DesignText extends StatelessWidget {
   final int? maxLines;
   final TextOverflow? overflow;
   final double? letterSpacing;
+
+  /// Optional font family override, e.g. an SGA/theme font for spoiler text.
+  ///
+  /// Defaults to the active design token font (Chivo).
+  final String? fontFamily;
 
   /// Color of detected links. Defaults to `tokens.primary`; pass the surface
   /// foreground (e.g. `tokens.textOnPrimary`) on filled backgrounds.
@@ -62,7 +68,7 @@ class DesignText extends StatelessWidget {
       DesignTextStyle.subtitle => tokens.subtitleStyle(baseColor),
       DesignTextStyle.label => tokens.labelStyle(baseColor),
       DesignTextStyle.body => tokens.bodyStyle(baseColor),
-    }.copyWith(letterSpacing: letterSpacing);
+    }.copyWith(letterSpacing: letterSpacing, fontFamily: fontFamily);
     final linkify = this.linkify ?? style == DesignTextStyle.body;
     final segments = linkify ? splitUrlSegments(text) : const <UrlSegment>[];
     final hasLink = segments.any((segment) => segment.url != null);

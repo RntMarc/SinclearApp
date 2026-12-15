@@ -31,6 +31,7 @@ import '../../features/recipes/services/recipes_service.dart';
 import '../../features/settings/models/notification_preference.dart';
 import '../../features/settings/models/map_app_preference.dart';
 import '../../features/settings/models/media_quality_preference.dart';
+import '../../features/settings/models/minecraft_preferences.dart';
 import '../../features/settings/services/dav_token_service.dart';
 import '../../features/settings/services/dav_sync_service.dart';
 import '../../features/settings/services/lametric_token_service.dart';
@@ -109,6 +110,12 @@ class AppScope extends InheritedWidget {
   /// Aktuell gewählte Bildqualität (lokal persistiert).
   final ValueNotifier<MediaQuality> mediaQuality;
 
+  /// Sprache der Minecraft-Erfolgstexte (lokal persistiert, nur Minecraft).
+  final ValueNotifier<MinecraftLanguage> minecraftLanguage;
+
+  /// Blendet verborgene Minecraft-Erfolge im Spoiler-Modus ein (`true`).
+  final ValueNotifier<bool> minecraftHiddenAdvancements;
+
   final String appBaseUrl;
   final String apiBaseUrl;
 
@@ -159,6 +166,8 @@ class AppScope extends InheritedWidget {
     required this.notificationMethod,
     required this.mapApp,
     required this.mediaQuality,
+    required this.minecraftLanguage,
+    required this.minecraftHiddenAdvancements,
     this.webUpdate,
     required this.appBaseUrl,
     required this.apiBaseUrl,

@@ -58,10 +58,22 @@ class MinecraftSessionsView extends StatelessWidget {
             tokens.spaceLg,
             tokens.spaceSm,
           ),
-          child: DesignText(
-            'Die letzten ${sessions.length} abgeschlossenen '
-            '${sessions.length == 1 ? 'Session' : 'Sessions'}',
-            style: DesignTextStyle.subtitle,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              DesignText(
+                'Die letzten ${sessions.length} abgeschlossenen '
+                '${sessions.length == 1 ? 'Session' : 'Sessions'}',
+                style: DesignTextStyle.subtitle,
+              ),
+              SizedBox(height: tokens.spaceXs),
+              DesignText(
+                'Zuletzt online: '
+                '${formatDateTimeInZone(parseApiInstant(sessions.first.endedAt), timezone)}',
+                style: DesignTextStyle.label,
+                color: tokens.textLow,
+              ),
+            ],
           ),
         ),
         for (final session in sessions)

@@ -3,11 +3,12 @@
 Sinclear Build & Deploy Tool
 
 Automatisiert den gesamten Deployment-Prozess:
-  1. Build  (flutter clean → pub get → build web → build apk)
-  2. Post-Process  (Build-Ausgabe in versionierte Verzeichnisstruktur)
-  3. FTP-Upload  (Web + APK)
-  4. app_version.json aktualisieren
-  5. Optional:  flutter run --debug starten
+  1. Optional:  Minecraft-Advancements aus offiziellen Java-Daten aktualisieren
+  2. Build  (flutter clean → pub get → build web → build apk)
+  3. Post-Process  (Build-Ausgabe in versionierte Verzeichnisstruktur)
+  4. FTP-Upload  (Web + APK)
+  5. app_version.json aktualisieren
+  6. Optional:  flutter run --debug starten
 
 Versionierte Verzeichnisstruktur:
   /
@@ -69,6 +70,7 @@ PUBSPEC = ROOT / 'pubspec.yaml'
 BUILD_WEB = ROOT / 'build' / 'web'
 BUILD_APK = ROOT / 'build' / 'app' / 'outputs' / 'flutter-apk' / 'app-release.apk'
 DIST = ROOT / 'dist'
+MINECRAFT_ADVANCEMENTS_SCRIPT = ROOT / 'tool' / 'minecraft_advancements.py'
 
 # ── ANSI-Farben ────────────────────────────────────────────────────────────
 R = '\033[0m'
@@ -246,6 +248,38 @@ def prompt_environment():
         if answer in ('2', 'p', 'preview'):
             return 'preview'
         print(f'  {Y}⚠  Bitte 1 (RELEASE) oder 2 (PREVIEW) eingeben.{R}')
+
+
+def prompt_update_minecraft_advancements():
+    """Fragt, ob die gebündelten Minecraft-Advancement-Texte aktualisiert werden."""
+    print(f'  {B}Minecraft-Advancements vor dem Build aktualisieren?{R}')
+    print(
+        f'    {GR}Lädt die offiziellen Java-Sprachdaten von Mojang (~42 MB) '
+        f'und aktualisiert die gebündelten Assets.{R}'
+    )
+    while True:
+        try:
+            answer = input(
+                f'  {B}Minecraft-Advancements aktualisieren?{R} '
+                f'[{B}j{R}/N]: '
+            ).strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            sys.exit(130)
+        if answer in ('', 'n', 'nein', 'no'):
+            return False
+        if answer in ('j', 'ja', 'y', 'yes'):
+            return True
+        print(f'  {Y}⚠  Bitte j oder N eingeben.{R}')
+
+
+def update_minecraft_advancements():
+    """Führt das Upgrade-/Prüfskript für die Advancement-Assets aus."""
+    script = MINECRAFT_ADVANCEMENTS_SCRIPT
+    if not script.is_file():
+        fail(f'Minecraft-Update-Skript nicht gefunden: {script}')
+    cmd = f'{shlex.quote(sys.executable)} {shlex.quote(str(script))} --update'
+    run_cmd(cmd)
 
 
 def parse_version():
@@ -748,7 +782,14 @@ def main():
     step('📝  Changelog')
     changelog = prompt_changelog(old_data)
 
-    # ── 4. Build ──────────────────────────────────────────────────────
+    # ── 4. Minecraft-Advancements (optional) ──────────────────────────
+    step('🧱  Minecraft-Advancements')
+    if prompt_update_minecraft_advancements():
+        update_minecraft_advancements()
+    else:
+        print(f'    {GR}Minecraft-Advancements übersprungen{R}')
+
+    # ── 5. Build ──────────────────────────────────────────────────────
     # Im Preview-Deploy wird die Preview-API zur Build-Zeit eingebacken,
     # damit Web- und APK-Build ohne Änderung der `.env` auf die Preview-
     # Instanz zeigen. Der Release-Deploy bleibt unverändert.
@@ -774,7 +815,7 @@ def main():
         fail(f'APK nicht gefunden: {BUILD_APK}\n'
              f'  Der APK-Build war vermutlich nicht erfolgreich.')
 
-    # ── 5. Post-Processing ────────────────────────────────────────────
+    # ── 6. Post-Processing ────────────────────────────────────────────
     step('📁  Post-Processing (versionierte Struktur)')
     post_process_web(version, version_code)
 
@@ -789,7 +830,7 @@ def main():
                 print(f'    {G}📄  {item.name}{R}')
     ok(f'Versioniertes Build erstellt: {version}')
 
-    # ── 6. FTP-Deployment ─────────────────────────────────────────────
+    # ── 7. FTP-Deployment ─────────────────────────────────────────────
     step('🌐  FTP-Deployment')
 
     vj_data = {
@@ -872,7 +913,7 @@ def main():
         ftp.quit()
         ok('FTP-Verbindung geschlossen')
 
-    # ── 7. Lokales Dist bereinigen ────────────────────────────────────
+    # ── 8. Lokales Dist bereinigen ────────────────────────────────────
     step('🧹  Lokales Dist bereinigen')
     if DIST.exists() and not DRY_RUN:
         shutil.rmtree(DIST)
@@ -880,7 +921,7 @@ def main():
     else:
         ok('Dist nicht vorhanden (Dry-Run)')
 
-    # ── 8. Zusammenfassung ────────────────────────────────────────────
+    # ── 9. Zusammenfassung ────────────────────────────────────────────
     step(f'✅  Deployment abgeschlossen')
     host = env['FTP_HOST']
     print(f'    Umgebung:  {C}{environment_label}{R}')
@@ -895,7 +936,7 @@ def main():
         for e in changelog:
             print(f'      • {e}')
 
-    # ── 8. Debug-Frage ────────────────────────────────────────────────
+    # ── 10. Debug-Frage ───────────────────────────────────────────────
     if not DRY_RUN:
         print()
         try:

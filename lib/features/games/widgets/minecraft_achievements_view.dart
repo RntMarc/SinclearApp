@@ -7,6 +7,7 @@ import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/minecraft_telemetry.dart';
 import '../utils/minecraft_advancements.dart';
 
@@ -20,6 +21,7 @@ class MinecraftAchievementsView extends StatefulWidget {
     required this.translations,
     required this.timezone,
     this.isLoading = false,
+    this.hideHidden = true,
     super.key,
   });
 
@@ -27,6 +29,7 @@ class MinecraftAchievementsView extends StatefulWidget {
   final Map<String, String> translations;
   final String timezone;
   final bool isLoading;
+  final bool hideHidden;
 
   @override
   State<MinecraftAchievementsView> createState() =>
@@ -103,7 +106,7 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 const DesignText('Erfolge', style: DesignTextStyle.subtitle),
-                const SizedBox(height: 8),
+                SizedBox(height: tokens.spaceSm),
                 DesignMetricBar(
                   label: 'Fortschritt',
                   fraction: total == 0 ? 0 : completed / total,
@@ -191,6 +194,7 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
                       advancement: filtered[index],
                       translations: widget.translations,
                       timezone: widget.timezone,
+                      hideHidden: widget.hideHidden,
                     ),
                   ],
                 ],
@@ -209,24 +213,39 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
   }
 }
 
-class _AdvancementTile extends StatelessWidget {
+class _AdvancementTile extends StatefulWidget {
   const _AdvancementTile({
     required this.advancement,
     required this.translations,
     required this.timezone,
+    required this.hideHidden,
   });
 
   final MinecraftAdvancement advancement;
   final Map<String, String> translations;
   final String timezone;
+  final bool hideHidden;
+
+  @override
+  State<_AdvancementTile> createState() => _AdvancementTileState();
+}
+
+class _AdvancementTileState extends State<_AdvancementTile> {
+  static const String _enchantmentFont = 'Monocraft';
+
+  bool _revealed = false;
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final description = advancement.displayDescription(translations);
+    final advancement = widget.advancement;
+    final canToggle = advancement.hidden && widget.hideHidden;
+    final spoiler = canToggle && !_revealed;
+    final rawTitle = advancement.displayTitle(widget.translations);
+    final description = advancement.displayDescription(widget.translations);
     final completedAt = advancement.completedAt;
     final trailing = advancement.done && completedAt != null
-        ? 'Erledigt ${formatDateTimeInZone(parseApiInstant(completedAt), timezone)}'
+        ? 'Erledigt ${formatDateTimeInZone(parseApiInstant(completedAt), widget.timezone)}'
         : advancement.done
         ? 'Erledigt'
         : minecraftAdvancementFrameLabel(advancement.frame);
@@ -236,7 +255,7 @@ class _AdvancementTile extends StatelessWidget {
       _ => Icons.emoji_events_rounded,
     };
 
-    return Padding(
+    final tile = Padding(
       padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -257,16 +276,20 @@ class _AdvancementTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 DesignText(
-                  advancement.displayTitle(translations),
+                  spoiler ? minecraftEnchantmentText(rawTitle) : rawTitle,
                   style: DesignTextStyle.body,
                   color: advancement.done ? tokens.textHigh : tokens.textLow,
+                  fontFamily: spoiler ? _enchantmentFont : null,
                 ),
                 if (description != null && description.isNotEmpty) ...<Widget>[
                   SizedBox(height: tokens.spaceXs),
                   DesignText(
-                    description,
+                    spoiler
+                        ? minecraftEnchantmentText(description)
+                        : description,
                     style: DesignTextStyle.label,
                     color: tokens.textLow,
+                    fontFamily: spoiler ? _enchantmentFont : null,
                   ),
                 ],
                 SizedBox(height: tokens.spaceXs),
@@ -281,6 +304,19 @@ class _AdvancementTile extends StatelessWidget {
           SizedBox(width: tokens.spaceSm),
           Icon(icon, size: 18, color: tokens.textLow),
         ],
+      ),
+    );
+
+    if (!canToggle) return tile;
+
+    return Semantics(
+      button: true,
+      label: spoiler ? 'Geheimer Erfolg – zum Aufdecken tippen' : null,
+      hint: spoiler ? null : 'Tippen zum Verdecken',
+      excludeSemantics: spoiler,
+      child: PressScale(
+        onTap: () => setState(() => _revealed = !_revealed),
+        child: tile,
       ),
     );
   }

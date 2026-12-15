@@ -18,6 +18,7 @@ import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
+import '../../settings/models/minecraft_preferences.dart';
 import '../models/game_catalog.dart';
 import '../models/game_models.dart';
 import '../models/minecraft_telemetry.dart';
@@ -73,11 +74,13 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
   MinecraftPlayerAdvancements? _advancements;
   Map<String, String> _advancementTranslations = const <String, String>{};
   bool _telemetryLoading = false;
+  ValueNotifier<MinecraftLanguage>? _languageNotifier;
 
   bool get _isMinecraft => widget.game == 'minecraft';
 
   @override
   void dispose() {
+    _languageNotifier?.removeListener(_onMinecraftLanguageChanged);
     _statsSearch.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -108,10 +111,28 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final languageNotifier = AppScope.of(context).minecraftLanguage;
+    if (!identical(_languageNotifier, languageNotifier)) {
+      _languageNotifier?.removeListener(_onMinecraftLanguageChanged);
+      _languageNotifier = languageNotifier
+        ..addListener(_onMinecraftLanguageChanged);
+    }
     if (!_hasLoaded) {
       _hasLoaded = true;
       _load();
     }
+  }
+
+  void _onMinecraftLanguageChanged() {
+    unawaited(_reloadAdvancementTranslations());
+  }
+
+  Future<void> _reloadAdvancementTranslations() async {
+    final language = AppScope.of(context).minecraftLanguage.value;
+    final translations = await loadMinecraftAdvancementTranslations(language);
+    if (!mounted) return;
+    if (AppScope.of(context).minecraftLanguage.value != language) return;
+    setState(() => _advancementTranslations = translations);
   }
 
   Future<void> _load() async {
@@ -183,15 +204,20 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
         uuid,
         serverId: _serverFilter,
       );
-      final translationsFuture = loadMinecraftAdvancementTranslations();
+      final language = AppScope.of(context).minecraftLanguage.value;
+      final translationsFuture = loadMinecraftAdvancementTranslations(language);
       final sessions = await sessionsFuture;
       final advancements = await advancementsFuture;
       final translations = await translationsFuture;
       if (!mounted) return;
+      final languageStillCurrent =
+          AppScope.of(context).minecraftLanguage.value == language;
       setState(() {
         _playerSessions = sessions;
         _advancements = advancements;
-        _advancementTranslations = translations;
+        if (languageStillCurrent) {
+          _advancementTranslations = translations;
+        }
         _telemetryLoading = false;
       });
     } catch (e, st) {
@@ -341,6 +367,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
                               serverIds:
                                   _stats?.minecraft?.serverIds ??
                                   const <String>[],
+                              lastOnlineAt: _playerSessions?.latest?.endedAt,
                               serverFilter: _serverFilter,
                               onServerChanged: _onServerChanged,
                               onSwitch: _switchPlayer,
@@ -401,6 +428,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
     if (_isMinecraft) {
       final all = _stats!.minecraft!;
       final data = all.forServer(_serverFilter);
+      final scope = AppScope.of(context);
       return switch (_minecraftSection) {
         _MinecraftSection.overview when data.sources.isEmpty =>
           _noSourceSlivers(context),
@@ -433,11 +461,15 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
         ],
         _MinecraftSection.achievements => <Widget>[
           SliverToBoxAdapter(
-            child: MinecraftAchievementsView(
-              data: _advancements,
-              translations: _advancementTranslations,
-              timezone: timezone,
-              isLoading: _telemetryLoading,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: scope.minecraftHiddenAdvancements,
+              builder: (context, hideHidden, _) => MinecraftAchievementsView(
+                data: _advancements,
+                translations: _advancementTranslations,
+                timezone: timezone,
+                isLoading: _telemetryLoading,
+                hideHidden: hideHidden,
+              ),
             ),
           ),
         ],
@@ -736,6 +768,7 @@ class _PlayerCard extends StatelessWidget {
     required this.accountIdLabel,
     required this.stats,
     this.serverIds = const <String>[],
+    this.lastOnlineAt,
     this.serverFilter,
     required this.onServerChanged,
     required this.onSwitch,
@@ -751,6 +784,9 @@ class _PlayerCard extends StatelessWidget {
 
   /// Server des angesehenen Spielers (nur Minecraft).
   final List<String> serverIds;
+
+  /// Ende der letzten abgeschlossenen Session (nur Minecraft).
+  final String? lastOnlineAt;
   final String? serverFilter;
   final ValueChanged<String?> onServerChanged;
   final VoidCallback onSwitch;
@@ -866,6 +902,13 @@ class _PlayerCard extends StatelessWidget {
     final lastSynced = minecraft?.syncedAt ?? stats?.lastRefreshedAt;
     if (lastSynced != null) {
       parts.add('Stand: ${formatRelativeDate(lastSynced)}');
+    }
+    final lastOnline = lastOnlineAt;
+    if (lastOnline != null) {
+      parts.add(
+        'Zuletzt online: '
+        '${formatDateTimeInZone(parseApiInstant(lastOnline), timezone)}',
+      );
     }
     if (stats?.nextRefreshAt != null) {
       final next = formatTimeInZone(

@@ -297,6 +297,7 @@ class MinecraftAdvancementRankingEntry {
     this.avatarUrl,
     this.completedCount = 0,
     this.total = 0,
+    this.lastOnlineAt,
   });
 
   final int rank;
@@ -307,6 +308,9 @@ class MinecraftAdvancementRankingEntry {
   final int completedCount;
   final int total;
 
+  /// Zeitpunkt der letzten abgeschlossenen Session (serverbezogen).
+  final String? lastOnlineAt;
+
   factory MinecraftAdvancementRankingEntry.fromJson(Map<String, dynamic> json) {
     return MinecraftAdvancementRankingEntry(
       rank: (json['rank'] as num?)?.toInt() ?? 0,
@@ -316,6 +320,7 @@ class MinecraftAdvancementRankingEntry {
       avatarUrl: json['avatarUrl'] as String?,
       completedCount: (json['completedCount'] as num?)?.toInt() ?? 0,
       total: (json['total'] as num?)?.toInt() ?? 0,
+      lastOnlineAt: json['lastOnlineAt'] as String?,
     );
   }
 
