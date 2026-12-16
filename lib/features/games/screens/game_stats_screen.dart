@@ -195,15 +195,8 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
 
     final games = AppScope.of(context).games;
     try {
-      final sessionsFuture = games.minecraftPlayerSessions(
-        uuid,
-        serverId: _serverFilter,
-        limit: 3,
-      );
-      final advancementsFuture = games.minecraftPlayerAdvancements(
-        uuid,
-        serverId: _serverFilter,
-      );
+      final sessionsFuture = games.minecraftPlayerSessions(uuid, limit: 3);
+      final advancementsFuture = games.minecraftPlayerAdvancements(uuid);
       final language = AppScope.of(context).minecraftLanguage.value;
       final translationsFuture = loadMinecraftAdvancementTranslations(language);
       final sessions = await sessionsFuture;
@@ -234,9 +227,6 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
 
   void _onServerChanged(String? value) {
     setState(() => _serverFilter = value);
-    if (_isMinecraft) {
-      _loadMinecraftTelemetry();
-    }
   }
 
   void _openMinecraftSection(_MinecraftSection section) {
@@ -272,6 +262,13 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
     final currentUserId = AppScope.of(context).auth.userId;
     return (widget.userId ?? currentUserId) == currentUserId;
   }
+
+  bool get _showMinecraftFilter =>
+      _isMinecraft &&
+      _stats?.hasStats == true &&
+      (_stats?.minecraft?.serverIds.isNotEmpty ?? false) &&
+      (_minecraftSection == _MinecraftSection.overview ||
+          _minecraftSection == _MinecraftSection.stats);
 
   Future<void> _switchPlayer() async {
     final targetUserId = widget.userId ?? AppScope.of(context).auth.userId;
@@ -352,27 +349,40 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
                         physics: const AlwaysScrollableScrollPhysics(),
                         slivers: <Widget>[
                           SliverToBoxAdapter(
-                            child: _PlayerCard(
-                              displayName: _displayName,
-                              imageUrl: _imageUrl,
-                              badgeLabel: _isMinecraft
-                                  ? 'Minecraft'
-                                  : (_stats?.stats?.rank?.label ??
-                                        'Unkalibriert'),
-                              badgeIconUrl: _isMinecraft
-                                  ? null
-                                  : _stats?.stats?.rank?.iconUrl,
-                              accountIdLabel: gameAccountIdLabel(widget.game),
-                              stats: _stats,
-                              serverIds:
-                                  _stats?.minecraft?.serverIds ??
-                                  const <String>[],
-                              lastOnlineAt: _playerSessions?.latest?.endedAt,
-                              serverFilter: _serverFilter,
-                              onServerChanged: _onServerChanged,
-                              onSwitch: _switchPlayer,
-                              onCompare: _compare,
-                            ),
+                            child: _isMinecraft && inMinecraftSubpage
+                                ? _MinecraftPlayerHeader(
+                                    displayName: _displayName,
+                                    imageUrl: _imageUrl,
+                                    lastOnlineAt:
+                                        _playerSessions?.latest?.endedAt,
+                                    syncedAt:
+                                        _stats?.minecraft?.syncedAt ??
+                                        _stats?.lastRefreshedAt,
+                                    onSwitch: _switchPlayer,
+                                    onCompare: _compare,
+                                  )
+                                : _PlayerCard(
+                                    displayName: _displayName,
+                                    imageUrl: _imageUrl,
+                                    badgeLabel: _isMinecraft
+                                        ? 'Minecraft'
+                                        : (_stats?.stats?.rank?.label ??
+                                              'Unkalibriert'),
+                                    badgeIconUrl: _isMinecraft
+                                        ? null
+                                        : _stats?.stats?.rank?.iconUrl,
+                                    accountIdLabel: gameAccountIdLabel(
+                                      widget.game,
+                                    ),
+                                    stats: _stats,
+                                    lastOnlineAt:
+                                        _playerSessions?.latest?.endedAt,
+                                    onSwitch: _switchPlayer,
+                                    onCompare: _compare,
+                                  ),
+                          ),
+                          SliverToBoxAdapter(
+                            child: SizedBox(height: tokens.spaceLg),
                           ),
                           if (_error != null)
                             SliverToBoxAdapter(child: _errorState(context))
@@ -381,6 +391,16 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
                           else ...<Widget>[
                             if (!_isMinecraft)
                               SliverToBoxAdapter(child: _tabs(context)),
+                            if (_showMinecraftFilter)
+                              SliverToBoxAdapter(
+                                child: _MinecraftServerFilter(
+                                  serverIds:
+                                      _stats?.minecraft?.serverIds ??
+                                      const <String>[],
+                                  serverFilter: _serverFilter,
+                                  onChanged: _onServerChanged,
+                                ),
+                              ),
                             ..._contentSlivers(context),
                           ],
                         ],
@@ -410,7 +430,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
       onChanged: (index) => setState(() => _tab = _StatsTab.values[index]),
       padding: EdgeInsets.fromLTRB(
         tokens.spaceLg,
-        tokens.spaceLg,
+        0,
         tokens.spaceLg,
         tokens.spaceMd,
       ),
@@ -521,7 +541,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
     return <Widget>[
       SliverToBoxAdapter(
         child: DesignCard(
-          margin: EdgeInsets.all(tokens.spaceLg),
+          margin: EdgeInsets.fromLTRB(tokens.spaceLg, 0, tokens.spaceLg, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -558,7 +578,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             tokens.spaceLg,
-            tokens.spaceLg,
+            0,
             tokens.spaceLg,
             tokens.spaceSm,
           ),
@@ -682,7 +702,12 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
   Widget _errorState(BuildContext context) {
     final tokens = DesignTheme.of(context);
     return Padding(
-      padding: EdgeInsets.all(tokens.spaceLg),
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        0,
+        tokens.spaceLg,
+        tokens.spaceLg,
+      ),
       child: Column(
         children: <Widget>[
           DesignText(
@@ -717,7 +742,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
   Widget _emptyState(BuildContext context) {
     final tokens = DesignTheme.of(context);
     return DesignCard(
-      margin: EdgeInsets.all(tokens.spaceLg),
+      margin: EdgeInsets.fromLTRB(tokens.spaceLg, 0, tokens.spaceLg, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -755,6 +780,154 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
   }
 }
 
+class _MinecraftPlayerHeader extends StatelessWidget {
+  const _MinecraftPlayerHeader({
+    required this.displayName,
+    required this.imageUrl,
+    required this.lastOnlineAt,
+    required this.syncedAt,
+    required this.onSwitch,
+    this.onCompare,
+  });
+
+  final String displayName;
+  final String? imageUrl;
+  final String? lastOnlineAt;
+  final String? syncedAt;
+  final VoidCallback onSwitch;
+  final VoidCallback? onCompare;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return DesignCard(
+      child: Row(
+        children: <Widget>[
+          DesignAvatar(imageUrl: imageUrl, name: displayName, size: 44),
+          SizedBox(width: tokens.spaceMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                DesignText(
+                  displayName,
+                  style: DesignTextStyle.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                SizedBox(height: tokens.spaceXs),
+                DesignText(
+                  _activityLabel(),
+                  style: DesignTextStyle.label,
+                  color: tokens.textLow,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          SizedBox(width: tokens.spaceSm),
+          _HeaderIconAction(
+            icon: Icons.group_rounded,
+            label: 'Spieler wechseln',
+            onPressed: onSwitch,
+          ),
+          if (onCompare != null) ...<Widget>[
+            SizedBox(width: tokens.spaceXs),
+            _HeaderIconAction(
+              icon: Icons.compare_arrows_rounded,
+              label: 'Vergleichen',
+              onPressed: onCompare!,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _activityLabel() {
+    if (lastOnlineAt != null) {
+      return 'Zuletzt online: ${formatRelativeDate(lastOnlineAt!)}';
+    }
+    if (syncedAt != null) {
+      return 'Stand: ${formatRelativeDate(syncedAt!)}';
+    }
+    return 'Noch keine Aktivitätsdaten';
+  }
+}
+
+class _HeaderIconAction extends StatelessWidget {
+  const _HeaderIconAction({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        child: DesignIconButton(icon: icon, onPressed: onPressed),
+      ),
+    );
+  }
+}
+
+class _MinecraftServerFilter extends StatelessWidget {
+  const _MinecraftServerFilter({
+    required this.serverIds,
+    required this.serverFilter,
+    required this.onChanged,
+  });
+
+  final List<String> serverIds;
+  final String? serverFilter;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        0,
+        tokens.spaceLg,
+        tokens.spaceMd,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          DesignText(
+            'Server-Filter',
+            style: DesignTextStyle.label,
+            color: tokens.primary,
+          ),
+          SizedBox(height: tokens.spaceXs),
+          DesignPickerField(
+            hint: 'Server',
+            prefixIcon: Icons.dns_rounded,
+            value: serverFilter ?? '',
+            items: <DesignPickerItem>[
+              const DesignPickerItem(value: '', label: 'Global (alle Server)'),
+              for (final serverId in serverIds)
+                DesignPickerItem(value: serverId, label: serverId),
+            ],
+            onChanged: (value) => onChanged(value.isEmpty ? null : value),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PlayerCard extends StatelessWidget {
   const _PlayerCard({
     required this.displayName,
@@ -763,10 +936,7 @@ class _PlayerCard extends StatelessWidget {
     this.badgeIconUrl,
     required this.accountIdLabel,
     required this.stats,
-    this.serverIds = const <String>[],
     this.lastOnlineAt,
-    this.serverFilter,
-    required this.onServerChanged,
     required this.onSwitch,
     this.onCompare,
   });
@@ -778,13 +948,8 @@ class _PlayerCard extends StatelessWidget {
   final String accountIdLabel;
   final GameStatsResponse? stats;
 
-  /// Server des angesehenen Spielers (nur Minecraft).
-  final List<String> serverIds;
-
   /// Ende der letzten abgeschlossenen Session (nur Minecraft).
   final String? lastOnlineAt;
-  final String? serverFilter;
-  final ValueChanged<String?> onServerChanged;
   final VoidCallback onSwitch;
   final VoidCallback? onCompare;
 
@@ -844,42 +1009,45 @@ class _PlayerCard extends StatelessWidget {
             color: tokens.textLow,
           ),
           SizedBox(height: tokens.spaceLg),
-          Wrap(
-            spacing: tokens.spaceSm,
-            runSpacing: tokens.spaceSm,
-            children: <Widget>[
-              DesignButton(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stack = constraints.maxWidth < 350;
+              final switchButton = DesignButton(
                 label: 'Spieler wechseln',
                 icon: Icons.group_rounded,
                 variant: DesignButtonVariant.outlined,
+                fullWidth: true,
                 onPressed: onSwitch,
-              ),
-              if (onCompare != null)
-                DesignButton(
-                  label: 'Vergleichen',
-                  icon: Icons.compare_arrows_rounded,
-                  onPressed: onCompare,
-                ),
-            ],
+              );
+              final compareButton = onCompare == null
+                  ? null
+                  : DesignButton(
+                      label: 'Vergleichen',
+                      icon: Icons.compare_arrows_rounded,
+                      variant: DesignButtonVariant.outlined,
+                      fullWidth: true,
+                      onPressed: onCompare,
+                    );
+              if (compareButton == null) return switchButton;
+              if (stack) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    switchButton,
+                    SizedBox(height: tokens.spaceMd),
+                    compareButton,
+                  ],
+                );
+              }
+              return Row(
+                children: <Widget>[
+                  Expanded(child: switchButton),
+                  SizedBox(width: tokens.spaceSm),
+                  Expanded(child: compareButton),
+                ],
+              );
+            },
           ),
-          if (serverIds.isNotEmpty) ...<Widget>[
-            SizedBox(height: tokens.spaceMd),
-            DesignPickerField(
-              hint: 'Server',
-              prefixIcon: Icons.dns_rounded,
-              value: serverFilter ?? '',
-              items: <DesignPickerItem>[
-                const DesignPickerItem(
-                  value: '',
-                  label: 'Global (alle Server)',
-                ),
-                for (final serverId in serverIds)
-                  DesignPickerItem(value: serverId, label: serverId),
-              ],
-              onChanged: (value) =>
-                  onServerChanged(value.isEmpty ? null : value),
-            ),
-          ],
         ],
       ),
     );

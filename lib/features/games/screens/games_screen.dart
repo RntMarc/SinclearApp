@@ -12,7 +12,6 @@ import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../models/game_catalog.dart';
 import '../models/game_models.dart';
-import '../utils/game_account.dart';
 import '../utils/game_error_messages.dart';
 import '../utils/game_format.dart';
 import '../widgets/game_logo.dart';
@@ -136,42 +135,137 @@ class _GamesScreenState extends State<GamesScreen> {
     return DesignSurface(
       child: RefreshIndicator(
         onRefresh: _load,
-        child: ListView(
-          padding: EdgeInsets.only(bottom: tokens.spaceXl),
-          children: <Widget>[
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-              child: DesignText(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 700;
+            final cards = <Widget>[
+              for (final game in gameCatalog)
+                _GameOverviewCard(
+                  game: game,
+                  account: _accountFor(game.slug),
+                  stats: _stats[game.slug],
+                  onOpen: () => context.push('/karriere/${game.slug}'),
+                  onManage: () => context.push('/einstellungen/spiele'),
+                  margin: wide ? EdgeInsets.zero : null,
+                ),
+            ];
+
+            return ListView(
+              padding: EdgeInsets.only(
+                top: tokens.spaceLg,
+                bottom: tokens.spaceXl,
+              ),
+              children: <Widget>[
+                _CareerHeroCard(
+                  onManage: () => context.push('/einstellungen/spiele'),
+                ),
+                SizedBox(height: tokens.spaceLg),
+                if (wide)
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          for (
+                            var index = 0;
+                            index < cards.length;
+                            index++
+                          ) ...[
+                            if (index > 0) SizedBox(width: tokens.spaceMd),
+                            Expanded(child: cards[index]),
+                          ],
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  for (var index = 0; index < cards.length; index++) ...[
+                    if (index > 0) SizedBox(height: tokens.spaceMd),
+                    cards[index],
+                  ],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _CareerHeroCard extends StatelessWidget {
+  const _CareerHeroCard({required this.onManage});
+
+  final VoidCallback onManage;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final intro = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: tokens.primary.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(tokens.radiusMd),
+          ),
+          child: Icon(
+            Icons.emoji_events_rounded,
+            size: 26,
+            color: tokens.primary,
+          ),
+        ),
+        SizedBox(width: tokens.spaceMd),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const DesignText('Deine Spiele', style: DesignTextStyle.subtitle),
+              SizedBox(height: tokens.spaceXs),
+              DesignText(
                 'Vergleiche deine Spielstatistiken mit anderen Beyond-Nutzern. '
                 'Die Daten stammen aus den Spiel-APIs bzw. dem Minecraft-Server.',
                 style: DesignTextStyle.body,
                 color: tokens.textLow,
               ),
-            ),
-            SizedBox(height: tokens.spaceMd),
-            for (final (index, game) in gameCatalog.indexed) ...<Widget>[
-              if (index > 0) SizedBox(height: tokens.spaceMd),
-              _GameOverviewCard(
-                game: game,
-                account: _accountFor(game.slug),
-                stats: _stats[game.slug],
-                onOpen: () => context.push('/karriere/${game.slug}'),
-                onManage: () => context.push('/einstellungen/spiele'),
-              ),
             ],
-            SizedBox(height: tokens.spaceLg),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-              child: DesignButton(
-                label: 'Spiele-Accounts verwalten',
-                icon: Icons.settings_rounded,
-                variant: DesignButtonVariant.outlined,
-                fullWidth: true,
-                onPressed: () => context.push('/einstellungen/spiele'),
-              ),
-            ),
-          ],
+          ),
         ),
+      ],
+    );
+
+    return DesignCard(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 560;
+          final manageButton = DesignButton(
+            label: 'Spiele-Accounts verwalten',
+            icon: Icons.tune_rounded,
+            variant: DesignButtonVariant.outlined,
+            fullWidth: !wide,
+            onPressed: onManage,
+          );
+          if (wide) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(child: intro),
+                SizedBox(width: tokens.spaceLg),
+                manageButton,
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              intro,
+              SizedBox(height: tokens.spaceLg),
+              manageButton,
+            ],
+          );
+        },
       ),
     );
   }
@@ -184,6 +278,7 @@ class _GameOverviewCard extends StatelessWidget {
     required this.stats,
     required this.onOpen,
     required this.onManage,
+    this.margin,
   });
 
   final GameDefinition game;
@@ -191,6 +286,7 @@ class _GameOverviewCard extends StatelessWidget {
   final GameStatsResponse? stats;
   final VoidCallback onOpen;
   final VoidCallback onManage;
+  final EdgeInsetsGeometry? margin;
 
   @override
   Widget build(BuildContext context) {
@@ -209,21 +305,39 @@ class _GameOverviewCard extends StatelessWidget {
                     'Noch keine Statistiken')
               : (rank?.label ?? 'Noch keine Rangdaten'))
         : 'Nicht verknüpft';
+    final metrics = _metrics(summary, minecraft, isMinecraft);
+    final hasMetrics = linked && metrics.isNotEmpty;
+    final freshness = hasMetrics ? _freshnessLine() : null;
 
     return DesignCard(
+      margin: margin ?? EdgeInsets.symmetric(horizontal: tokens.spaceLg),
       onTap: linked ? onOpen : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              GameLogo(game: game),
+              GameLogo(game: game, size: 52),
               SizedBox(width: tokens.spaceMd),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    DesignText(game.name, style: DesignTextStyle.subtitle),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: DesignText(
+                            game.name,
+                            style: DesignTextStyle.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        SizedBox(width: tokens.spaceSm),
+                        _AccountStatus(linked: linked),
+                      ],
+                    ),
                     SizedBox(height: tokens.spaceXs),
                     DesignText(
                       subtitle,
@@ -233,58 +347,29 @@ class _GameOverviewCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (linked)
+              if (linked) ...<Widget>[
+                SizedBox(width: tokens.spaceSm),
                 Icon(Icons.chevron_right_rounded, color: tokens.textLow),
+              ],
             ],
           ),
-          if (linked && summary != null) ...<Widget>[
+          if (hasMetrics) ...<Widget>[
             SizedBox(height: tokens.spaceLg),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: _value(context, 'Spiele', '${summary.matches}'),
-                ),
-                Expanded(
-                  child: _value(
-                    context,
-                    'Winrate',
-                    '${(summary.winRate * 100).toStringAsFixed(0)} %',
-                  ),
-                ),
-                Expanded(
-                  child: _value(context, 'KDA', summary.kda.toStringAsFixed(2)),
-                ),
-              ],
-            ),
-            SizedBox(height: tokens.spaceSm),
+            _MetricStrip(metrics: metrics),
+            if (freshness != null) ...<Widget>[
+              SizedBox(height: tokens.spaceSm),
+              DesignText(
+                freshness,
+                style: DesignTextStyle.label,
+                color: tokens.textLow,
+              ),
+            ],
+          ] else if (linked && stats?.hasStats != true) ...<Widget>[
+            SizedBox(height: tokens.spaceMd),
             DesignText(
-              _syncLine(stats, AppScope.of(context).timeZones.effective),
-              style: DesignTextStyle.label,
-              color: tokens.textLow,
-            ),
-          ],
-          if (linked && minecraft != null) ...<Widget>[
-            SizedBox(height: tokens.spaceLg),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: _value(
-                    context,
-                    'Spielzeit',
-                    formatTicksAsDuration(minecraft.playTimeTicks),
-                  ),
-                ),
-                Expanded(
-                  child: _value(context, 'Tode', formatInt(minecraft.deaths)),
-                ),
-                Expanded(
-                  child: _value(context, 'Mobs', formatInt(minecraft.mobKills)),
-                ),
-              ],
-            ),
-            SizedBox(height: tokens.spaceSm),
-            DesignText(
-              _syncLine(stats, AppScope.of(context).timeZones.effective),
+              isMinecraft
+                  ? 'Die Statistiken erscheinen, sobald der Server Daten sendet.'
+                  : 'Die Statistiken erscheinen nach der nächsten Synchronisierung.',
               style: DesignTextStyle.label,
               color: tokens.textLow,
             ),
@@ -294,16 +379,8 @@ class _GameOverviewCard extends StatelessWidget {
             DesignButton(
               label: '${game.name} verknüpfen',
               icon: Icons.add_link_rounded,
+              fullWidth: true,
               onPressed: onManage,
-            ),
-          ] else if (stats?.hasStats != true) ...<Widget>[
-            SizedBox(height: tokens.spaceSm),
-            DesignText(
-              isMinecraft
-                  ? 'Die Statistiken erscheinen, sobald der Server Daten sendet.'
-                  : 'Die Statistiken erscheinen nach der nächsten Synchronisierung.',
-              style: DesignTextStyle.label,
-              color: tokens.textLow,
             ),
           ],
         ],
@@ -311,36 +388,118 @@ class _GameOverviewCard extends StatelessWidget {
     );
   }
 
-  Widget _value(BuildContext context, String label, String value) {
-    final tokens = DesignTheme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        DesignText(
-          value,
-          style: DesignTextStyle.subtitle,
-          color: tokens.textHigh,
+  List<({String label, String value})> _metrics(
+    GameSummary? summary,
+    MinecraftStats? minecraft,
+    bool isMinecraft,
+  ) {
+    if (account == null) return const <({String label, String value})>[];
+    if (isMinecraft) {
+      if (minecraft == null) return const <({String label, String value})>[];
+      return <({String label, String value})>[
+        (
+          label: 'Spielzeit',
+          value: formatTicksAsDuration(minecraft.playTimeTicks),
         ),
-        DesignText(label, style: DesignTextStyle.label, color: tokens.textLow),
+        (label: 'Tode', value: formatInt(minecraft.deaths)),
+        (label: 'Mobs', value: formatInt(minecraft.mobKills)),
+      ];
+    }
+    if (summary == null) return const <({String label, String value})>[];
+    return <({String label, String value})>[
+      (label: 'Spiele', value: '${summary.matches}'),
+      (
+        label: 'Winrate',
+        value: '${(summary.winRate * 100).toStringAsFixed(0)} %',
+      ),
+      (label: 'KDA', value: summary.kda.toStringAsFixed(2)),
+    ];
+  }
+
+  String? _freshnessLine() {
+    final lastSynced =
+        stats?.minecraft?.syncedAt ??
+        stats?.lastRefreshedAt ??
+        account?.lastSyncedAt;
+    if (lastSynced == null) return null;
+    return 'Stand: ${formatRelativeDate(lastSynced)}';
+  }
+}
+
+class _AccountStatus extends StatelessWidget {
+  const _AccountStatus({required this.linked});
+
+  final bool linked;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final color = linked ? tokens.success : tokens.textLow;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Icon(
+          linked ? Icons.check_circle_rounded : Icons.link_off_rounded,
+          size: 16,
+          color: color,
+        ),
+        SizedBox(width: tokens.spaceXs),
+        DesignText(
+          linked ? 'Verknüpft' : 'Nicht verknüpft',
+          style: DesignTextStyle.label,
+          color: color,
+        ),
       ],
     );
   }
+}
 
-  String _syncLine(GameStatsResponse? stats, String timeZone) {
-    final parts = <String>[
-      '${gameAccountIdLabel(game.slug)} ${account!.accountId}',
-    ];
-    final lastSynced = stats?.minecraft?.syncedAt ?? account!.lastSyncedAt;
-    if (lastSynced != null) {
-      parts.add('synchronisiert ${formatRelativeDate(lastSynced)}');
-    }
-    if (stats?.nextRefreshAt != null) {
-      final next = formatTimeInZone(
-        parseApiInstant(stats!.nextRefreshAt!),
-        timeZone,
-      );
-      parts.add('nächste Aktualisierung $next');
-    }
-    return parts.join(' · ');
+class _MetricStrip extends StatelessWidget {
+  const _MetricStrip({required this.metrics});
+
+  final List<({String label, String value})> metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: tokens.spaceMd,
+        vertical: tokens.spaceMd,
+      ),
+      decoration: BoxDecoration(
+        color: tokens.surfaceVariant.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(tokens.radiusMd),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          for (var index = 0; index < metrics.length; index++) ...[
+            if (index > 0)
+              Container(width: 1, height: 38, color: tokens.divider),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(left: index == 0 ? 0 : tokens.spaceSm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    DesignText(
+                      metrics[index].value,
+                      style: DesignTextStyle.subtitle,
+                      color: tokens.textHigh,
+                    ),
+                    DesignText(
+                      metrics[index].label,
+                      style: DesignTextStyle.label,
+                      color: tokens.textLow,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

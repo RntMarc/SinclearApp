@@ -149,4 +149,52 @@ void main() {
       );
     }
   });
+
+  testWidgets(
+    'Minecraft-Hub ordnet Karten auf breiten Screens im 2x2-Raster an',
+    (tester) async {
+      tester.view.physicalSize = const Size(900, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        _wrap(
+          MinecraftHubTab(
+            data: _stats(),
+            timezone: 'Europe/Berlin',
+            sessions: const [],
+            advancements: null,
+            translations: const <String, String>{},
+            onOpenSessions: () {},
+            onOpenAchievements: () {},
+            onOpenStats: () {},
+            onOpenServers: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final titles = <String>['Sessions', 'Erfolge', 'Statistiken', 'Server'];
+      final rects = [
+        for (final title in titles)
+          tester.getRect(
+            find
+                .ancestor(
+                  of: find.text(title),
+                  matching: find.byType(DesignCard),
+                )
+                .first,
+          ),
+      ];
+      expect(rects[0].top, closeTo(rects[1].top, 0.5));
+      expect(rects[2].top, closeTo(rects[3].top, 0.5));
+      expect(rects[1].bottom, closeTo(rects[0].bottom, 0.5));
+      expect(rects[3].bottom, closeTo(rects[2].bottom, 0.5));
+      expect(rects[2].left, closeTo(rects[0].left, 0.5));
+      expect(rects[3].left, closeTo(rects[1].left, 0.5));
+      expect(rects[1].left - rects[0].right, greaterThanOrEqualTo(12));
+      expect(rects[2].top - rects[0].bottom, greaterThanOrEqualTo(12));
+    },
+  );
 }

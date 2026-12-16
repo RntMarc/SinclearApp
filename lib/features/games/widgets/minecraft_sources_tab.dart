@@ -130,7 +130,12 @@ class _MinecraftSourcesTabState extends State<MinecraftSourcesTab>
     final tokens = DesignTheme.of(context);
     if (widget.data.sources.isEmpty) {
       return Padding(
-        padding: EdgeInsets.all(tokens.spaceLg),
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          0,
+          tokens.spaceLg,
+          tokens.spaceLg,
+        ),
         child: DesignCard(
           margin: EdgeInsets.zero,
           child: DesignText(

@@ -28,14 +28,24 @@ class MinecraftSessionsView extends StatelessWidget {
     final tokens = DesignTheme.of(context);
     if (isLoading) {
       return Padding(
-        padding: EdgeInsets.all(tokens.spaceLg),
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          0,
+          tokens.spaceLg,
+          tokens.spaceLg,
+        ),
         child: Center(child: CircularProgressIndicator(color: tokens.primary)),
       );
     }
 
     if (sessions.isEmpty) {
       return Padding(
-        padding: EdgeInsets.all(tokens.spaceLg),
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          0,
+          tokens.spaceLg,
+          tokens.spaceLg,
+        ),
         child: DesignCard(
           margin: EdgeInsets.zero,
           child: DesignText(
@@ -55,7 +65,7 @@ class MinecraftSessionsView extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(
             tokens.spaceLg,
-            tokens.spaceMd,
+            0,
             tokens.spaceLg,
             tokens.spaceMd,
           ),

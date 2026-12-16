@@ -725,23 +725,36 @@ Icon-Fallback), `GameResultBadge` (`widgets/game_result_badge.dart`, mappt
 Die Spieler-Auswahl (`player_picker_sheet.dart`) komponiert
 `showDesignSheet` + `DesignTextField` + `DesignListTile` + `DesignAvatar`.
 
+Der Karriere-Screen (`GamesScreen`) bündelt den Erklärungstext in einer
+Hero-Karte mit dem Button **Spiele-Accounts verwalten**; die Spielkarten stehen
+auf breiten Screens nebeneinander und zeigen statt UUID/Refresh-Details nur
+Status, Kennzahlen und Datenstand.
+
 Deadlock nutzt `DesignTabBar` mit **Übersicht | Helden | Matches** – die
 Sortier-Chips im Helden-Tab bleiben `DesignChip`s, damit Tabs und Filter
 visuell unterscheidbar sind. Minecraft nutzt stattdessen einen Hub
 (`MinecraftHubTab`) mit vier anklickbaren `DesignCard`-Karten für
-**Sessions | Erfolge | Statistiken | Server**; die Karten öffnen Unterseiten
-mit `DesignSubpageHeader` (Titel `Minecraft · <Bereich>`), die Zurück-Navigation
-führt in die Übersicht zurück. Die Erfolge-Unterseite (`MinecraftAchievementsView`)
-zeigt Filter-Chips, Fortschritt und die Advancement-Liste, wobei Titel und
-Beschreibungen standardmäßig deutsch sind und in den Einstellungen
-(nur für Minecraft) auf Englisch umgestellt werden können. Verborgene Erfolge
-werden im Spoiler-Modus (Standard) in der Enchantment-Schrift dargestellt und
-lassen sich per Tap aufdecken. Die Sessions-Unterseite (`MinecraftSessionsView`)
-zeigt die neuesten abgeschlossenen Sessions inklusive „Zuletzt online“.
-Name und Avatar in der Spieler-Infobox kommen
-aus dem verknüpften Spiele-Account (`/user/{userId}/games`), nicht aus dem
-Beyond-Profil. Die Top-Helden der Deadlock-Übersicht sind nach gespielter Zeit
-sortiert und öffnen beim Tipp den Helden-Tab.
+**Sessions | Erfolge | Statistiken | Server**. Mobil stehen sie untereinander,
+ab 560 px Inhaltsbreite bilden sie ein 2×2-Raster mit `spaceMd`-Abstand und
+gleich hohen Karten je Zeile. Die Karten öffnen Unterseiten mit
+`DesignSubpageHeader` (Titel `Minecraft · <Bereich>`), die Zurück-Navigation
+führt in die Übersicht zurück. Die Minecraft-Übersicht behält die
+ausführliche Spieler-Karte (Badge, UUID, Weltenzahl, Datenstand, zuletzt online,
+nächste Aktualisierung); alle Unterseiten nutzen dagegen einen kompakten
+Spieler-Kopf mit Avatar, Name und einem knappen Aktualitäts-Hinweis sowie
+Icon-Aktionen für **Spieler wechseln** und **Vergleichen**. Die
+Erfolge-Unterseite (`MinecraftAchievementsView`) zeigt Filter-Chips, Fortschritt
+und die Advancement-Liste, wobei Titel und Beschreibungen standardmäßig deutsch
+sind und unter *Einstellungen → Spiele* (zusammen mit dem Minecraft-Account)
+auf Englisch umgestellt werden können. Dort liegen auch die
+Minecraft-Geheimnisse (Spoiler-Modus). Verborgene Erfolge werden im
+Spoiler-Modus (Standard) in der Enchantment-Schrift dargestellt und lassen sich
+per Tap aufdecken. Die Sessions-Unterseite (`MinecraftSessionsView`) zeigt die
+neuesten abgeschlossenen Sessions inklusive „Zuletzt online“. Name und Avatar in
+der Spieler-Infobox kommen aus dem verknüpften Spiele-Account
+(`/user/{userId}/games`), nicht aus dem Beyond-Profil. Die Top-Helden der
+Deadlock-Übersicht sind nach gespielter Zeit sortiert und öffnen beim Tipp den
+Helden-Tab.
 
 Helden- und Rang-Bilder kommen als URLs aus der API (Deadlock-Assets); fehlen
 sie, greift der Client auf `Held #id` bzw. die lokale Rang-Tabelle zurück.
@@ -750,8 +763,13 @@ aggregiert sie, der Server-Tab zeigt die Quellen einzeln und der
 Statistiken-Tab listet alle Zähler durchsuchbar und lazy (`SliverList`) –
 umschaltbar über `DesignChip`s zwischen **Gruppiert | Name | Wert ↓ | Wert ↑**
 (bei globaler Sortierung steht die Kategorie als Unterzeile).
-Ein `DesignPickerField` neben den Spieler-Aktionen filtert Übersicht und
-Statistiken auf einen Server (Standard: Global). Jede Server-Karte öffnet
+Ein eigenständiger, beschrifteter `DesignPickerField`-Filter (`Server-Filter`)
+am Anfang des Inhalts filtert ausschließlich Übersicht und Statistiken auf einen
+Server (Standard: Global). Sessions und Erfolge werden immer global geladen;
+auf der Server-Unterseite gibt es keinen wirkungslosen Filter. Der Abstand
+zwischen Spieler-Kopf und erstem Inhaltsblock beträgt zentral `spaceLg`, damit
+auch die Serverliste auf der Server-Unterseite sauber anschließt. Jede
+Server-Karte öffnet
 `/karriere/minecraft/server/{serverId}` mit den über alle getrackten Spieler
 summierten Zählern und der Rangliste (auch unverknüpfte Spieler, Daten aus
 `GET /minecraft/sources`). Die Ranglisten (Spielzeit und Erfolge) zeigen
@@ -776,4 +794,14 @@ Deadlock akzeptiert SteamID3/SteamID64, Minecraft eine UUID (mit/ohne
 Bindestriche) oder einen Mojang-Username. Die jeweilige Bezeichnung
 („Steam-ID“/„UUID“) kommt aus `gameAccountIdLabel`. Logos liegen unter
 `assets/games/deadlock.png` und `assets/games/minecraft.png`.
+
+Die Einstellungen sind in folgende Gruppen gegliedert: **Profil & Konto**
+(Profil bearbeiten, Social Media, Kontaktmöglichkeiten, E-Mail ändern),
+**Erscheinungsbild** (Design, Modus, Grain), **Präferenzen**
+(Benachrichtigungen, Karten-App, Bildqualität, Zeitzone, Standort teilen),
+**Verknüpfte Konten** (Spiele, Discord), **Integrationen & Tokens**
+(Kalender/DAV, MCP, LaMetric), **Support** (Feedback, Mod-Anfragen, Admin) und
+**App** (Version, Update, API-Instanz). Einzelne Menüpunkte bilden keine eigene
+Kategorie; das Erscheinungsbild bleibt als Karte mit mehreren Steuerelementen
+eine eigene Gruppe.
 

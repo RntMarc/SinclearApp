@@ -28,7 +28,6 @@ import '../models/api_environment.dart';
 import '../models/notification_preference.dart';
 import '../models/map_app_preference.dart';
 import '../models/media_quality_preference.dart';
-import '../models/minecraft_preferences.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -54,96 +53,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _hasLoaded = true;
       _load();
     }
-  }
-
-  Future<void> _selectMinecraftLanguage() async {
-    final scope = AppScope.of(context);
-    final current = scope.minecraftLanguage.value;
-    final selected = await showDesignSheet<MinecraftLanguage>(
-      context: context,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const DesignText('Minecraft-Sprache', style: DesignTextStyle.title),
-            const SizedBox(height: 8),
-            const DesignText(
-              'Gilt nur für Titel und Beschreibungen der Minecraft-Erfolge. '
-              'Die Sprache der übrigen App bleibt unverändert.',
-              style: DesignTextStyle.body,
-            ),
-            const SizedBox(height: 16),
-            for (final language in MinecraftLanguage.values)
-              DesignListTile(
-                leading: Icon(
-                  current == language
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_unchecked_rounded,
-                ),
-                title: language.label,
-                subtitle: language.description,
-                onTap: () => Navigator.pop(context, language),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (selected == null || !mounted) return;
-    AppScope.of(context).minecraftLanguage.value = selected;
-  }
-
-  Future<void> _selectMinecraftHiddenAdvancements() async {
-    final scope = AppScope.of(context);
-    final current = scope.minecraftHiddenAdvancements.value;
-    final selected = await showDesignSheet<bool>(
-      context: context,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const DesignText(
-              'Minecraft-Geheimnisse',
-              style: DesignTextStyle.title,
-            ),
-            const SizedBox(height: 8),
-            const DesignText(
-              'Versteckte Erfolge werden in der Verzauberungsschrift '
-              'dargestellt und lassen sich durch Antippen aufdecken. Die '
-              'Einstellung gilt nur für Minecraft.',
-              style: DesignTextStyle.body,
-            ),
-            const SizedBox(height: 16),
-            DesignListTile(
-              leading: Icon(
-                current
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_unchecked_rounded,
-              ),
-              title: 'Versteckt (Spoiler-Schrift)',
-              subtitle: 'Beim Antippen werden Titel und Beschreibung sichtbar',
-              onTap: () => Navigator.pop(context, true),
-            ),
-            DesignListTile(
-              leading: Icon(
-                !current
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_unchecked_rounded,
-              ),
-              title: 'Sichtbar',
-              subtitle:
-                  'Verborgene Erfolge sofort in normaler Schrift anzeigen',
-              onTap: () => Navigator.pop(context, false),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (selected == null || !mounted) return;
-    AppScope.of(context).minecraftHiddenAdvancements.value = selected;
   }
 
   Future<void> _load() async {
@@ -252,15 +161,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                 const DesignDivider(),
 
-                // Profile section
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: DesignText(
-                    'Profil',
-                    style: DesignTextStyle.label,
-                    color: tokens.primary,
-                  ),
-                ),
+                // Profile & account section
+                const _SectionLabel('Profil & Konto'),
                 DesignCard.list(
                   children: [
                     DesignListTile(
@@ -279,69 +181,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: () => context.push('/einstellungen/social'),
                     ),
                     DesignListTile(
-                      leading: const Icon(Icons.sports_esports_rounded),
-                      title: 'Spiele',
-                      subtitle: 'Steam-ID verknüpfen und Statistiken ansehen',
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => context.push('/einstellungen/spiele'),
-                    ),
-                    const DesignDivider(),
-                    ListenableBuilder(
-                      listenable: AppScope.of(context).minecraftLanguage,
-                      builder: (context, _) {
-                        final language = AppScope.of(
-                          context,
-                        ).minecraftLanguage.value;
-                        return DesignListTile(
-                          leading: const Icon(Icons.translate_rounded),
-                          title: 'Minecraft-Sprache',
-                          subtitle: '${language.label} · nur für Minecraft',
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: _selectMinecraftLanguage,
-                        );
-                      },
-                    ),
-                    ListenableBuilder(
-                      listenable: AppScope.of(
-                        context,
-                      ).minecraftHiddenAdvancements,
-                      builder: (context, _) {
-                        final hidden = AppScope.of(
-                          context,
-                        ).minecraftHiddenAdvancements.value;
-                        return DesignListTile(
-                          leading: Icon(
-                            hidden
-                                ? Icons.visibility_off_rounded
-                                : Icons.visibility_rounded,
-                          ),
-                          title: 'Minecraft-Geheimnisse',
-                          subtitle:
-                              '${hidden ? 'Versteckt' : 'Sichtbar'} · nur für Minecraft',
-                          trailing: const Icon(Icons.chevron_right_rounded),
-                          onTap: _selectMinecraftHiddenAdvancements,
-                        );
-                      },
-                    ),
-                    DesignListTile(
                       leading: const Icon(Icons.chat_rounded),
                       title: 'Kontaktmöglichkeiten',
                       subtitle: _contactSummary(user.contact),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => context.push('/einstellungen/kontakt'),
                     ),
+                    const DesignDivider(),
+                    DesignListTile(
+                      leading: const Icon(Icons.email_rounded),
+                      title: 'E-Mail ändern',
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => context.push('/einstellungen/email'),
+                    ),
                   ],
                 ),
 
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: DesignText(
-                    'Erscheinungsbild',
-                    style: DesignTextStyle.label,
-                    color: tokens.primary,
-                  ),
-                ),
+                SizedBox(height: tokens.spaceSm),
+
+                // Appearance section
+                const _SectionLabel('Erscheinungsbild'),
                 DesignCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -401,17 +260,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
 
-                // Notification section
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: DesignText(
-                    'Benachrichtigungen',
-                    style: DesignTextStyle.label,
-                    color: tokens.primary,
-                  ),
-                ),
+                SizedBox(height: tokens.spaceSm),
+
+                // Preferences section
+                const _SectionLabel('Präferenzen'),
                 DesignCard.list(
                   children: [
                     DesignListTile(
@@ -424,21 +277,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: () =>
                           context.push('/einstellungen/benachrichtigungen'),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                // Map app section
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: DesignText(
-                    'Karten',
-                    style: DesignTextStyle.label,
-                    color: tokens.primary,
-                  ),
-                ),
-                DesignCard.list(
-                  children: [
                     ListenableBuilder(
                       listenable: AppScope.of(context).mapApp,
                       builder: (context, _) {
@@ -452,21 +290,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         );
                       },
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                // Media quality section
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: DesignText(
-                    'Daten & Medien',
-                    style: DesignTextStyle.label,
-                    color: tokens.primary,
-                  ),
-                ),
-                DesignCard.list(
-                  children: [
                     ListenableBuilder(
                       listenable: AppScope.of(context).mediaQuality,
                       builder: (context, _) {
@@ -480,21 +303,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         );
                       },
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                // Time zone section
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: DesignText(
-                    'Zeit',
-                    style: DesignTextStyle.label,
-                    color: tokens.primary,
-                  ),
-                ),
-                DesignCard.list(
-                  children: [
                     DesignListTile(
                       leading: const Icon(Icons.public_rounded),
                       title: 'Zeitzone',
@@ -502,21 +310,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => context.push('/einstellungen/zeitzone'),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                // Location sharing section
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: DesignText(
-                    'Standort',
-                    style: DesignTextStyle.label,
-                    color: tokens.primary,
-                  ),
-                ),
-                DesignCard.list(
-                  children: [
                     DesignListTile(
                       leading: const Icon(Icons.location_on_rounded),
                       title: 'Standort teilen',
@@ -526,24 +319,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
 
-                // Account section
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: DesignText(
-                    'Konto',
-                    style: DesignTextStyle.label,
-                    color: tokens.primary,
-                  ),
-                ),
+                SizedBox(height: tokens.spaceSm),
+
+                // Linked accounts section
+                const _SectionLabel('Verknüpfte Konten'),
                 DesignCard.list(
                   children: [
                     DesignListTile(
-                      leading: const Icon(Icons.email_rounded),
-                      title: 'E-Mail ändern',
+                      leading: const Icon(Icons.sports_esports_rounded),
+                      title: 'Spiele',
+                      subtitle: 'Spiele-Accounts und Minecraft-Einstellungen',
                       trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => context.push('/einstellungen/email'),
+                      onTap: () => context.push('/einstellungen/spiele'),
                     ),
                     DesignListTile(
                       leading: const Icon(Icons.headset_mic_rounded),
@@ -554,20 +342,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => context.push('/einstellungen/discord'),
                     ),
-                    const DesignDivider(),
-                    DesignListTile(
-                      leading: const Icon(Icons.smart_toy_rounded),
-                      title: 'Künstliche Dummheit (MCP)',
-                      subtitle: 'Keys und Endpunkt für den MCP-Server',
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => context.push('/einstellungen/mcp'),
-                    ),
+                  ],
+                ),
+
+                SizedBox(height: tokens.spaceSm),
+
+                // Integrations & tokens section
+                const _SectionLabel('Integrationen & Tokens'),
+                DesignCard.list(
+                  children: [
                     DesignListTile(
                       leading: const Icon(Icons.calendar_month_rounded),
                       title: 'Kalender-Anbindung',
                       subtitle: 'CalDAV- und CardDAV-Synchronisation',
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => context.push('/einstellungen/dav'),
+                    ),
+                    DesignListTile(
+                      leading: const Icon(Icons.smart_toy_rounded),
+                      title: 'Künstliche Dummheit (MCP)',
+                      subtitle: 'Keys und Endpunkt für den MCP-Server',
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => context.push('/einstellungen/mcp'),
                     ),
                     DesignListTile(
                       leading: const Icon(Icons.access_time_rounded),
@@ -579,17 +375,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
 
-                const SizedBox(height: 8),
+                SizedBox(height: tokens.spaceSm),
 
-                // Feedback & support section
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: DesignText(
-                    'Feedback & Support',
-                    style: DesignTextStyle.label,
-                    color: tokens.primary,
-                  ),
-                ),
+                // Support section
+                const _SectionLabel('Support'),
                 DesignCard.list(
                   children: [
                     DesignListTile(
@@ -632,23 +421,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         onTap: () => context.push('/admin'),
                       ),
-                    const DesignListTile(
-                      leading: Icon(Icons.history_rounded),
-                      title: 'Changelog',
-                      subtitle: 'Bald verfügbar',
-                    ),
                   ],
                 ),
 
+                SizedBox(height: tokens.spaceSm),
+
                 // App section
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: DesignText(
-                    'App',
-                    style: DesignTextStyle.label,
-                    color: tokens.primary,
-                  ),
-                ),
+                const _SectionLabel('App'),
                 DesignCard.list(
                   children: [
                     DesignListTile(
@@ -946,6 +725,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
       developer.log('Settings: install error: $e');
       dialog.setError('Download fehlgeschlagen: $e');
     }
+  }
+}
+
+/// Section heading with consistent token spacing above the following card.
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        tokens.spaceMd,
+        tokens.spaceLg,
+        tokens.spaceXs,
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: DesignText(
+          title,
+          style: DesignTextStyle.label,
+          color: tokens.primary,
+        ),
+      ),
+    );
   }
 }
 

@@ -67,35 +67,38 @@ class MinecraftHubTab extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SizedBox(height: tokens.spaceMd),
-        _HubCard(
-          icon: Icons.history_rounded,
-          title: 'Sessions',
-          summary: sessionsSummary,
-          onTap: onOpenSessions,
-        ),
-        SizedBox(height: tokens.spaceMd),
-        _HubCard(
-          icon: Icons.emoji_events_rounded,
-          title: 'Erfolge',
-          summary: advancementSummary,
-          onTap: onOpenAchievements,
-        ),
-        SizedBox(height: tokens.spaceMd),
-        _HubCard(
-          icon: Icons.insights_rounded,
-          title: 'Statistiken',
-          summary:
-              '${formatTicksAsDuration(data.playTimeTicks)} Spielzeit · '
-              '${formatInt(data.mobKills)} Mobs · ${formatInt(data.deaths)} Tode',
-          onTap: onOpenStats,
-        ),
-        SizedBox(height: tokens.spaceMd),
-        _HubCard(
-          icon: Icons.dns_rounded,
-          title: 'Server',
-          summary: serverSummary,
-          onTap: onOpenServers,
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+          child: _HubGrid(
+            cards: <Widget>[
+              _HubCard(
+                icon: Icons.history_rounded,
+                title: 'Sessions',
+                summary: sessionsSummary,
+                onTap: onOpenSessions,
+              ),
+              _HubCard(
+                icon: Icons.emoji_events_rounded,
+                title: 'Erfolge',
+                summary: advancementSummary,
+                onTap: onOpenAchievements,
+              ),
+              _HubCard(
+                icon: Icons.insights_rounded,
+                title: 'Statistiken',
+                summary:
+                    '${formatTicksAsDuration(data.playTimeTicks)} Spielzeit · '
+                    '${formatInt(data.mobKills)} Mobs · ${formatInt(data.deaths)} Tode',
+                onTap: onOpenStats,
+              ),
+              _HubCard(
+                icon: Icons.dns_rounded,
+                title: 'Server',
+                summary: serverSummary,
+                onTap: onOpenServers,
+              ),
+            ],
+          ),
         ),
         SizedBox(height: tokens.spaceLg),
         MinecraftOverviewTab(
@@ -104,6 +107,54 @@ class MinecraftHubTab extends StatelessWidget {
           footerLabel: footerLabel,
         ),
       ],
+    );
+  }
+}
+
+class _HubGrid extends StatelessWidget {
+  const _HubGrid({required this.cards});
+
+  final List<Widget> cards;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 560) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              for (var index = 0; index < cards.length; index++) ...<Widget>[
+                if (index > 0) SizedBox(height: tokens.spaceMd),
+                cards[index],
+              ],
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (var start = 0; start < cards.length; start += 2) ...<Widget>[
+              if (start > 0) SizedBox(height: tokens.spaceMd),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Expanded(child: cards[start]),
+                    SizedBox(width: tokens.spaceMd),
+                    Expanded(
+                      child: start + 1 < cards.length
+                          ? cards[start + 1]
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -125,6 +176,7 @@ class _HubCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     return DesignCard(
+      margin: EdgeInsets.zero,
       onTap: onTap,
       child: Row(
         children: <Widget>[

@@ -45,7 +45,12 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
     final tokens = DesignTheme.of(context);
     if (widget.isLoading) {
       return Padding(
-        padding: EdgeInsets.all(tokens.spaceLg),
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          0,
+          tokens.spaceLg,
+          tokens.spaceLg,
+        ),
         child: Center(child: CircularProgressIndicator(color: tokens.primary)),
       );
     }
@@ -54,7 +59,12 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
     final advancements = data?.advancements ?? const <MinecraftAdvancement>[];
     if (advancements.isEmpty) {
       return Padding(
-        padding: EdgeInsets.all(tokens.spaceLg),
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          0,
+          tokens.spaceLg,
+          tokens.spaceLg,
+        ),
         child: DesignCard(
           margin: EdgeInsets.zero,
           child: DesignText(
@@ -101,7 +111,12 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Padding(
-          padding: EdgeInsets.all(tokens.spaceLg),
+          padding: EdgeInsets.fromLTRB(
+            tokens.spaceLg,
+            0,
+            tokens.spaceLg,
+            tokens.spaceLg,
+          ),
           child: DesignCard(
             margin: EdgeInsets.zero,
             child: Column(

@@ -7,6 +7,7 @@ import '../../../core/di/app_scope.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -16,6 +17,7 @@ import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
+import '../../settings/models/minecraft_preferences.dart';
 import '../models/game_catalog.dart';
 import '../models/game_models.dart';
 import '../utils/game_account.dart';
@@ -77,6 +79,141 @@ class _ManageGamesScreenState extends State<ManageGamesScreen> {
       if (account.game == game) return account;
     }
     return null;
+  }
+
+  Future<void> _selectMinecraftLanguage() async {
+    final tokens = DesignTheme.of(context);
+    final current = AppScope.of(context).minecraftLanguage.value;
+    final selected = await showDesignSheet<MinecraftLanguage>(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const DesignText(
+            'Minecraft-Sprache',
+            style: DesignTextStyle.subtitle,
+          ),
+          SizedBox(height: tokens.spaceXs),
+          DesignText(
+            'Gilt nur für Titel und Beschreibungen der Minecraft-Erfolge. '
+            'Die Sprache der übrigen App bleibt unverändert.',
+            style: DesignTextStyle.body,
+            color: tokens.textLow,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          for (final language in MinecraftLanguage.values)
+            DesignListTile(
+              leading: Icon(
+                current == language
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                color: current == language ? tokens.primary : tokens.textLow,
+              ),
+              title: language.label,
+              subtitle: language.description,
+              padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+              onTap: () => Navigator.pop(context, language),
+            ),
+        ],
+      ),
+    );
+    if (selected == null || !mounted) return;
+    AppScope.of(context).minecraftLanguage.value = selected;
+  }
+
+  Future<void> _selectMinecraftHiddenAdvancements() async {
+    final tokens = DesignTheme.of(context);
+    final current = AppScope.of(context).minecraftHiddenAdvancements.value;
+    final selected = await showDesignSheet<bool>(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const DesignText(
+            'Minecraft-Geheimnisse',
+            style: DesignTextStyle.subtitle,
+          ),
+          SizedBox(height: tokens.spaceXs),
+          DesignText(
+            'Versteckte Erfolge werden in der Verzauberungsschrift '
+            'dargestellt und lassen sich durch Antippen aufdecken. Die '
+            'Einstellung gilt nur für Minecraft.',
+            style: DesignTextStyle.body,
+            color: tokens.textLow,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          DesignListTile(
+            leading: Icon(
+              current
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: current ? tokens.primary : tokens.textLow,
+            ),
+            title: 'Versteckt (Spoiler-Schrift)',
+            subtitle: 'Beim Antippen werden Titel und Beschreibung sichtbar',
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+            onTap: () => Navigator.pop(context, true),
+          ),
+          DesignListTile(
+            leading: Icon(
+              !current
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: !current ? tokens.primary : tokens.textLow,
+            ),
+            title: 'Sichtbar',
+            subtitle: 'Verborgene Erfolge sofort in normaler Schrift anzeigen',
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+            onTap: () => Navigator.pop(context, false),
+          ),
+        ],
+      ),
+    );
+    if (selected == null || !mounted) return;
+    AppScope.of(context).minecraftHiddenAdvancements.value = selected;
+  }
+
+  List<Widget> _minecraftSettings(BuildContext context) {
+    final scope = AppScope.of(context);
+    return [
+      ListenableBuilder(
+        listenable: scope.minecraftLanguage,
+        builder: (context, _) {
+          final language = scope.minecraftLanguage.value;
+          return DesignListTile(
+            leading: const Icon(Icons.translate_rounded),
+            title: 'Minecraft-Sprache',
+            subtitle: '${language.label} · nur für Minecraft',
+            trailing: const Icon(Icons.chevron_right_rounded),
+            padding: EdgeInsets.symmetric(
+              vertical: DesignTheme.of(context).spaceSm,
+            ),
+            onTap: _selectMinecraftLanguage,
+          );
+        },
+      ),
+      ListenableBuilder(
+        listenable: scope.minecraftHiddenAdvancements,
+        builder: (context, _) {
+          final hidden = scope.minecraftHiddenAdvancements.value;
+          return DesignListTile(
+            leading: Icon(
+              hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+            ),
+            title: 'Minecraft-Geheimnisse',
+            subtitle:
+                '${hidden ? 'Versteckt' : 'Sichtbar'} · nur für Minecraft',
+            trailing: const Icon(Icons.chevron_right_rounded),
+            padding: EdgeInsets.symmetric(
+              vertical: DesignTheme.of(context).spaceSm,
+            ),
+            onTap: _selectMinecraftHiddenAdvancements,
+          );
+        },
+      ),
+    ];
   }
 
   Future<void> _link(GameDefinition game) async {
@@ -179,6 +316,9 @@ class _ManageGamesScreenState extends State<ManageGamesScreen> {
                             onLink: () => _link(game),
                             onUnlink: () =>
                                 _unlink(game, _accountFor(game.slug)!),
+                            settings: game.slug == 'minecraft'
+                                ? _minecraftSettings(context)
+                                : const <Widget>[],
                           ),
                         ],
                       ],
@@ -197,12 +337,14 @@ class _GameAccountCard extends StatelessWidget {
     required this.account,
     required this.onLink,
     required this.onUnlink,
+    this.settings = const <Widget>[],
   });
 
   final GameDefinition game;
   final GameAccount? account;
   final VoidCallback onLink;
   final VoidCallback onUnlink;
+  final List<Widget> settings;
 
   @override
   Widget build(BuildContext context) {
@@ -273,6 +415,12 @@ class _GameAccountCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (settings.isNotEmpty) ...<Widget>[
+            SizedBox(height: tokens.spaceLg),
+            const DesignDivider(),
+            SizedBox(height: tokens.spaceSm),
+            ...settings,
+          ],
         ],
       ),
     );
