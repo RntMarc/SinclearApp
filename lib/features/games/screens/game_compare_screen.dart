@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_comparison_table.dart';
+import '../../../design/widgets/composite/design_picker_field.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -32,11 +33,15 @@ class GameCompareScreen extends StatefulWidget {
   const GameCompareScreen({
     required this.game,
     required this.userIds,
+    this.initialServerId,
+    this.initialWorld,
     super.key,
   });
 
   final String game;
   final List<String> userIds;
+  final String? initialServerId;
+  final String? initialWorld;
 
   @override
   State<GameCompareScreen> createState() => _GameCompareScreenState();
@@ -52,6 +57,15 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
   final TextEditingController _statSearch = TextEditingController();
   String _statQuery = '';
   MinecraftStatSort _statSort = MinecraftStatSort.grouped;
+  late String? _serverFilter = _clean(widget.initialServerId);
+  late String? _worldFilter = _serverFilter == null
+      ? null
+      : _clean(widget.initialWorld);
+
+  static String? _clean(String? raw) {
+    final trimmed = raw?.trim();
+    return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
 
   @override
   void dispose() {
@@ -75,6 +89,11 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
       _statQuery = '';
       _statSort = MinecraftStatSort.grouped;
       _statSearch.clear();
+    }
+    if (oldWidget.initialServerId != widget.initialServerId ||
+        oldWidget.initialWorld != widget.initialWorld) {
+      _serverFilter = _clean(widget.initialServerId);
+      _worldFilter = _serverFilter == null ? null : _clean(widget.initialWorld);
     }
     if (!listEquals(oldWidget.userIds, widget.userIds) ||
         oldWidget.game != widget.game) {
@@ -168,9 +187,16 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
       title: 'Gegner wählen',
     );
     if (player == null || !mounted) return;
-    context.go(
-      '/karriere/${widget.game}/vergleich'
-      '?userIds=${first.userId},${player.userId}',
+    final query = <String, String>{
+      'userIds': '${first.userId},${player.userId}',
+      'server': ?_serverFilter,
+      'welt': ?_worldFilter,
+    };
+    context.replace(
+      Uri(
+        path: '/karriere/${widget.game}/vergleich',
+        queryParameters: query,
+      ).toString(),
     );
   }
 
@@ -223,11 +249,42 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
     );
   }
 
+  MinecraftStats _scopedMinecraft(GamePlayer player) {
+    final stats = player.minecraft ?? const MinecraftStats();
+    return stats.forServer(_serverFilter, world: _worldFilter);
+  }
+
+  List<String> _availableServerIds(GamePlayer left, GamePlayer right) {
+    final ids = <String>{
+      ...?left.minecraft?.serverIds,
+      ...?right.minecraft?.serverIds,
+      ?_serverFilter,
+    };
+    return ids.toList()..sort();
+  }
+
+  List<String> _availableWorlds(GamePlayer left, GamePlayer right) {
+    final server = _serverFilter;
+    if (server == null) return const <String>[];
+    final worlds = <String>{
+      ...?left.minecraft?.worldsForServer(server),
+      ...?right.minecraft?.worldsForServer(server),
+      ?_worldFilter,
+    };
+    return worlds.toList()..sort();
+  }
+
   Widget _content(BuildContext context, String title) {
     final tokens = DesignTheme.of(context);
     final left = _players[0];
     final right = _players[1];
     final isMinecraft = widget.game == 'minecraft';
+    final servers = isMinecraft
+        ? _availableServerIds(left, right)
+        : const <String>[];
+    final worlds = isMinecraft
+        ? _availableWorlds(left, right)
+        : const <String>[];
     final sharedHeroes = isMinecraft
         ? const <_SharedHero>[]
         : _sharedHeroes(left, right);
@@ -266,6 +323,52 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
               child: DesignText(title, style: DesignTextStyle.title),
             ),
           ),
+          if (isMinecraft && servers.isNotEmpty) ...<Widget>[
+            SliverToBoxAdapter(child: SizedBox(height: tokens.spaceSm)),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    DesignPickerField(
+                      hint: 'Server',
+                      prefixIcon: Icons.dns_rounded,
+                      value: _serverFilter ?? '',
+                      items: <DesignPickerItem>[
+                        const DesignPickerItem(value: '', label: 'Alle Server'),
+                        for (final server in servers)
+                          DesignPickerItem(value: server, label: server),
+                      ],
+                      onChanged: (value) => setState(() {
+                        _serverFilter = value.isEmpty ? null : value;
+                        _worldFilter = null;
+                      }),
+                    ),
+                    if (worlds.length > 1) ...<Widget>[
+                      SizedBox(height: tokens.spaceSm),
+                      DesignPickerField(
+                        hint: 'Welt',
+                        prefixIcon: Icons.public_rounded,
+                        value: _worldFilter ?? '',
+                        items: <DesignPickerItem>[
+                          const DesignPickerItem(
+                            value: '',
+                            label: 'Alle Welten',
+                          ),
+                          for (final world in worlds)
+                            DesignPickerItem(value: world, label: world),
+                        ],
+                        onChanged: (value) => setState(() {
+                          _worldFilter = value.isEmpty ? null : value;
+                        }),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
           SliverToBoxAdapter(child: SizedBox(height: tokens.spaceMd)),
           SliverToBoxAdapter(
             child: DesignCard(
@@ -414,8 +517,8 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
 
   List<Object> _statCompareItems(GamePlayer left, GamePlayer right) {
     final rows = compareMinecraftStats(
-      left.minecraft ?? const MinecraftStats(),
-      right.minecraft ?? const MinecraftStats(),
+      _scopedMinecraft(left),
+      _scopedMinecraft(right),
     ).where((row) => matchesMinecraftStat(row.category, row.stat, _statQuery));
     final sorted = sortedMinecraftComparisons(rows.toList(), _statSort);
 
@@ -538,10 +641,10 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
     ];
   }
 
-  /// Minecraft-Kennzahlen, über alle Server und Welten summiert.
+  /// Minecraft-Kennzahlen, gefiltert nach gewähltem Server/Welt.
   List<DesignComparisonRow> _minecraftRows(GamePlayer left, GamePlayer right) {
-    final l = left.minecraft ?? const MinecraftStats();
-    final r = right.minecraft ?? const MinecraftStats();
+    final l = _scopedMinecraft(left);
+    final r = _scopedMinecraft(right);
     return <DesignComparisonRow>[
       _row(
         'Spielzeit',

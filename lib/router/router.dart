@@ -82,7 +82,7 @@ import '../features/chat/screens/conversation_screen.dart';
 import '../features/games/screens/games_screen.dart';
 import '../features/games/screens/game_stats_screen.dart';
 import '../features/games/screens/game_compare_screen.dart';
-import '../features/games/screens/minecraft_server_screen.dart';
+import '../features/games/screens/minecraft_screen.dart';
 import '../features/games/screens/manage_games_screen.dart';
 import '../features/arcade/screens/arcade_screen.dart';
 
@@ -356,6 +356,34 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
             builder: (context, state) => const GamesScreen(),
             routes: [
               GoRoute(
+                path: 'minecraft',
+                builder: (context, state) =>
+                    MinecraftScreen.fromQuery(state.uri.queryParameters),
+                routes: [
+                  GoRoute(
+                    path: 'vergleich',
+                    builder: (context, state) => GameCompareScreen(
+                      game: 'minecraft',
+                      userIds: (state.uri.queryParameters['userIds'] ?? '')
+                          .split(',')
+                          .map((id) => id.trim())
+                          .where((id) => id.isNotEmpty)
+                          .toList(),
+                      initialServerId: state.uri.queryParameters['server'],
+                      initialWorld: state.uri.queryParameters['welt'],
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'server/:serverId',
+                    builder: (context, state) => MinecraftScreen.fromQuery(
+                      state.uri.queryParameters,
+                      pathServerId: state.pathParameters['serverId'],
+                      defaultScope: MinecraftViewScope.server,
+                    ),
+                  ),
+                ],
+              ),
+              GoRoute(
                 path: ':game',
                 builder: (context, state) => GameStatsScreen(
                   game: state.pathParameters['game']!,
@@ -371,12 +399,8 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
                           .map((id) => id.trim())
                           .where((id) => id.isNotEmpty)
                           .toList(),
-                    ),
-                  ),
-                  GoRoute(
-                    path: 'server/:serverId',
-                    builder: (context, state) => MinecraftServerScreen(
-                      serverId: state.pathParameters['serverId']!,
+                      initialServerId: state.uri.queryParameters['server'],
+                      initialWorld: state.uri.queryParameters['welt'],
                     ),
                   ),
                 ],

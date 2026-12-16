@@ -361,3 +361,116 @@ class MinecraftAdvancementRanking {
     );
   }
 }
+
+/// Tagesgenauer Aktivitätseintrag aus `GET /minecraft/activity`.
+class MinecraftActivityDay {
+  const MinecraftActivityDay({
+    required this.date,
+    required this.durationTicks,
+    required this.durationSeconds,
+    required this.sessionCount,
+    required this.playerCount,
+  });
+
+  /// Ziviles Datum (`YYYY-MM-DD`) in der angefragten Zeitzone.
+  final String date;
+  final int durationTicks;
+  final int durationSeconds;
+  final int sessionCount;
+  final int playerCount;
+
+  factory MinecraftActivityDay.fromJson(Map<String, dynamic> json) {
+    return MinecraftActivityDay(
+      date: json['date'] as String? ?? '',
+      durationTicks: (json['durationTicks'] as num?)?.toInt() ?? 0,
+      durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
+      sessionCount: (json['sessionCount'] as num?)?.toInt() ?? 0,
+      playerCount: (json['playerCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Zusammenfassung eines Aktivitätszeitraums (`GET /minecraft/activity`).
+class MinecraftActivitySummary {
+  const MinecraftActivitySummary({
+    this.totalDurationTicks = 0,
+    this.totalDurationSeconds = 0,
+    this.totalSessions = 0,
+    this.activeDays = 0,
+    this.longestStreakDays = 0,
+    this.currentStreakDays = 0,
+  });
+
+  final int totalDurationTicks;
+  final int totalDurationSeconds;
+  final int totalSessions;
+  final int activeDays;
+  final int longestStreakDays;
+  final int currentStreakDays;
+
+  factory MinecraftActivitySummary.fromJson(Map<String, dynamic> json) {
+    return MinecraftActivitySummary(
+      totalDurationTicks: (json['totalDurationTicks'] as num?)?.toInt() ?? 0,
+      totalDurationSeconds:
+          (json['totalDurationSeconds'] as num?)?.toInt() ?? 0,
+      totalSessions: (json['totalSessions'] as num?)?.toInt() ?? 0,
+      activeDays: (json['activeDays'] as num?)?.toInt() ?? 0,
+      longestStreakDays: (json['longestStreakDays'] as num?)?.toInt() ?? 0,
+      currentStreakDays: (json['currentStreakDays'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Tagesgenaue Spielzeit- und Session-Aktivität (`GET /minecraft/activity`).
+class MinecraftActivity {
+  const MinecraftActivity({
+    this.scope = 'global',
+    this.serverId,
+    this.world,
+    this.playerUuid,
+    this.timezone = 'UTC',
+    this.days = 180,
+    this.startDate = '',
+    this.endDate = '',
+    this.summary = const MinecraftActivitySummary(),
+    this.daily = const <MinecraftActivityDay>[],
+    this.generatedAt,
+  });
+
+  final String scope;
+  final String? serverId;
+  final String? world;
+  final String? playerUuid;
+  final String timezone;
+  final int days;
+  final String startDate;
+  final String endDate;
+  final MinecraftActivitySummary summary;
+  final List<MinecraftActivityDay> daily;
+  final String? generatedAt;
+
+  factory MinecraftActivity.fromJson(Map<String, dynamic> json) {
+    final rawSummary = json['summary'];
+    final rawDaily = json['daily'];
+    return MinecraftActivity(
+      scope: json['scope'] as String? ?? 'global',
+      serverId: json['serverId'] as String?,
+      world: json['world'] as String?,
+      playerUuid: json['playerUuid'] as String?,
+      timezone: json['timezone'] as String? ?? 'UTC',
+      days: (json['days'] as num?)?.toInt() ?? 180,
+      startDate: json['startDate'] as String? ?? '',
+      endDate: json['endDate'] as String? ?? '',
+      summary: rawSummary is Map<String, dynamic>
+          ? MinecraftActivitySummary.fromJson(rawSummary)
+          : const MinecraftActivitySummary(),
+      daily: rawDaily is List
+          ? rawDaily
+                .whereType<Map<String, dynamic>>()
+                .map(MinecraftActivityDay.fromJson)
+                .toList(growable: false)
+          : const <MinecraftActivityDay>[],
+      generatedAt: json['generatedAt'] as String?,
+    );
+  }
+}

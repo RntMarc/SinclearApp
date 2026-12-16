@@ -673,14 +673,28 @@ class MinecraftStats {
     return ids.toList()..sort();
   }
 
-  /// Kopie, die nur die Quellen des Servers enthält (`null` = alle Server).
+  /// Alle Welten eines Servers (unique, sortiert).
+  List<String> worldsForServer(String serverId) {
+    final worlds = <String>{
+      for (final source in sources)
+        if (source.serverId == serverId && source.world.isNotEmpty)
+          source.world,
+    };
+    return worlds.toList()..sort();
+  }
+
+  /// Kopie, die nur die Quellen des Servers (und optional einer Welt) enthält.
   ///
   /// Alle übrigen Getter aggregieren über [sources] und liefern damit
-  /// automatisch die Server-Sicht.
-  MinecraftStats forServer(String? serverId) {
-    if (serverId == null) return this;
+  /// automatisch die gefilterte Sicht.
+  MinecraftStats forServer(String? serverId, {String? world}) {
+    if (serverId == null && world == null) return this;
     final filtered = sources
-        .where((source) => source.serverId == serverId)
+        .where(
+          (source) =>
+              (serverId == null || source.serverId == serverId) &&
+              (world == null || source.world == world),
+        )
         .toList(growable: false);
     if (filtered.length == sources.length) return this;
     return MinecraftStats(

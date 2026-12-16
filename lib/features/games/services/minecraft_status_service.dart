@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show ChangeNotifier, kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../models/minecraft_server_status.dart';
@@ -13,12 +13,12 @@ import '../models/minecraft_server_status.dart';
 /// häufiger als die Statistik-Snapshots und würden dort nur unnötige Last
 /// erzeugen. Ein kleiner In-Memory-Cache verhindert doppelte Requests, wenn
 /// mehrere Widgets denselben Server anzeigen.
-class MinecraftStatusService {
+class MinecraftStatusService extends ChangeNotifier {
   MinecraftStatusService({
     http.Client? client,
     this.baseUrl = 'https://api.mcstatus.io/v2/status/java',
     this.timeout = const Duration(seconds: 8),
-    this.cacheTtl = const Duration(seconds: 30),
+    this.cacheTtl = const Duration(seconds: 15),
   }) : _client = client ?? http.Client();
 
   final http.Client _client;
@@ -31,6 +31,14 @@ class MinecraftStatusService {
   final Map<String, _CachedStatus> _cache = <String, _CachedStatus>{};
   final Map<String, Future<MinecraftServerStatus?>> _inFlight =
       <String, Future<MinecraftServerStatus?>>{};
+
+  /// Zuletzt bekannter Status aus dem In-Memory-Cache (auch nach Ablauf der
+  /// TTL), damit Widgets synchron dieselbe Quelle anzeigen koennen.
+  MinecraftServerStatus? cached(String? address) {
+    final key = address?.trim().toLowerCase() ?? '';
+    if (key.isEmpty) return null;
+    return _cache[key]?.status;
+  }
 
   /// Status für [address] (`host[:port]`), `null` bei Netzwerk-/Formatfehlern.
   ///
@@ -67,6 +75,7 @@ class MinecraftStatusService {
               // Browser verbieten das Setzen des User-Agent; mcstatus.io
               // verlangt ihn nicht (anders als mcsrvstat.us).
               if (!kIsWeb) 'user-agent': _userAgent,
+              if (!kIsWeb) 'cache-control': 'no-cache',
             },
           )
           .timeout(timeout);
@@ -84,6 +93,7 @@ class MinecraftStatusService {
 
       final status = MinecraftServerStatus.fromJson(decoded);
       _cache[key] = _CachedStatus(status: status, fetchedAt: DateTime.now());
+      notifyListeners();
       return status;
     } catch (error, stackTrace) {
       developer.log(

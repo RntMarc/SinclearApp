@@ -294,7 +294,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Alle anzeigen'), findsNWidgets(2));
-      await tester.tap(find.text('Top-Blöcke'));
+      await tester.ensureVisible(find.text('Alle anzeigen').last);
+      await tester.tap(find.text('Alle anzeigen').last);
       await tester.pumpAndSettle();
 
       expect(find.text('Alle Blöcke'), findsOneWidget);
@@ -367,14 +368,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('2 Std. 0 Min. · survival-1 · world'), findsOneWidget);
-      expect(find.textContaining('Zuletzt online:'), findsOneWidget);
+      expect(find.text('2 Std. 0 Min.'), findsOneWidget);
+      expect(find.textContaining('survival-1 · world'), findsOneWidget);
+      expect(find.textContaining('Zuletzt abgeschlossen:'), findsOneWidget);
+      expect(find.text('Abgebaute Blöcke'), findsOneWidget);
       expect(find.text('Netherrack'), findsOneWidget);
       expect(find.text('4.210'), findsOneWidget);
-
-      await tester.tap(find.text('Alle Änderungen anzeigen'));
-      await tester.pumpAndSettle();
-      expect(find.text('Spielzeit'), findsOneWidget);
     });
 
     testWidgets('Erfolge-Ansicht filtert fehlend/erledigt und übersetzt', (
@@ -428,12 +427,12 @@ void main() {
 
       expect(find.text('1 / 2'), findsOneWidget);
       expect(find.text('Steinzeit'), findsOneWidget);
-      expect(find.text('Nether'), findsOneWidget);
+      expect(find.text('Nether'), findsAtLeastNWidgets(1));
 
       await tester.tap(find.text('Fehlend'));
       await tester.pumpAndSettle();
       expect(find.text('Steinzeit'), findsNothing);
-      expect(find.text('Nether'), findsOneWidget);
+      expect(find.text('Nether'), findsAtLeastNWidgets(1));
       expect(find.text('Story 1/1'), findsOneWidget);
     });
 

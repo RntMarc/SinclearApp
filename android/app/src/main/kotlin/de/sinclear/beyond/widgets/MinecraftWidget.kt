@@ -103,7 +103,8 @@ internal data class MinecraftStatus(
 )
 
 private const val CACHE_PREFS = "beyond.minecraft_widget"
-private const val CACHE_FRESH_MS = 90_000L
+private const val CACHE_FRESH_MS = 30_000L
+private const val NULL_UUID = "00000000000000000000000000000000"
 
 private val httpClient: OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(4, TimeUnit.SECONDS)
@@ -180,10 +181,26 @@ private fun fetchStatus(address: String): MinecraftStatus? {
             if (!response.isSuccessful) return null
             val body = response.body?.string() ?: return null
             val json = JSONObject(body)
+            val online = json.optBoolean("online", false)
             val players = json.optJSONObject("players")
+            val rawOnline = players?.optInt("online", 0) ?: 0
+            val list = players?.optJSONArray("list")
+            var realListCount = 0
+            if (list != null) {
+                for (i in 0 until list.length()) {
+                    val entry = list.optJSONObject(i) ?: continue
+                    val uuid = entry.optString("uuid", "").trim().lowercase().replace("-", "")
+                    val hasRealUuid = uuid.isNotEmpty() && uuid != NULL_UUID
+                    val name = entry.optString("name_clean", entry.optString("name_raw", "")).trim()
+                    if (hasRealUuid || (uuid.isEmpty() && name.isNotEmpty())) {
+                        realListCount++
+                    }
+                }
+            }
+            val effectiveOnline = if (!online) 0 else maxOf(rawOnline, realListCount)
             MinecraftStatus(
-                online = json.optBoolean("online", false),
-                playersOnline = players?.optInt("online", 0) ?: 0,
+                online = online,
+                playersOnline = effectiveOnline,
                 playersMax = players?.optInt("max", 0) ?: 0,
                 fetchedAt = System.currentTimeMillis(),
             )

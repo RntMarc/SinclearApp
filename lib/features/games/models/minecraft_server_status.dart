@@ -35,29 +35,42 @@ class MinecraftServerStatus {
     return normalizedName != null && playerNames.contains(normalizedName);
   }
 
+  static const String _nullUuid = '00000000000000000000000000000000';
+
   factory MinecraftServerStatus.fromJson(Map<String, dynamic> json) {
+    final online = json['online'] == true;
     final rawPlayers = json['players'];
     if (rawPlayers is! Map<String, dynamic>) {
-      return MinecraftServerStatus(online: json['online'] == true);
+      return MinecraftServerStatus(online: online);
     }
 
     final uuids = <String>{};
     final names = <String>{};
+    var realListCount = 0;
     final rawList = rawPlayers['list'];
     if (rawList is List) {
       for (final entry in rawList.whereType<Map<String, dynamic>>()) {
         final uuid = _normalizeUuid(entry['uuid'] as String?);
-        if (uuid != null) uuids.add(uuid);
+        final hasRealUuid = uuid != null && uuid != _nullUuid;
+        if (hasRealUuid) uuids.add(uuid);
         final name = _normalizeName(
           (entry['name_clean'] ?? entry['name_raw']) as String?,
         );
         if (name != null) names.add(name);
+        if (hasRealUuid || (uuid == null && name != null)) {
+          realListCount++;
+        }
       }
     }
 
+    final rawOnline = (rawPlayers['online'] as num?)?.toInt() ?? 0;
+    final effectiveOnline = !online
+        ? 0
+        : (rawOnline < realListCount ? realListCount : rawOnline);
+
     return MinecraftServerStatus(
-      online: json['online'] == true,
-      playersOnline: (rawPlayers['online'] as num?)?.toInt() ?? 0,
+      online: online,
+      playersOnline: effectiveOnline,
       playersMax: (rawPlayers['max'] as num?)?.toInt() ?? 0,
       playerUuids: uuids,
       playerNames: names,

@@ -4,28 +4,38 @@ import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
 import '../models/game_models.dart';
 import '../utils/game_format.dart';
 import '../utils/minecraft_stats_sort.dart';
+import '../utils/minecraft_taxonomy.dart';
+import '../widgets/minecraft_icon.dart';
 import '../widgets/minecraft_sort_chips.dart';
 
-/// Vollständige, durchsuch- und sortierbare Liste einer Minecraft-Kategorie
-/// (z. B. alle abgebauten Blöcke oder alle getöteten Mobs).
+/// Vollständige, durchsuch-, filter- und sortierbare Liste einer
+/// Minecraft-Kategorie (z. B. alle abgebauten Blöcke oder alle getöteten Mobs)
+/// inklusive externer Icons und Verhaltens-/Gruppen-Filtern.
 class MinecraftStatListScreen extends StatefulWidget {
   const MinecraftStatListScreen({
     required this.title,
     required this.entries,
+    this.category,
     this.icon,
     this.initialSort = MinecraftStatSort.valueDesc,
+    this.initialMobFilter,
+    this.initialBlockFilter,
     super.key,
   });
 
   final String title;
   final List<MinecraftStatEntry> entries;
+  final String? category;
   final IconData? icon;
   final MinecraftStatSort initialSort;
+  final MinecraftMobCategory? initialMobFilter;
+  final MinecraftBlockCategory? initialBlockFilter;
 
   @override
   State<MinecraftStatListScreen> createState() =>
@@ -35,7 +45,14 @@ class MinecraftStatListScreen extends StatefulWidget {
 class _MinecraftStatListScreenState extends State<MinecraftStatListScreen> {
   final TextEditingController _search = TextEditingController();
   late MinecraftStatSort _sort = widget.initialSort;
+  late MinecraftMobCategory? _mobFilter = widget.initialMobFilter;
+  late MinecraftBlockCategory? _blockFilter = widget.initialBlockFilter;
   String _query = '';
+
+  bool get _isMobList =>
+      widget.category == 'minecraft:killed' ||
+      widget.category == 'minecraft:killed_by';
+  bool get _isBlockList => widget.category == 'minecraft:mined';
 
   @override
   void dispose() {
@@ -46,9 +63,20 @@ class _MinecraftStatListScreenState extends State<MinecraftStatListScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final filtered = widget.entries
-        .where((entry) => matchesMinecraftStatQuery(entry, _query))
-        .toList();
+    final filtered = widget.entries.where((entry) {
+      if (!matchesMinecraftStatQuery(entry, _query)) return false;
+      if (_isMobList &&
+          _mobFilter != null &&
+          classifyMinecraftMob(entry.stat) != _mobFilter) {
+        return false;
+      }
+      if (_isBlockList &&
+          _blockFilter != null &&
+          classifyMinecraftBlock(entry.stat) != _blockFilter) {
+        return false;
+      }
+      return true;
+    }).toList();
     final items = sortedMinecraftStats(filtered, _sort);
 
     return DesignSurface(
@@ -75,11 +103,74 @@ class _MinecraftStatListScreenState extends State<MinecraftStatListScreen> {
               onChanged: (value) => setState(() => _query = value),
             ),
           ),
+          if (_isMobList) ...<Widget>[
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                tokens.spaceLg,
+                0,
+                tokens.spaceLg,
+                tokens.spaceSm,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: tokens.spaceXs,
+                  runSpacing: tokens.spaceXs,
+                  children: <Widget>[
+                    DesignChip(
+                      label: 'Alle',
+                      selected: _mobFilter == null,
+                      onTap: () => setState(() => _mobFilter = null),
+                    ),
+                    for (final category in MinecraftMobCategory.values)
+                      DesignChip(
+                        label: category.label,
+                        selected: _mobFilter == category,
+                        onTap: () => setState(() => _mobFilter = category),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (_isBlockList) ...<Widget>[
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                tokens.spaceLg,
+                0,
+                tokens.spaceLg,
+                tokens.spaceSm,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: tokens.spaceXs,
+                  runSpacing: tokens.spaceXs,
+                  children: <Widget>[
+                    DesignChip(
+                      label: 'Alle',
+                      selected: _blockFilter == null,
+                      onTap: () => setState(() => _blockFilter = null),
+                    ),
+                    for (final category in MinecraftBlockCategory.values)
+                      DesignChip(
+                        label: category.label,
+                        selected: _blockFilter == category,
+                        onTap: () => setState(() => _blockFilter = category),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           Padding(
             padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-            child: MinecraftSortChips(
-              selected: _sort,
-              onChanged: (sort) => setState(() => _sort = sort),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: MinecraftSortChips(
+                selected: _sort,
+                onChanged: (sort) => setState(() => _sort = sort),
+              ),
             ),
           ),
           SizedBox(height: tokens.spaceSm),
@@ -101,7 +192,7 @@ class _MinecraftStatListScreenState extends State<MinecraftStatListScreen> {
                     child: Padding(
                       padding: EdgeInsets.all(tokens.spaceLg),
                       child: DesignText(
-                        'Kein Eintrag passt zur Suche.',
+                        'Kein Eintrag passt zu Suche und Filter.',
                         style: DesignTextStyle.body,
                         color: tokens.textLow,
                       ),
@@ -115,6 +206,11 @@ class _MinecraftStatListScreenState extends State<MinecraftStatListScreen> {
                     itemCount: items.length,
                     itemBuilder: (context, index) {
                       final entry = items[index];
+                      final sublabel = _isMobList
+                          ? classifyMinecraftMob(entry.stat).label
+                          : _isBlockList
+                          ? classifyMinecraftBlock(entry.stat).label
+                          : null;
                       return Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: tokens.spaceLg,
@@ -122,18 +218,29 @@ class _MinecraftStatListScreenState extends State<MinecraftStatListScreen> {
                         ),
                         child: Row(
                           children: <Widget>[
-                            if (widget.icon != null) ...<Widget>[
-                              Icon(
-                                widget.icon,
-                                size: 16,
-                                color: tokens.primary,
-                              ),
-                              SizedBox(width: tokens.spaceSm),
-                            ],
+                            MinecraftIcon(
+                              minecraftId: entry.stat,
+                              category: entry.category,
+                              fallbackIcon:
+                                  widget.icon ?? Icons.bar_chart_rounded,
+                              size: 20,
+                            ),
+                            SizedBox(width: tokens.spaceSm),
                             Expanded(
-                              child: DesignText(
-                                minecraftStatLabel(entry.stat),
-                                style: DesignTextStyle.body,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  DesignText(
+                                    minecraftStatLabel(entry.stat),
+                                    style: DesignTextStyle.body,
+                                  ),
+                                  if (sublabel != null)
+                                    DesignText(
+                                      sublabel,
+                                      style: DesignTextStyle.label,
+                                      color: tokens.textLow,
+                                    ),
+                                ],
                               ),
                             ),
                             SizedBox(width: tokens.spaceSm),

@@ -1,5 +1,7 @@
 // ignore_for_file: prefer_initializing_formals
 
+import 'package:flutter/foundation.dart' show Listenable;
+
 import '../../../core/network/api_client.dart';
 import '../../auth/services/auth_service.dart';
 import '../models/game_models.dart';
@@ -100,10 +102,17 @@ class GamesService {
   /// [limit] trimmt ausschließlich die Rangliste (1–500).
   Future<MinecraftOverview> minecraftOverview({
     String? serverId,
+    String? world,
+    String? sortCategory,
+    String? sortStat,
     int? limit,
   }) async {
     final query = <String, String>{
       if (serverId != null && serverId.isNotEmpty) 'serverId': serverId,
+      if (world != null && world.isNotEmpty) 'world': world,
+      if (sortCategory != null && sortCategory.isNotEmpty)
+        'sortCategory': sortCategory,
+      if (sortStat != null && sortStat.isNotEmpty) 'sortStat': sortStat,
       if (limit != null) 'limit': '$limit',
     };
     final data = await _api.get(
@@ -121,10 +130,12 @@ class GamesService {
   Future<MinecraftPlayerSessions> minecraftPlayerSessions(
     String uuid, {
     String? serverId,
-    int limit = 3,
+    String? world,
+    int limit = 20,
   }) async {
     final query = <String, String>{
       if (serverId != null && serverId.isNotEmpty) 'serverId': serverId,
+      if (world != null && world.isNotEmpty) 'world': world,
       'limit': '$limit',
     };
     final data = await _api.get(
@@ -141,10 +152,12 @@ class GamesService {
   /// Zuletzt abgeschlossene Sessions aller getrackten Spieler eines Servers.
   Future<List<MinecraftSession>> minecraftRecentSessions({
     String? serverId,
+    String? world,
     int limit = 20,
   }) async {
     final query = <String, String>{
       if (serverId != null && serverId.isNotEmpty) 'serverId': serverId,
+      if (world != null && world.isNotEmpty) 'world': world,
       'limit': '$limit',
     };
     final data = await _api.get(
@@ -159,13 +172,41 @@ class GamesService {
     return MinecraftSession.listFromJson(payload['sessions']);
   }
 
+  /// Tagesgenaue Spielzeit- und Session-Aktivität (`GET /minecraft/activity`).
+  Future<MinecraftActivity> minecraftActivity({
+    String? serverId,
+    String? world,
+    String? playerUuid,
+    int days = 180,
+    String? timezone,
+  }) async {
+    final query = <String, String>{
+      if (serverId != null && serverId.isNotEmpty) 'serverId': serverId,
+      if (world != null && world.isNotEmpty) 'world': world,
+      if (playerUuid != null && playerUuid.isNotEmpty) 'playerUuid': playerUuid,
+      'days': '$days',
+      if (timezone != null && timezone.isNotEmpty) 'timezone': timezone,
+    };
+    final data = await _api.get(
+      '/minecraft/activity',
+      queryParams: query,
+      token: await _token(),
+    );
+    final payload = data['data'];
+    return MinecraftActivity.fromJson(
+      payload is Map<String, dynamic> ? payload : const <String, dynamic>{},
+    );
+  }
+
   /// Erfolge eines Minecraft-Spielers inklusive Katalog und Fehlend-Liste.
   Future<MinecraftPlayerAdvancements> minecraftPlayerAdvancements(
     String uuid, {
     String? serverId,
+    String? world,
   }) async {
     final query = <String, String>{
       if (serverId != null && serverId.isNotEmpty) 'serverId': serverId,
+      if (world != null && world.isNotEmpty) 'world': world,
     };
     final data = await _api.get(
       '/minecraft/players/$uuid/advancements',
@@ -181,10 +222,12 @@ class GamesService {
   /// Erfolge-Rangliste eines Servers (wer hat wie viele).
   Future<MinecraftAdvancementRanking> minecraftAdvancementRanking({
     String? serverId,
+    String? world,
     int? limit,
   }) async {
     final query = <String, String>{
       if (serverId != null && serverId.isNotEmpty) 'serverId': serverId,
+      if (world != null && world.isNotEmpty) 'world': world,
       if (limit != null) 'limit': '$limit',
     };
     final data = await _api.get(
@@ -197,6 +240,13 @@ class GamesService {
       payload is Map<String, dynamic> ? payload : const <String, dynamic>{},
     );
   }
+
+  /// Benachrichtigt Zuhörer, sobald ein neuer Server-Status geladen wurde.
+  Listenable get minecraftStatusListenable => _minecraftStatus;
+
+  /// Zuletzt bekannter Status eines Servers aus dem In-Memory-Cache.
+  MinecraftServerStatus? cachedMinecraftServerStatus(String? address) =>
+      _minecraftStatus.cached(address);
 
   /// Live-Status eines Servers direkt beim Status-Anbieter.
   ///
