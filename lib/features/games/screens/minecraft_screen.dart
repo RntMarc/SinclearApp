@@ -341,20 +341,29 @@ class _MinecraftScreenState extends State<MinecraftScreen>
     try {
       // 1. Server-Übersicht (für Picker + Server-Sicht + Ranglisten)
       if (reloadOverview || _allServers.isEmpty) {
-        final globalFuture = _allServers.isEmpty
-            ? games.minecraftOverview(limit: 1)
-            : Future<MinecraftOverview?>.value();
-        final scopedFuture = games.minecraftOverview(
-          serverId: widget.serverId,
-          world: widget.world,
-          sortCategory: _rankingMetric.isAdvancements
-              ? null
-              : _rankingMetric.category,
-          sortStat: _rankingMetric.isAdvancements ? null : _rankingMetric.stat,
-          limit: _rankingLimit,
-        );
-        final globalOverview = await globalFuture;
-        final scopedOverview = await scopedFuture;
+        final needsGlobalList =
+            _allServers.isEmpty &&
+            (widget.serverId != null || widget.world != null);
+        final results =
+            await Future.wait<MinecraftOverview?>(<Future<MinecraftOverview?>>[
+              if (needsGlobalList)
+                games.minecraftOverview(limit: 1)
+              else
+                Future<MinecraftOverview?>.value(),
+              games.minecraftOverview(
+                serverId: widget.serverId,
+                world: widget.world,
+                sortCategory: _rankingMetric.isAdvancements
+                    ? null
+                    : _rankingMetric.category,
+                sortStat: _rankingMetric.isAdvancements
+                    ? null
+                    : _rankingMetric.stat,
+                limit: _rankingLimit,
+              ),
+            ]);
+        final globalOverview = results[0];
+        final scopedOverview = results[1]!;
         if (!mounted || generation != _loadGeneration) return;
         setState(() {
           if (globalOverview != null) {
@@ -456,47 +465,61 @@ class _MinecraftScreenState extends State<MinecraftScreen>
     }
 
     try {
-      final translationsFuture = loadMinecraftAdvancementTranslations(language);
-      final activityFuture = games
-          .minecraftActivity(
-            serverId: widget.serverId,
-            world: widget.world,
-            playerUuid: playerUuid,
-            days: _activityDays,
-            timezone: timezone,
-          )
-          .catchError((Object _) => const MinecraftActivity());
+      final baseResults = await Future.wait<Object>(<Future<Object>>[
+        loadMinecraftAdvancementTranslations(language),
+        games
+            .minecraftActivity(
+              serverId: widget.serverId,
+              world: widget.world,
+              playerUuid: playerUuid,
+              days: _activityDays,
+              timezone: timezone,
+            )
+            .catchError((Object _) => const MinecraftActivity()),
+        games
+            .minecraftAdvancementRanking(
+              serverId: widget.serverId,
+              world: widget.world,
+              limit: _rankingLimit,
+            )
+            .catchError((Object _) => const MinecraftAdvancementRanking()),
+        if (widget.scope == MinecraftViewScope.player && playerUuid != null)
+          games
+              .minecraftPlayerSessions(
+                playerUuid,
+                serverId: widget.serverId,
+                world: widget.world,
+                limit: 20,
+              )
+              .catchError((Object _) => const MinecraftPlayerSessions())
+        else
+          games
+              .minecraftRecentSessions(
+                serverId: widget.serverId,
+                world: widget.world,
+                limit: 20,
+              )
+              .catchError((Object _) => const <MinecraftSession>[]),
+        if (widget.scope == MinecraftViewScope.player && playerUuid != null)
+          games
+              .minecraftPlayerAdvancements(
+                playerUuid,
+                serverId: widget.serverId,
+                world: widget.world,
+              )
+              .catchError((Object _) => const MinecraftPlayerAdvancements()),
+      ]);
 
-      final rankingFuture = games
-          .minecraftAdvancementRanking(
-            serverId: widget.serverId,
-            world: widget.world,
-            limit: _rankingLimit,
-          )
-          .catchError((Object _) => const MinecraftAdvancementRanking());
+      final translations = baseResults[0] as Map<String, String>;
+      final activity = baseResults[1] as MinecraftActivity;
+      final advRanking = baseResults[2] as MinecraftAdvancementRanking;
 
       List<MinecraftSession> sessions = const <MinecraftSession>[];
       MinecraftPlayerAdvancements? playerAdvancements;
 
       if (widget.scope == MinecraftViewScope.player && playerUuid != null) {
-        final playerSessionsFuture = games
-            .minecraftPlayerSessions(
-              playerUuid,
-              serverId: widget.serverId,
-              world: widget.world,
-              limit: 20,
-            )
-            .catchError((Object _) => const MinecraftPlayerSessions());
-        final playerAdvFuture = games
-            .minecraftPlayerAdvancements(
-              playerUuid,
-              serverId: widget.serverId,
-              world: widget.world,
-            )
-            .catchError((Object _) => const MinecraftPlayerAdvancements());
-
-        final ps = await playerSessionsFuture;
-        playerAdvancements = await playerAdvFuture;
+        final ps = baseResults[3] as MinecraftPlayerSessions;
+        playerAdvancements = baseResults[4] as MinecraftPlayerAdvancements;
         sessions = ps.sessions;
 
         if (_playerStats == null && ps.player?.name != null) {
@@ -506,18 +529,8 @@ class _MinecraftScreenState extends State<MinecraftScreen>
           _playerDisplayName = playerAdvancements.player!.name!;
         }
       } else {
-        sessions = await games
-            .minecraftRecentSessions(
-              serverId: widget.serverId,
-              world: widget.world,
-              limit: 20,
-            )
-            .catchError((Object _) => const <MinecraftSession>[]);
+        sessions = baseResults[3] as List<MinecraftSession>;
       }
-
-      final translations = await translationsFuture;
-      final activity = await activityFuture;
-      final advRanking = await rankingFuture;
 
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
@@ -612,16 +625,25 @@ class _MinecraftScreenState extends State<MinecraftScreen>
   }
 
   Future<void> _refreshStatuses({bool force = false}) async {
-    final games = AppScope.of(context).games;
-    final addresses = <String>{
-      for (final server in _allServers)
-        if ((server.address ?? '').trim().isNotEmpty) server.address!.trim(),
-    };
-    if (addresses.isEmpty) return;
-    await Future.wait(<Future<MinecraftServerStatus?>>[
-      for (final address in addresses)
-        games.minecraftServerStatus(address, force: force),
-    ]);
+    try {
+      final games = AppScope.of(context).games;
+      final addresses = <String>{
+        for (final server in _allServers)
+          if ((server.address ?? '').trim().isNotEmpty) server.address!.trim(),
+      };
+      if (addresses.isEmpty) return;
+      await Future.wait(<Future<MinecraftServerStatus?>>[
+        for (final address in addresses)
+          games.minecraftServerStatus(address, force: force),
+      ]);
+    } catch (e, st) {
+      developer.log(
+        'Failed to refresh minecraft server statuses',
+        error: e,
+        stackTrace: st,
+        name: 'games',
+      );
+    }
   }
 
   Future<GameAccount?> _loadGameAccount(AppScope scope, String userId) async {
@@ -945,42 +967,56 @@ class _MinecraftScreenState extends State<MinecraftScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           // Zeile 1: Perspektive (Spieler vs. Server) + Schnellaktionen
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: tokens.spaceXs,
+            runSpacing: tokens.spaceXs,
             children: <Widget>[
-              for (final scopeOption in MinecraftViewScope.values) ...<Widget>[
-                if (scopeOption != MinecraftViewScope.values.first)
-                  SizedBox(width: tokens.spaceXs),
-                DesignChip(
-                  label: scopeOption.label,
-                  selected: widget.scope == scopeOption,
-                  onTap: () => _replaceContext(scope: scopeOption),
-                ),
-              ],
-              const Spacer(),
-              if (widget.scope == MinecraftViewScope.player) ...<Widget>[
-                if (!_isSelf && AppScope.of(context).auth.userId != null)
-                  DesignChip(
-                    label: 'Mein Profil',
-                    selected: false,
-                    onTap: () =>
-                        _pushPlayer(userId: AppScope.of(context).auth.userId),
-                  ),
-                Tooltip(
-                  message: 'Spieler wechseln',
-                  child: DesignIconButton(
-                    icon: Icons.group_rounded,
-                    onPressed: _switchPlayer,
-                  ),
-                ),
-                if (_effectiveUserId != null)
-                  Tooltip(
-                    message: 'Vergleichen',
-                    child: DesignIconButton(
-                      icon: Icons.compare_arrows_rounded,
-                      onPressed: _comparePlayer,
+              Wrap(
+                spacing: tokens.spaceXs,
+                runSpacing: tokens.spaceXs,
+                children: <Widget>[
+                  for (final scopeOption in MinecraftViewScope.values)
+                    DesignChip(
+                      label: scopeOption.label,
+                      selected: widget.scope == scopeOption,
+                      onTap: () => _replaceContext(scope: scopeOption),
                     ),
-                  ),
-              ] else if (status != null)
+                ],
+              ),
+              if (widget.scope == MinecraftViewScope.player)
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: tokens.spaceXs,
+                  runSpacing: tokens.spaceXs,
+                  children: <Widget>[
+                    if (!_isSelf && AppScope.of(context).auth.userId != null)
+                      DesignChip(
+                        label: 'Mein Profil',
+                        selected: false,
+                        onTap: () => _pushPlayer(
+                          userId: AppScope.of(context).auth.userId,
+                        ),
+                      ),
+                    Tooltip(
+                      message: 'Spieler wechseln',
+                      child: DesignIconButton(
+                        icon: Icons.group_rounded,
+                        onPressed: _switchPlayer,
+                      ),
+                    ),
+                    if (_effectiveUserId != null)
+                      Tooltip(
+                        message: 'Vergleichen',
+                        child: DesignIconButton(
+                          icon: Icons.compare_arrows_rounded,
+                          onPressed: _comparePlayer,
+                        ),
+                      ),
+                  ],
+                )
+              else if (status != null)
                 _liveStatusBadge(tokens, status),
             ],
           ),

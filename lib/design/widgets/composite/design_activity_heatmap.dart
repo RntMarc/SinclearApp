@@ -231,43 +231,48 @@ class _DesignActivityHeatmapState extends State<DesignActivityHeatmap> {
           ],
         ),
         SizedBox(height: tokens.spaceSm),
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: tokens.spaceSm,
+          runSpacing: tokens.spaceXs,
           children: <Widget>[
-            Expanded(
-              child: DesignText(
-                _selectedDate == null
-                    ? 'Tippe auf einen Tag für Details'
-                    : '${_formatDate(_selectedDate!)} · '
-                          '${selectedDay?.detailText ?? widget.emptyDayLabel}',
-                style: DesignTextStyle.label,
-                color: _selectedDate == null ? tokens.textLow : tokens.textHigh,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            SizedBox(width: tokens.spaceSm),
             DesignText(
-              'Weniger',
+              _selectedDate == null
+                  ? 'Tippe auf einen Tag für Details'
+                  : '${_formatDate(_selectedDate!)} · '
+                        '${selectedDay?.detailText ?? widget.emptyDayLabel}',
               style: DesignTextStyle.label,
-              color: tokens.textLow,
+              color: _selectedDate == null ? tokens.textLow : tokens.textHigh,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-            SizedBox(width: tokens.spaceXs),
-            for (var level = 0; level <= 4; level++) ...<Widget>[
-              Container(
-                width: 10,
-                height: 10,
-                margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                decoration: BoxDecoration(
-                  color: _levelColor(tokens, level),
-                  borderRadius: BorderRadius.circular(2.5),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                DesignText(
+                  'Weniger',
+                  style: DesignTextStyle.label,
+                  color: tokens.textLow,
                 ),
-              ),
-            ],
-            SizedBox(width: tokens.spaceXs),
-            DesignText(
-              'Mehr',
-              style: DesignTextStyle.label,
-              color: tokens.textLow,
+                SizedBox(width: tokens.spaceXs),
+                for (var level = 0; level <= 4; level++)
+                  Container(
+                    width: 10,
+                    height: 10,
+                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                    decoration: BoxDecoration(
+                      color: _levelColor(tokens, level),
+                      borderRadius: BorderRadius.circular(2.5),
+                    ),
+                  ),
+                SizedBox(width: tokens.spaceXs),
+                DesignText(
+                  'Mehr',
+                  style: DesignTextStyle.label,
+                  color: tokens.textLow,
+                ),
+              ],
             ),
           ],
         ),

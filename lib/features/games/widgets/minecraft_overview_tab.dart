@@ -192,25 +192,28 @@ class _MinecraftOverviewTabState extends State<MinecraftOverviewTab> {
     return DesignCard(
       margin: EdgeInsets.zero,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: tokens.spaceSm,
+            runSpacing: tokens.spaceXs,
             children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const DesignText(
-                      'Bewegung nach Art',
-                      style: DesignTextStyle.subtitle,
-                    ),
-                    DesignText(
-                      'Einheitlich in Metern/Kilometern · Gesamt ${formatCentimeters(totalCm)}',
-                      style: DesignTextStyle.label,
-                      color: tokens.textLow,
-                    ),
-                  ],
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const DesignText(
+                    'Bewegung nach Art',
+                    style: DesignTextStyle.subtitle,
+                  ),
+                  DesignText(
+                    'Einheitlich in Metern/Kilometern · Gesamt ${formatCentimeters(totalCm)}',
+                    style: DesignTextStyle.label,
+                    color: tokens.textLow,
+                  ),
+                ],
               ),
               _chartModeToggle(
                 tokens: tokens,
@@ -269,15 +272,17 @@ class _MinecraftOverviewTabState extends State<MinecraftOverviewTab> {
     return DesignCard(
       margin: EdgeInsets.zero,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: tokens.spaceSm,
+            runSpacing: tokens.spaceXs,
             children: <Widget>[
-              const Expanded(
-                child: DesignText(
-                  'Schaden-Bilanz',
-                  style: DesignTextStyle.subtitle,
-                ),
+              const DesignText(
+                'Schaden-Bilanz',
+                style: DesignTextStyle.subtitle,
               ),
               _chartModeToggle(
                 tokens: tokens,
@@ -344,13 +349,15 @@ class _MinecraftOverviewTabState extends State<MinecraftOverviewTab> {
     return DesignCard(
       margin: EdgeInsets.zero,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: tokens.spaceSm,
+            runSpacing: tokens.spaceXs,
             children: <Widget>[
-              const Expanded(
-                child: DesignText('Top-Mobs', style: DesignTextStyle.subtitle),
-              ),
+              const DesignText('Top-Mobs', style: DesignTextStyle.subtitle),
               _chartModeToggle(
                 tokens: tokens,
                 mode: _mobsMode,
@@ -505,16 +512,15 @@ class _MinecraftOverviewTabState extends State<MinecraftOverviewTab> {
     return DesignCard(
       margin: EdgeInsets.zero,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: tokens.spaceSm,
+            runSpacing: tokens.spaceXs,
             children: <Widget>[
-              const Expanded(
-                child: DesignText(
-                  'Top-Blöcke',
-                  style: DesignTextStyle.subtitle,
-                ),
-              ),
+              const DesignText('Top-Blöcke', style: DesignTextStyle.subtitle),
               _chartModeToggle(
                 tokens: tokens,
                 mode: _blocksMode,

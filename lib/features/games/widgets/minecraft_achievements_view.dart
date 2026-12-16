@@ -300,25 +300,28 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
     return DesignCard(
       margin: EdgeInsets.zero,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: tokens.spaceSm,
+            runSpacing: tokens.spaceXs,
             children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const DesignText(
-                      'Fortschritt',
-                      style: DesignTextStyle.subtitle,
-                    ),
-                    DesignText(
-                      '$completed von $total erledigt ($pct %)',
-                      style: DesignTextStyle.label,
-                      color: tokens.textLow,
-                    ),
-                  ],
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const DesignText(
+                    'Fortschritt',
+                    style: DesignTextStyle.subtitle,
+                  ),
+                  DesignText(
+                    '$completed von $total erledigt ($pct %)',
+                    style: DesignTextStyle.label,
+                    color: tokens.textLow,
+                  ),
+                ],
               ),
               _ModeToggle(
                 mode: _progressMode,
