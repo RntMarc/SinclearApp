@@ -10,6 +10,7 @@ import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -19,7 +20,6 @@ import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
-import '../../../design/widgets/primitives/press_scale.dart';
 import '../../user/models/user_models.dart';
 import '../models/game_catalog.dart';
 import '../models/game_models.dart';
@@ -451,12 +451,7 @@ class _DeadlockScreenState extends State<DeadlockScreen> {
                             child: _contextBar(tokens),
                           ),
                         ),
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.only(bottom: tokens.spaceMd),
-                            child: _tabStrip(tokens),
-                          ),
-                        ),
+                        SliverToBoxAdapter(child: _tabStrip(tokens)),
                         SliverToBoxAdapter(child: _activeTabContent(tokens)),
                       ],
                     ),
@@ -658,54 +653,22 @@ class _DeadlockScreenState extends State<DeadlockScreen> {
   }
 
   Widget _tabStrip(DesignTokens tokens) {
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-        itemCount: DeadlockTab.values.length,
-        separatorBuilder: (_, _) => SizedBox(width: tokens.spaceSm),
-        itemBuilder: (context, index) {
-          final tab = DeadlockTab.values[index];
-          final active = tab == widget.tab;
-          final fg = active ? tokens.onPrimary : tokens.textHigh;
-          return Semantics(
-            button: true,
-            selected: active,
-            child: PressScale(
-              onTap: () => _replaceContext(tab: tab),
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.spaceMd,
-                  vertical: tokens.spaceSm,
-                ),
-                decoration: BoxDecoration(
-                  color: active
-                      ? tokens.primary
-                      : tokens.surfaceVariant.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(tokens.radiusPill),
-                  border: active
-                      ? null
-                      : Border.all(color: tokens.border.withValues(alpha: 0.5)),
-                  boxShadow: active ? tokens.glowShadow : null,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(tab.icon, size: 17, color: fg),
-                    SizedBox(width: tokens.spaceXs),
-                    DesignText(
-                      tab.label,
-                      style: DesignTextStyle.label,
-                      color: fg,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+    final activeIndex = DeadlockTab.values
+        .indexOf(widget.tab)
+        .clamp(0, DeadlockTab.values.length - 1);
+    return DesignTabBar(
+      scrollable: true,
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        0,
+        tokens.spaceLg,
+        tokens.spaceLg,
       ),
+      index: activeIndex,
+      onChanged: (i) => _replaceContext(tab: DeadlockTab.values[i]),
+      items: DeadlockTab.values
+          .map((tab) => DesignTabBarItem(icon: tab.icon, label: tab.label))
+          .toList(),
     );
   }
 

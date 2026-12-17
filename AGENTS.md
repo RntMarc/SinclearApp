@@ -543,6 +543,24 @@ linter:
   colors, spacing, shadows, navigation structure, AppBar usage, and all
   other visual/theming rules — the sections below only cover code-level
   Flutter/Dart practices, not visual design decisions.
+* **Shadow & Glow Clipping Check (mandatory on every UI change):** Whenever
+  creating or modifying screens or widgets containing `DesignCard`,
+  `DesignButton`, `DesignFab`, `DesignTabBar`, `DesignTextField`,
+  `DesignSwitch`, `DesignSlider`, `DesignAvatar`, or `DesignPulseGlow`,
+  explicitly verify that no ancestor clips `surfaceShadow` or `glowShadow`:
+  * Horizontal scroll views (`scrollDirection: Axis.horizontal`) with
+    shadowed/glowing children MUST set `clipBehavior: Clip.none` and apply
+    horizontal `tokens.spaceLg` inside their own `padding` (full-bleed), never
+    via an outer `Padding` wrapper.
+  * Never wrap a `SingleChildScrollView`, `ListView`, or `GridView` in an outer
+    `Padding` — pass `padding` (with `bottom: >= tokens.spaceXl` and
+    `top: >= tokens.spaceSm`) directly to the scroll view so shadows/glows
+    paint inside the viewport before clipping.
+  * Nested `shrinkWrap: true` `ListView`s (`NeverScrollableScrollPhysics`)
+    MUST set `clipBehavior: Clip.none`.
+  * Never wrap a widget carrying `boxShadow` in `ClipRRect` or a tight
+    fixed-height clipped `SizedBox`; use `DesignTabBar(scrollable: true)` for
+    scrollable tab strips.
 * **Responsiveness:** Ensure the app adapts to different screen sizes,
   working on both mobile and web.
 * **Navigation:** If there are multiple pages for the user to interact with,

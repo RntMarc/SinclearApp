@@ -55,13 +55,13 @@ class ExploreSearchResults extends StatelessWidget {
             tokens.spaceLg,
             tokens.spaceSm,
             tokens.spaceLg,
-            tokens.spaceLg,
+            tokens.spaceXl,
           ),
           sliver: SliverGrid(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
+              mainAxisSpacing: tokens.spaceMd,
+              crossAxisSpacing: tokens.spaceMd,
               childAspectRatio: crossAxisCount > 1 ? 2.0 : 3.5,
             ),
             delegate: SliverChildBuilderDelegate((context, index) {
@@ -198,8 +198,8 @@ class ExploreSuggestionsList extends StatelessWidget {
           sliver: SliverGrid(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
+              mainAxisSpacing: tokens.spaceMd,
+              crossAxisSpacing: tokens.spaceMd,
               childAspectRatio: crossAxisCount > 1 ? 2.0 : 3.5,
             ),
             delegate: SliverChildBuilderDelegate(
@@ -210,16 +210,22 @@ class ExploreSuggestionsList extends StatelessWidget {
         ),
         SliverPadding(
           padding: EdgeInsets.fromLTRB(
-            tokens.spaceLg, tokens.spaceXl, tokens.spaceLg, tokens.spaceSm,
+            0,
+            tokens.spaceXl,
+            0,
+            showBookmarks ? tokens.spaceSm : tokens.spaceXl,
           ),
           sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                DesignText(
-                  'Neu hinzugefügte Orte',
-                  style: DesignTextStyle.subtitle,
-                  color: tokens.textHigh,
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+                  child: DesignText(
+                    'Neu hinzugefügte Orte',
+                    style: DesignTextStyle.subtitle,
+                    color: tokens.textHigh,
+                  ),
                 ),
                 SizedBox(height: tokens.spaceSm),
                 if (loadingNew)
@@ -232,7 +238,6 @@ class ExploreSuggestionsList extends StatelessWidget {
                 else if (newPlacesError != null)
                   DesignCard(
                     padding: EdgeInsets.all(tokens.spaceLg),
-                    margin: EdgeInsets.zero,
                     child: Center(
                       child: Column(
                         children: [
@@ -260,7 +265,6 @@ class ExploreSuggestionsList extends StatelessWidget {
                 else if (newPlaces.isEmpty)
                   DesignCard(
                     padding: EdgeInsets.all(tokens.spaceXl),
-                    margin: EdgeInsets.zero,
                     child: Center(
                       child: DesignText(
                         'Noch keine Orte hinzugefügt.',
@@ -274,10 +278,11 @@ class ExploreSuggestionsList extends StatelessWidget {
                     height: 200,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
-                      padding: EdgeInsets.zero,
+                      clipBehavior: Clip.none,
+                      padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
                       itemCount: newPlaces.length,
                       separatorBuilder: (_, _) =>
-                          SizedBox(width: tokens.spaceSm),
+                          SizedBox(width: tokens.spaceMd),
                       itemBuilder: (context, index) => SizedBox(
                         width: 260,
                         child: PlaceCard(place: newPlaces[index]),
@@ -291,19 +296,22 @@ class ExploreSuggestionsList extends StatelessWidget {
         if (showBookmarks)
           SliverPadding(
             padding: EdgeInsets.fromLTRB(
-              tokens.spaceLg,
+              0,
               tokens.spaceXl,
-              tokens.spaceLg,
-              tokens.spaceLg,
+              0,
+              tokens.spaceXl,
             ),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DesignText(
-                    'Lesezeichen',
-                    style: DesignTextStyle.subtitle,
-                    color: tokens.textHigh,
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+                    child: DesignText(
+                      'Lesezeichen',
+                      style: DesignTextStyle.subtitle,
+                      color: tokens.textHigh,
+                    ),
                   ),
                   SizedBox(height: tokens.spaceSm),
                   if (loadingBookmarks)
@@ -316,7 +324,6 @@ class ExploreSuggestionsList extends StatelessWidget {
                   else if (bookmarksError)
                     DesignCard(
                       padding: EdgeInsets.all(tokens.spaceXl),
-                      margin: EdgeInsets.zero,
                       child: Center(
                         child: Column(
                           children: [
@@ -344,7 +351,6 @@ class ExploreSuggestionsList extends StatelessWidget {
                   else if (bookmarks.isEmpty)
                     DesignCard(
                       padding: EdgeInsets.all(tokens.spaceXl),
-                      margin: EdgeInsets.zero,
                       child: Center(
                         child: DesignText(
                           'Keine Lesezeichen vorhanden.',
@@ -358,10 +364,13 @@ class ExploreSuggestionsList extends StatelessWidget {
                       height: 200,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
-                        padding: EdgeInsets.zero,
+                        clipBehavior: Clip.none,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: tokens.spaceLg,
+                        ),
                         itemCount: bookmarks.length,
                         separatorBuilder: (_, _) =>
-                            SizedBox(width: tokens.spaceSm),
+                            SizedBox(width: tokens.spaceMd),
                         itemBuilder: (context, index) => SizedBox(
                           width: 260,
                           child: PlaceCard(place: bookmarks[index]),

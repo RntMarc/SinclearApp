@@ -10,6 +10,7 @@ import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_metric_bar.dart';
 import '../../../design/widgets/composite/design_picker_field.dart';
@@ -918,12 +919,7 @@ class _MinecraftScreenState extends State<MinecraftScreen>
                               ),
                             ),
                             SliverToBoxAdapter(
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  bottom: tokens.spaceMd,
-                                ),
-                                child: _tabStrip(tokens),
-                              ),
+                              child: _tabStrip(tokens),
                             ),
                             if (_error != null)
                               SliverToBoxAdapter(
@@ -1260,54 +1256,22 @@ class _MinecraftScreenState extends State<MinecraftScreen>
   }
 
   Widget _tabStrip(DesignTokens tokens) {
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-        itemCount: MinecraftTab.values.length,
-        separatorBuilder: (_, _) => SizedBox(width: tokens.spaceSm),
-        itemBuilder: (context, index) {
-          final tab = MinecraftTab.values[index];
-          final active = tab == widget.tab;
-          final fg = active ? tokens.onPrimary : tokens.textHigh;
-          return Semantics(
-            button: true,
-            selected: active,
-            child: PressScale(
-              onTap: () => _replaceContext(tab: tab),
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.spaceMd,
-                  vertical: tokens.spaceSm,
-                ),
-                decoration: BoxDecoration(
-                  color: active
-                      ? tokens.primary
-                      : tokens.surfaceVariant.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(tokens.radiusPill),
-                  border: active
-                      ? null
-                      : Border.all(color: tokens.border.withValues(alpha: 0.5)),
-                  boxShadow: active ? tokens.glowShadow : null,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(tab.icon, size: 17, color: fg),
-                    SizedBox(width: tokens.spaceXs),
-                    DesignText(
-                      tab.label,
-                      style: DesignTextStyle.label,
-                      color: fg,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+    final activeIndex = MinecraftTab.values
+        .indexOf(widget.tab)
+        .clamp(0, MinecraftTab.values.length - 1);
+    return DesignTabBar(
+      scrollable: true,
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        0,
+        tokens.spaceLg,
+        tokens.spaceLg,
       ),
+      index: activeIndex,
+      onChanged: (i) => _replaceContext(tab: MinecraftTab.values[i]),
+      items: MinecraftTab.values
+          .map((tab) => DesignTabBarItem(icon: tab.icon, label: tab.label))
+          .toList(),
     );
   }
 

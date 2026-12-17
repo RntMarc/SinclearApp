@@ -65,7 +65,9 @@ Future<T?> showDesignDialog<T>({
               label: title,
               child: DesignCard(
                 margin: EdgeInsets.zero,
+                padding: EdgeInsets.zero,
                 child: SingleChildScrollView(
+                  padding: EdgeInsets.all(dTokens.spaceLg),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,

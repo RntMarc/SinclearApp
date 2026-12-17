@@ -68,11 +68,16 @@ class CategoryPlaceList extends StatelessWidget {
       onRefresh: onRetry,
       child: GridView.builder(
         controller: scrollController,
-        padding: EdgeInsets.all(tokens.spaceLg),
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          tokens.spaceLg,
+          tokens.spaceLg,
+          tokens.spaceXl,
+        ),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: crossAxisCount,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
+          mainAxisSpacing: tokens.spaceMd,
+          crossAxisSpacing: tokens.spaceMd,
           childAspectRatio: crossAxisCount > 1 ? 2.0 : 3.5,
         ),
         itemCount: places.length + (loadingMore ? 1 : 0),

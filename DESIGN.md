@@ -301,6 +301,38 @@ Nackte Pixelwerte in `SizedBox`/`EdgeInsets` sind verboten; für Feinausrichtung
   `padding: EdgeInsets.only(bottom: tokens.spaceXl)`; zwischen Karten gilt
   `tokens.spaceMd`.
 
+### Schatten- & Glow-Schutz (Kein Clipping)
+`tokens.surfaceShadow` (`blurRadius: 18`, `offset: (0, 8)` → ~26 px unten /
+~18 px seitlich), `tokens.glowShadow` (`blurRadius: 18–32`, `offset: (0, 6)` →
+bis ~38 px unten / ~32 px seitlich) und `DesignPulseGlow` malen über die
+Layout-Bounds des Widgets hinaus. Jedes Scroll- oder Clip-Widget dazwischen
+schneidet diese Effekte hart ab, wenn die folgenden Regeln nicht eingehalten
+werden:
+
+1. **Horizontale Scroll-Container (`scrollDirection: Axis.horizontal`):**
+   Sobald Kinder Schatten oder Glow tragen (`DesignCard`, `PlaceCard`,
+   `DesignTabBar(scrollable: true)`, `DesignCardChipGroup`, `DesignChip`,
+   `DesignButton`, `DesignAvatar`, Stories-Leiste), MUSS
+   `clipBehavior: Clip.none` gesetzt werden. Horizontales Außen-Padding
+   (`tokens.spaceLg`) gehört **in** das `padding` des Scroll-Views (Full-Bleed),
+   nie als äußerer `Padding`-Wrapper – sonst werden Karten und Schatten 16 px
+   vor dem Bildschirmrand abgeschnitten.
+2. **Padding *auf* statt *um* Scroll-Views:** Ein `Padding` *außerhalb* eines
+   `SingleChildScrollView`, `ListView` oder `GridView` zieht dessen
+   `Clip.hardEdge`-Kante direkt an die Kinder (0 px Spielraum) und kappt
+   Button-/Input-Glows sowie Karten-Schatten. Das Padding (inkl.
+   `bottom: ≥ tokens.spaceXl`, `top: ≥ tokens.spaceSm`) wird immer direkt über
+   den `padding`-Parameter des Scroll-Views gesetzt (siehe `showDesignSheet`
+   und `showDesignDialog`).
+3. **Verschachtelte Listen (`shrinkWrap: true`, `NeverScrollableScrollPhysics`):**
+   Müssen `clipBehavior: Clip.none` setzen, damit der äußere Scroll-Container
+   clippt und nicht die innere Liste die erste/letzte Karte abschneidet.
+4. **Keine engen Boxen oder `ClipRRect` um Schatten-Elemente:** Dekorative
+   Clipping-Ebenen (z. B. Wellenmuster, Bilder) gehören *in* das Widget, nie
+   *um* einen Container mit `boxShadow`. Scrollbare Tab-Leisten nutzen immer
+   `DesignTabBar(scrollable: true)` (legt den Pill-Container *in* einen
+   `SingleChildScrollView(clipBehavior: Clip.none)`).
+
 Die Regel gilt ausdrücklich für alle Screens, auch für die Karriere- und
 Minecraft-Ansichten (Spiele-Auswahl, Spieler-Karten, Sessions-Karten,
 Ranglisten).
@@ -476,7 +508,9 @@ DesignScope.notifierOf(context).value = DesignVariant.auroraGlass;
    `DesignTabBar(scrollable:)`). Ungenutzte Widgets werden gelöscht.
 4. **Pflicht-Checkliste bei neuen/geänderten Tokens oder Widgets:**
    - Token/Widget sauber in `lib/design/` implementieren (inkl. `dartdoc`,
-     Disabled-/Loading-States, `Semantics`, `PressScale`-Fokus/Hover, Reduced Motion).
+     Disabled-/Loading-States, `Semantics`, `PressScale`-Fokus/Hover, Reduced
+     Motion sowie unbeschnittene Schatten/Glows nach
+     [Schatten- & Glow-Schutz](#schatten---glow-schutz-kein-clipping)).
    - Tests in `test/design_tokens_contrast_test.dart` bzw.
      `test/design_catalog_widgets_test.dart` ergänzen (inkl. Kontrast ≥ 4,5:1
      und 320-px-/2.0×-TextScaler-Check).

@@ -151,6 +151,7 @@ class AdminFilterChips extends StatelessWidget {
     final tokens = DesignTheme.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
       padding: EdgeInsets.fromLTRB(
         tokens.spaceLg,
         0,

@@ -161,6 +161,7 @@ class _PollListScreenState extends State<PollListScreen> {
   Widget _buildFilters(DesignTokens tokens) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
       padding: EdgeInsets.symmetric(
         horizontal: tokens.spaceLg,
         vertical: tokens.spaceSm,

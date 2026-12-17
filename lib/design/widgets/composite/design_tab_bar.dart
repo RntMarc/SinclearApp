@@ -53,39 +53,50 @@ class DesignTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return Padding(
-      padding:
-          padding ??
-          EdgeInsets.fromLTRB(
-            tokens.spaceLg,
-            tokens.spaceMd,
-            tokens.spaceLg,
-            tokens.spaceLg,
+    final effectivePadding =
+        padding ??
+        EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          tokens.spaceMd,
+          tokens.spaceLg,
+          tokens.spaceLg,
+        );
+    final pillDecoration = BoxDecoration(
+      color: tokens.surfaceVariant.withValues(alpha: 0.7),
+      borderRadius: BorderRadius.circular(tokens.radiusPill),
+      border: Border.all(color: tokens.border.withValues(alpha: 0.5)),
+    );
+
+    if (scrollable) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        padding: effectivePadding,
+        child: Container(
+          padding: EdgeInsets.all(tokens.spaceXs),
+          decoration: pillDecoration,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (var i = 0; i < items.length; i++)
+                _segment(context, tokens, items[i], i),
+            ],
           ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: effectivePadding,
       child: Container(
         padding: EdgeInsets.all(tokens.spaceXs),
-        decoration: BoxDecoration(
-          color: tokens.surfaceVariant.withValues(alpha: 0.7),
-          borderRadius: BorderRadius.circular(tokens.radiusPill),
-          border: Border.all(color: tokens.border.withValues(alpha: 0.5)),
+        decoration: pillDecoration,
+        child: Row(
+          children: <Widget>[
+            for (var i = 0; i < items.length; i++)
+              _segment(context, tokens, items[i], i),
+          ],
         ),
-        child: scrollable
-            ? SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    for (var i = 0; i < items.length; i++)
-                      _segment(context, tokens, items[i], i),
-                  ],
-                ),
-              )
-            : Row(
-                children: <Widget>[
-                  for (var i = 0; i < items.length; i++)
-                    _segment(context, tokens, items[i], i),
-                ],
-              ),
       ),
     );
   }

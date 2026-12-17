@@ -205,20 +205,21 @@ class _DeadlockHeroesTabState extends State<DeadlockHeroesTab> {
             ],
           ),
           SizedBox(height: tokens.spaceSm),
-          SizedBox(
-            height: 36,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _DeadlockHeroSort.values.length,
-              separatorBuilder: (_, _) => SizedBox(width: tokens.spaceXs),
-              itemBuilder: (context, index) {
-                final sort = _DeadlockHeroSort.values[index];
-                return DesignChip(
-                  label: sort.label,
-                  selected: _sort == sort,
-                  onTap: () => setState(() => _sort = sort),
-                );
-              },
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              children: <Widget>[
+                for (var i = 0; i < _DeadlockHeroSort.values.length; i++) ...[
+                  if (i > 0) SizedBox(width: tokens.spaceXs),
+                  DesignChip(
+                    label: _DeadlockHeroSort.values[i].label,
+                    selected: _sort == _DeadlockHeroSort.values[i],
+                    onTap: () =>
+                        setState(() => _sort = _DeadlockHeroSort.values[i]),
+                  ),
+                ],
+              ],
             ),
           ),
           SizedBox(height: tokens.spaceSm),

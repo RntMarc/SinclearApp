@@ -122,17 +122,11 @@ class _EventFormSheetState extends State<EventFormSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        tokens.spaceLg,
-        tokens.spaceLg,
-        tokens.spaceLg,
-        tokens.spaceLg + bottomInset,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
             DesignText(
               _isEditing ? 'Termin bearbeiten' : 'Neuer Termin',
               style: DesignTextStyle.subtitle,
@@ -237,8 +231,7 @@ class _EventFormSheetState extends State<EventFormSheet> {
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 
   Future<void> _pickParticipants() async {

@@ -61,6 +61,7 @@ class SuggestionList extends StatelessWidget {
     return ListView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
+      clipBehavior: Clip.none,
       padding: EdgeInsets.zero,
       itemCount: sorted.length,
       itemBuilder: (context, index) {

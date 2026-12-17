@@ -489,6 +489,7 @@ class _FeedbackDetailScreenState extends State<FeedbackDetailScreen> {
       return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
+          padding: EdgeInsets.all(tokens.spaceXl),
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -518,6 +519,7 @@ class _FeedbackDetailScreenState extends State<FeedbackDetailScreen> {
     return DesignRefreshIndicator(
       onRefresh: _load,
       child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(0, tokens.spaceSm, 0, tokens.spaceXl),
         child: Column(
           children: [
             FeedbackSuggestionCard(

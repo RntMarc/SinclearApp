@@ -325,6 +325,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               child: DesignRefreshIndicator(
                 onRefresh: _load,
                 child: SingleChildScrollView(
+                  padding: EdgeInsets.all(tokens.spaceXl),
                   child: Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

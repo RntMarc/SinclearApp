@@ -16,29 +16,27 @@ Future<T?> showDesignSheet<T>({
   );
   final sheet = SafeArea(
     top: false,
-    child: Container(
+    child: SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         tokens.spaceLg,
         tokens.spaceMd,
         tokens.spaceLg,
         tokens.spaceXl,
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Container(
-              width: 40,
-              height: tokens.spaceXs,
-              decoration: BoxDecoration(
-                color: tokens.textLow.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(tokens.radiusPill),
-              ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            width: 40,
+            height: tokens.spaceXs,
+            decoration: BoxDecoration(
+              color: tokens.textLow.withValues(alpha: 0.4),
+              borderRadius: BorderRadius.circular(tokens.radiusPill),
             ),
-            SizedBox(height: tokens.spaceMd),
-            child,
-          ],
-        ),
+          ),
+          SizedBox(height: tokens.spaceMd),
+          child,
+        ],
       ),
     ),
   );

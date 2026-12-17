@@ -144,18 +144,25 @@ class _ContactsScreenState extends State<ContactsScreen> {
       );
     }
 
+    final tokens = DesignTheme.of(context);
     return DesignSurface(
-      padding: const EdgeInsets.symmetric(vertical: 8),
       child: DesignRefreshIndicator(
         onRefresh: _load,
         child: ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: EdgeInsets.fromLTRB(
+            tokens.spaceLg,
+            tokens.spaceSm,
+            tokens.spaceLg,
+            tokens.spaceXl,
+          ),
           itemCount: users.length,
           itemBuilder: (context, index) {
             final user = users[index];
             final isSelf = user.id == currentUserId;
             return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: EdgeInsets.only(
+                bottom: index == users.length - 1 ? 0 : tokens.spaceMd,
+              ),
               child: UserCard(
                 user: user,
                 isSelf: isSelf,

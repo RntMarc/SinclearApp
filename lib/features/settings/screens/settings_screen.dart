@@ -132,7 +132,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: DesignRefreshIndicator(
           onRefresh: _load,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: EdgeInsets.fromLTRB(
+              0,
+              tokens.spaceSm,
+              0,
+              tokens.spaceXl,
+            ),
             child: Column(
               children: [
                 // Profile header

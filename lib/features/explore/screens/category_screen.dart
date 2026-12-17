@@ -396,6 +396,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                     else
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
+                        clipBehavior: Clip.none,
                         child: Row(
                           children: [
                             for (final opt in _sortOptions)

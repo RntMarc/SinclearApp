@@ -672,6 +672,97 @@ void main() {
       expect(find.text('Seite 0'), findsOneWidget);
       expect(find.text('Footer 0'), findsOneWidget);
     });
+
+    testWidgets(
+      'scrollable DesignTabBar, DesignCardChipGroup, showDesignSheet & '
+      'showDesignDialog never clip shadows/glows',
+      (tester) async {
+        await tester.pumpWidget(
+          _host(
+            Builder(
+              builder: (context) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  DesignTabBar(
+                    scrollable: true,
+                    index: 0,
+                    onChanged: (_) {},
+                    items: const <DesignTabBarItem>[
+                      DesignTabBarItem(label: 'Übersicht'),
+                      DesignTabBarItem(label: 'Sessions'),
+                      DesignTabBarItem(label: 'Erfolge'),
+                      DesignTabBarItem(label: 'Statistiken'),
+                    ],
+                  ),
+                  DesignCardChipGroup(
+                    items: <DesignCardChipItem>[
+                      DesignCardChipItem(
+                        icon: '🔥',
+                        label: 'Beliebt',
+                        selected: true,
+                        onTap: () {},
+                      ),
+                    ],
+                  ),
+                  DesignButton(
+                    label: 'Sheet öffnen',
+                    onPressed: () => showDesignSheet<void>(
+                      context: context,
+                      child: DesignButton(label: 'OK', onPressed: () {}),
+                    ),
+                  ),
+                  DesignButton(
+                    label: 'Dialog öffnen',
+                    onPressed: () => showDesignDialog<void>(
+                      context: context,
+                      title: 'Test',
+                      message: 'Inhalt',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            disableAnimations: true,
+          ),
+        );
+
+        final tabScroll = tester.widget<SingleChildScrollView>(
+          find.descendant(
+            of: find.byType(DesignTabBar),
+            matching: find.byType(SingleChildScrollView),
+          ),
+        );
+        expect(tabScroll.clipBehavior, Clip.none);
+
+        final chipScroll = tester.widget<SingleChildScrollView>(
+          find.descendant(
+            of: find.byType(DesignCardChipGroup),
+            matching: find.byType(SingleChildScrollView),
+          ),
+        );
+        expect(chipScroll.clipBehavior, Clip.none);
+
+        await tester.tap(find.text('Sheet öffnen'));
+        await tester.pumpAndSettle();
+        final sheetScroll = tester
+            .widgetList<SingleChildScrollView>(
+              find.byType(SingleChildScrollView),
+            )
+            .last;
+        expect(sheetScroll.padding, isNotNull);
+        Navigator.of(tester.element(find.text('OK'))).pop();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Dialog öffnen'));
+        await tester.pumpAndSettle();
+        final dialogScroll = tester
+            .widgetList<SingleChildScrollView>(
+              find.byType(SingleChildScrollView),
+            )
+            .last;
+        expect(dialogScroll.padding, isNotNull);
+      },
+    );
   });
 
   group('Narrow viewport (320px) & 2.0x text scaling overflow check', () {

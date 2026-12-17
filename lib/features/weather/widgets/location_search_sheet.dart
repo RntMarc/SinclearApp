@@ -125,8 +125,14 @@ class _LocationSearchBodyState extends State<_LocationSearchBody> {
             ),
             child: ListView.separated(
               shrinkWrap: true,
+              padding: EdgeInsets.fromLTRB(
+                tokens.spaceXs,
+                tokens.spaceSm,
+                tokens.spaceXs,
+                tokens.spaceXl,
+              ),
               itemCount: _results.length,
-              separatorBuilder: (_, _) => SizedBox(height: tokens.spaceXs),
+              separatorBuilder: (_, _) => SizedBox(height: tokens.spaceSm),
               itemBuilder: (context, index) {
                 final r = _results[index];
                 return DesignCard(

@@ -104,6 +104,7 @@ class _StoriesBarState extends State<StoriesBar>
       height: _barHeight,
       child: ListView(
         scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
         padding: EdgeInsets.fromLTRB(
           tokens.spaceLg,
           tokens.spaceLg,
@@ -237,6 +238,7 @@ class _StoriesBarState extends State<StoriesBar>
       height: _barHeight,
       child: ListView(
         scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
         padding: EdgeInsets.fromLTRB(
           tokens.spaceLg,
           tokens.spaceLg,
