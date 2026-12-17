@@ -30,6 +30,16 @@ String formatPlayedMinutes(int seconds) {
   return '${seconds ~/ 60} Min.';
 }
 
+/// Formatiert Sekunden als lesbare Spielzeit, z. B. „12 Std. 34 Min.“.
+String formatPlayedDuration(int seconds) {
+  if (seconds <= 0) return '0 Min.';
+  final hours = seconds ~/ 3600;
+  final minutes = (seconds % 3600) ~/ 60;
+  if (hours > 0) return '$hours Std. $minutes Min.';
+  if (minutes > 0) return '$minutes Min.';
+  return '$seconds s';
+}
+
 /// Formatiert Minecraft-Ticks (20 Ticks = 1 s) als Dauer.
 String formatTicksAsDuration(int ticks) {
   final seconds = ticks ~/ 20;

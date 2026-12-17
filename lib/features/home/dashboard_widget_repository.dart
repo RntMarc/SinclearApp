@@ -1,5 +1,6 @@
 import 'widgets/agenda_widget.dart';
 import 'widgets/announcements_widget.dart';
+import 'widgets/deadlock_widget.dart';
 import 'widgets/forum_widget.dart';
 import 'widgets/minecraft_widget.dart';
 import 'widgets/payments_widget.dart';
@@ -62,6 +63,7 @@ class DashboardWidgetRepository {
         weather,
       ),
       DashboardWidgetType.minecraftPlayers => MinecraftWidgetSpec(games),
+      DashboardWidgetType.deadlockStats => DeadlockWidgetSpec(games),
     };
   }
 }

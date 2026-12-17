@@ -65,6 +65,14 @@ class GamesService {
     return GameStatsResponse.fromJson(data['data'] as Map<String, dynamic>);
   }
 
+  /// Statistiken des aktuell angemeldeten Nutzers (oder `null`, falls nicht
+  /// angemeldet).
+  Future<GameStatsResponse?> ownStats(String game) async {
+    final userId = _auth.userId;
+    if (userId == null || userId.isEmpty) return null;
+    return stats(game, userId);
+  }
+
   /// Batch-Statistiken (max. 100 IDs pro Aufruf, wird automatisch gechunkt).
   Future<List<GameStatsResponse>> batchStats(
     String game,
@@ -94,6 +102,19 @@ class GamesService {
       }
     }
     return result;
+  }
+
+  /// Detaillierte Match-Metadaten (Scoreboard, Team-Werte, Items) eines
+  /// Deadlock-Matches (`GET /games/deadlock/matches/{matchId}`).
+  Future<DeadlockMatchDetail> deadlockMatchDetail(String matchId) async {
+    final data = await _api.get(
+      '/games/deadlock/matches/$matchId',
+      token: await _token(),
+    );
+    final payload = data['data'];
+    return DeadlockMatchDetail.fromJson(
+      payload is Map<String, dynamic> ? payload : const <String, dynamic>{},
+    );
   }
 
   /// Aggregierte Übersicht aller getrackten Minecraft-Spieler.

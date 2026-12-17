@@ -16,6 +16,7 @@ import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
@@ -27,6 +28,18 @@ import '../utils/game_format.dart';
 import '../utils/minecraft_stats_sort.dart';
 import '../widgets/minecraft_sort_chips.dart';
 import '../widgets/player_picker_sheet.dart';
+
+enum _SharedHeroMetric {
+  winRate('Winrate'),
+  kda('KDA'),
+  netWorth('Netto/Min.'),
+  damage('Schaden/Min.'),
+  matches('Spiele');
+
+  const _SharedHeroMetric(this.label);
+
+  final String label;
+}
 
 /// Stellt zwei Spieler anhand ihrer Kennzahlen gegenüber.
 class GameCompareScreen extends StatefulWidget {
@@ -57,6 +70,7 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
   final TextEditingController _statSearch = TextEditingController();
   String _statQuery = '';
   MinecraftStatSort _statSort = MinecraftStatSort.grouped;
+  _SharedHeroMetric _heroCompareMetric = _SharedHeroMetric.winRate;
   late String? _serverFilter = _clean(widget.initialServerId);
   late String? _worldFilter = _serverFilter == null
       ? null
@@ -370,6 +384,12 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
             ),
           ],
           SliverToBoxAdapter(child: SizedBox(height: tokens.spaceMd)),
+          if (!isMinecraft) ...<Widget>[
+            SliverToBoxAdapter(
+              child: _deadlockVisualComparisonCard(context, left, right),
+            ),
+            SliverToBoxAdapter(child: SizedBox(height: tokens.spaceMd)),
+          ],
           SliverToBoxAdapter(
             child: DesignCard(
               child: DesignComparisonTable(
@@ -536,7 +556,147 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
     return items;
   }
 
-  /// Gemeinsame Helden (Deadlock) als eigenständige Sliver-Inhalte.
+  /// Visuelle Kopf-an-Kopf-Balken für zentrale Deadlock-Metriken.
+  Widget _deadlockVisualComparisonCard(
+    BuildContext context,
+    GamePlayer left,
+    GamePlayer right,
+  ) {
+    final tokens = DesignTheme.of(context);
+    final l = left.summary;
+    final r = right.summary;
+    final bars = <({String label, double lv, double rv, String lt, String rt})>[
+      (
+        label: 'Winrate',
+        lv: l.winRate,
+        rv: r.winRate,
+        lt: formatPercent(l.winRate, digits: 1),
+        rt: formatPercent(r.winRate, digits: 1),
+      ),
+      (
+        label: 'KDA',
+        lv: l.kda,
+        rv: r.kda,
+        lt: formatDecimal(l.kda, digits: 2),
+        rt: formatDecimal(r.kda, digits: 2),
+      ),
+      (
+        label: 'Netto-Wert/Min.',
+        lv: l.netWorthPerMin,
+        rv: r.netWorthPerMin,
+        lt: formatInt(l.netWorthPerMin.round()),
+        rt: formatInt(r.netWorthPerMin.round()),
+      ),
+      (
+        label: 'Schaden/Min.',
+        lv: l.damagePerMin,
+        rv: r.damagePerMin,
+        lt: formatInt(l.damagePerMin.round()),
+        rt: formatInt(r.damagePerMin.round()),
+      ),
+      (
+        label: 'Last Hits/Min.',
+        lv: l.lastHitsPerMin,
+        rv: r.lastHitsPerMin,
+        lt: formatDecimal(l.lastHitsPerMin, digits: 1),
+        rt: formatDecimal(r.lastHitsPerMin, digits: 1),
+      ),
+    ];
+
+    return DesignCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const DesignText('Direktvergleich', style: DesignTextStyle.subtitle),
+          SizedBox(height: tokens.spaceMd),
+          for (var i = 0; i < bars.length; i++) ...<Widget>[
+            if (i > 0) SizedBox(height: tokens.spaceMd),
+            _headToHeadBar(
+              tokens,
+              label: bars[i].label,
+              leftValue: bars[i].lv,
+              rightValue: bars[i].rv,
+              leftText: bars[i].lt,
+              rightText: bars[i].rt,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _headToHeadBar(
+    DesignTokens tokens, {
+    required String label,
+    required double leftValue,
+    required double rightValue,
+    required String leftText,
+    required String rightText,
+  }) {
+    final sum = leftValue + rightValue;
+    final leftShare = sum > 0 ? (leftValue / sum).clamp(0.08, 0.92) : 0.5;
+    final leftWins = leftValue > rightValue;
+    final rightWins = rightValue > leftValue;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            DesignText(
+              leftText,
+              style: DesignTextStyle.label,
+              color: leftWins ? tokens.success : tokens.textHigh,
+            ),
+            Expanded(
+              child: DesignText(
+                label,
+                style: DesignTextStyle.label,
+                color: tokens.textLow,
+                textAlign: TextAlign.center,
+              ),
+            ),
+            DesignText(
+              rightText,
+              style: DesignTextStyle.label,
+              color: rightWins ? tokens.success : tokens.textHigh,
+            ),
+          ],
+        ),
+        SizedBox(height: tokens.spaceXs),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(tokens.radiusPill),
+          child: SizedBox(
+            height: 8,
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  flex: (leftShare * 1000).round(),
+                  child: Container(
+                    color: leftWins
+                        ? tokens.primary
+                        : tokens.primary.withValues(alpha: 0.4),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Expanded(
+                  flex: ((1 - leftShare) * 1000).round(),
+                  child: Container(
+                    color: rightWins
+                        ? tokens.accentA
+                        : tokens.accentA.withValues(alpha: 0.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Gemeinsame Helden (Deadlock) als eigenständige Sliver-Inhalte mit
+  /// Avataren und umschaltbarer Vergleichs-Metrik.
   List<Widget> _sharedHeroSection(
     BuildContext context,
     GamePlayer left,
@@ -549,28 +709,165 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
       SizedBox(height: tokens.spaceLg),
       Padding(
         padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-        child: const DesignText(
-          'Gemeinsame Helden',
-          style: DesignTextStyle.subtitle,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const DesignText(
+              'Gemeinsame Helden',
+              style: DesignTextStyle.subtitle,
+            ),
+            SizedBox(height: tokens.spaceSm),
+            Wrap(
+              spacing: tokens.spaceXs,
+              runSpacing: tokens.spaceXs,
+              children: <Widget>[
+                for (final metric in _SharedHeroMetric.values)
+                  DesignChip(
+                    label: metric.label,
+                    selected: _heroCompareMetric == metric,
+                    onTap: () => setState(() => _heroCompareMetric = metric),
+                  ),
+              ],
+            ),
+          ],
         ),
       ),
       SizedBox(height: tokens.spaceSm),
       DesignCard(
-        child: DesignComparisonTable(
-          columns: <String>[left.displayName, right.displayName],
-          rows: <DesignComparisonRow>[
-            for (final entry in sharedHeroes)
-              _row(
-                entry.heroName,
-                '${formatPercent(entry.leftWinRate)} (${entry.leftMatches})',
-                '${formatPercent(entry.rightWinRate)} (${entry.rightMatches})',
-                entry.leftWinRate,
-                entry.rightWinRate,
-              ),
+        child: Column(
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                const Expanded(flex: 3, child: SizedBox.shrink()),
+                Expanded(
+                  flex: 2,
+                  child: DesignText(
+                    left.displayName,
+                    style: DesignTextStyle.label,
+                    color: tokens.textLow,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                SizedBox(width: tokens.spaceSm),
+                Expanded(
+                  flex: 2,
+                  child: DesignText(
+                    right.displayName,
+                    style: DesignTextStyle.label,
+                    color: tokens.textLow,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: tokens.spaceSm),
+            for (var i = 0; i < sharedHeroes.length; i++) ...<Widget>[
+              if (i > 0) const DesignDivider(),
+              _sharedHeroRow(tokens, sharedHeroes[i]),
+            ],
           ],
         ),
       ),
     ];
+  }
+
+  Widget _sharedHeroRow(DesignTokens tokens, _SharedHero entry) {
+    final (leftText, rightText, lv, rv) = switch (_heroCompareMetric) {
+      _SharedHeroMetric.winRate => (
+        '${formatPercent(entry.left.winRate)} (${entry.left.matchesPlayed})',
+        '${formatPercent(entry.right.winRate)} (${entry.right.matchesPlayed})',
+        entry.left.winRate,
+        entry.right.winRate,
+      ),
+      _SharedHeroMetric.kda => (
+        formatDecimal(entry.left.kda, digits: 2),
+        formatDecimal(entry.right.kda, digits: 2),
+        entry.left.kda,
+        entry.right.kda,
+      ),
+      _SharedHeroMetric.netWorth => (
+        entry.left.networthPerMin == null
+            ? '–'
+            : formatInt(entry.left.networthPerMin!.round()),
+        entry.right.networthPerMin == null
+            ? '–'
+            : formatInt(entry.right.networthPerMin!.round()),
+        entry.left.networthPerMin ?? 0.0,
+        entry.right.networthPerMin ?? 0.0,
+      ),
+      _SharedHeroMetric.damage => (
+        entry.left.damagePerMin == null
+            ? '–'
+            : formatInt(entry.left.damagePerMin!.round()),
+        entry.right.damagePerMin == null
+            ? '–'
+            : formatInt(entry.right.damagePerMin!.round()),
+        entry.left.damagePerMin ?? 0.0,
+        entry.right.damagePerMin ?? 0.0,
+      ),
+      _SharedHeroMetric.matches => (
+        formatInt(entry.left.matchesPlayed),
+        formatInt(entry.right.matchesPlayed),
+        entry.left.matchesPlayed.toDouble(),
+        entry.right.matchesPlayed.toDouble(),
+      ),
+    };
+
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            flex: 3,
+            child: Row(
+              children: <Widget>[
+                DesignAvatar(
+                  imageUrl: entry.left.heroIconUrl ?? entry.right.heroIconUrl,
+                  name: entry.heroName,
+                  size: 26,
+                ),
+                SizedBox(width: tokens.spaceSm),
+                Expanded(
+                  child: DesignText(
+                    entry.heroName,
+                    style: DesignTextStyle.body,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: DesignText(
+              leftText,
+              style: DesignTextStyle.body,
+              color: lv > rv ? tokens.success : tokens.textHigh,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          SizedBox(width: tokens.spaceSm),
+          Expanded(
+            flex: 2,
+            child: DesignText(
+              rightText,
+              style: DesignTextStyle.body,
+              color: rv > lv ? tokens.success : tokens.textHigh,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   List<DesignComparisonRow> _deadlockRows(GamePlayer left, GamePlayer right) {
@@ -592,9 +889,16 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
         rightSummary.matches.toDouble(),
       ),
       _row(
+        'Spielzeit',
+        formatPlayedDuration(leftSummary.totalTimePlayedSeconds),
+        formatPlayedDuration(rightSummary.totalTimePlayedSeconds),
+        leftSummary.totalTimePlayedSeconds.toDouble(),
+        rightSummary.totalTimePlayedSeconds.toDouble(),
+      ),
+      _row(
         'Winrate',
-        formatPercent(leftSummary.winRate),
-        formatPercent(rightSummary.winRate),
+        formatPercent(leftSummary.winRate, digits: 1),
+        formatPercent(rightSummary.winRate, digits: 1),
         leftSummary.winRate,
         rightSummary.winRate,
       ),
@@ -604,6 +908,28 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
         formatDecimal(rightSummary.kda, digits: 2),
         leftSummary.kda,
         rightSummary.kda,
+      ),
+      _row(
+        'Kills/Min.',
+        formatDecimal(leftSummary.killsPerMin, digits: 2),
+        formatDecimal(rightSummary.killsPerMin, digits: 2),
+        leftSummary.killsPerMin,
+        rightSummary.killsPerMin,
+      ),
+      _row(
+        'Tode/Min.',
+        formatDecimal(leftSummary.deathsPerMin, digits: 2),
+        formatDecimal(rightSummary.deathsPerMin, digits: 2),
+        leftSummary.deathsPerMin,
+        rightSummary.deathsPerMin,
+        false,
+      ),
+      _row(
+        'Assists/Min.',
+        formatDecimal(leftSummary.assistsPerMin, digits: 2),
+        formatDecimal(rightSummary.assistsPerMin, digits: 2),
+        leftSummary.assistsPerMin,
+        rightSummary.assistsPerMin,
       ),
       _row(
         'Netto-Wert/Min.',
@@ -620,6 +946,28 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
         rightSummary.damagePerMin,
       ),
       _row(
+        'Eingesteckt/Min.',
+        formatInt(leftSummary.damageTakenPerMin.round()),
+        formatInt(rightSummary.damageTakenPerMin.round()),
+        leftSummary.damageTakenPerMin,
+        rightSummary.damageTakenPerMin,
+        false,
+      ),
+      _row(
+        'Last Hits/Min.',
+        formatDecimal(leftSummary.lastHitsPerMin, digits: 1),
+        formatDecimal(rightSummary.lastHitsPerMin, digits: 1),
+        leftSummary.lastHitsPerMin,
+        rightSummary.lastHitsPerMin,
+      ),
+      _row(
+        'Denies/Min.',
+        formatDecimal(leftSummary.deniesPerMin, digits: 2),
+        formatDecimal(rightSummary.deniesPerMin, digits: 2),
+        leftSummary.deniesPerMin,
+        rightSummary.deniesPerMin,
+      ),
+      _row(
         'Genauigkeit',
         formatPercent(leftSummary.accuracy),
         formatPercent(rightSummary.accuracy),
@@ -632,7 +980,7 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
         rightSummary.topHero?.displayName ?? '–',
       ),
       _row(
-        'Letzte Spiele',
+        'Aktuelle Form (20)',
         '${leftSummary.recentWins} S / ${leftSummary.recentLosses} N',
         '${rightSummary.recentWins} S / ${rightSummary.recentLosses} N',
         _recentWinRate(leftSummary),
@@ -791,13 +1139,33 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         SizedBox(height: tokens.spaceXs),
-        DesignText(
-          player.minecraft != null
-              ? 'Minecraft'
-              : (player.rank?.label ?? 'Unkalibriert'),
-          style: DesignTextStyle.label,
-          color: tokens.primary,
-          textAlign: TextAlign.center,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (player.minecraft == null &&
+                player.rank?.iconUrl != null &&
+                player.rank!.iconUrl!.isNotEmpty) ...<Widget>[
+              DesignAvatar(
+                imageUrl: player.rank!.iconUrl,
+                name: player.rank!.label,
+                size: 18,
+              ),
+              SizedBox(width: tokens.spaceXs),
+            ],
+            Flexible(
+              child: DesignText(
+                player.minecraft != null
+                    ? 'Minecraft'
+                    : (player.rank?.label ?? 'Unkalibriert'),
+                style: DesignTextStyle.label,
+                color: tokens.primary,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
         if (syncedAt != null) ...<Widget>[
           SizedBox(height: tokens.spaceXs),
@@ -850,38 +1218,28 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
       final other = rightHeroes[hero.heroId];
       if (other == null) continue;
       shared.add(
-        _SharedHero(
-          heroName: hero.displayName,
-          leftMatches: hero.matchesPlayed,
-          rightMatches: other.matchesPlayed,
-          leftWinRate: hero.winRate,
-          rightWinRate: other.winRate,
-        ),
+        _SharedHero(heroName: hero.displayName, left: hero, right: other),
       );
     }
     shared.sort(
-      (a, b) => (b.leftMatches + b.rightMatches).compareTo(
-        a.leftMatches + a.rightMatches,
+      (a, b) => (b.left.matchesPlayed + b.right.matchesPlayed).compareTo(
+        a.left.matchesPlayed + a.right.matchesPlayed,
       ),
     );
-    return shared.take(5).toList();
+    return shared.take(8).toList();
   }
 }
 
 class _SharedHero {
   const _SharedHero({
     required this.heroName,
-    required this.leftMatches,
-    required this.rightMatches,
-    required this.leftWinRate,
-    required this.rightWinRate,
+    required this.left,
+    required this.right,
   });
 
   final String heroName;
-  final int leftMatches;
-  final int rightMatches;
-  final double leftWinRate;
-  final double rightWinRate;
+  final DeadlockHeroStat left;
+  final DeadlockHeroStat right;
 }
 
 class _SharedSource {

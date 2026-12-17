@@ -100,6 +100,7 @@ class DeadlockStats {
     this.rank,
     this.heroStats = const <DeadlockHeroStat>[],
     this.matchHistory = const <DeadlockMatch>[],
+    this.mmrHistory = const <DeadlockMmrEntry>[],
     this.syncedAt,
   });
 
@@ -107,12 +108,14 @@ class DeadlockStats {
   final DeadlockRank? rank;
   final List<DeadlockHeroStat> heroStats;
   final List<DeadlockMatch> matchHistory;
+  final List<DeadlockMmrEntry> mmrHistory;
   final String? syncedAt;
 
   factory DeadlockStats.fromJson(Map<String, dynamic> json) {
     final rawRank = json['rank'];
     final rawHeroes = json['heroStats'];
     final rawMatches = json['matchHistory'];
+    final rawMmr = json['mmrHistory'];
     return DeadlockStats(
       accountId: json['accountId']?.toString(),
       rank: rawRank is Map<String, dynamic>
@@ -130,8 +133,62 @@ class DeadlockStats {
                 .map(DeadlockMatch.fromJson)
                 .toList()
           : const <DeadlockMatch>[],
+      mmrHistory: rawMmr is List
+          ? rawMmr
+                .whereType<Map<String, dynamic>>()
+                .map(DeadlockMmrEntry.fromJson)
+                .toList()
+          : const <DeadlockMmrEntry>[],
       syncedAt: json['syncedAt'] as String?,
     );
+  }
+}
+
+/// Einzelner Datenpunkt im MMR- und Rangverlauf eines Deadlock-Spielers.
+class DeadlockMmrEntry {
+  const DeadlockMmrEntry({
+    this.matchId,
+    this.startTime,
+    this.playerScore,
+    this.badge = 0,
+    this.tier = 0,
+    this.subrank = 0,
+    this.name,
+    this.iconUrl,
+  });
+
+  final String? matchId;
+  final String? startTime;
+  final double? playerScore;
+  final int badge;
+  final int tier;
+  final int subrank;
+  final String? name;
+  final String? iconUrl;
+
+  factory DeadlockMmrEntry.fromJson(Map<String, dynamic> json) {
+    return DeadlockMmrEntry(
+      matchId: json['matchId']?.toString(),
+      startTime: json['startTime'] as String?,
+      playerScore: (json['playerScore'] as num?)?.toDouble(),
+      badge: (json['badge'] as num?)?.toInt() ?? 0,
+      tier: (json['rank'] as num?)?.toInt() ?? 0,
+      subrank: (json['subrank'] as num?)?.toInt() ?? 0,
+      name: json['name'] as String?,
+      iconUrl: json['iconUrl'] as String?,
+    );
+  }
+
+  /// Linearer Rang-Index (z. B. Tier 1 Subrank 2 → 8) für Verlaufs-Charts.
+  double get numericRank => tier <= 0 ? 0 : (tier - 1) * 6 + subrank.toDouble();
+
+  String get label {
+    final tierName = (name == null || name!.isEmpty)
+        ? rankNameForTier(tier)
+        : name!;
+    if (tier <= 0) return tierName;
+    final roman = romanNumeral(subrank);
+    return roman == null ? tierName : '$tierName $roman';
   }
 }
 
@@ -185,7 +242,7 @@ class DeadlockRank {
 
 /// Fallback-Namen der Deadlock-Rang-Tiers, falls die API keine Asset-Namen
 /// liefert (z. B. wenn der Asset-Abruf beim Cron fehlschlug).
-const List<String> _rankTiers = <String>[
+const List<String> deadlockRankTiers = <String>[
   'Obscurus',
   'Initiate',
   'Seeker',
@@ -202,8 +259,8 @@ const List<String> _rankTiers = <String>[
 
 /// Liefert den Rangnamen für ein Tier (0 = unkalibriert).
 String rankNameForTier(int tier) {
-  if (tier < 0 || tier >= _rankTiers.length) return 'Rang $tier';
-  return _rankTiers[tier];
+  if (tier < 0 || tier >= deadlockRankTiers.length) return 'Rang $tier';
+  return deadlockRankTiers[tier];
 }
 
 /// Römische Ziffer für Subränge 1–6, sonst `null`.
@@ -223,6 +280,9 @@ class DeadlockHeroStat {
     required this.heroId,
     this.heroName,
     this.heroIconUrl,
+    this.heroCardUrl,
+    this.heroRole,
+    this.heroTags = const <String>[],
     this.matchesPlayed = 0,
     this.wins = 0,
     this.losses = 0,
@@ -247,6 +307,9 @@ class DeadlockHeroStat {
   final int heroId;
   final String? heroName;
   final String? heroIconUrl;
+  final String? heroCardUrl;
+  final String? heroRole;
+  final List<String> heroTags;
   final int matchesPlayed;
   final int wins;
   final int losses;
@@ -268,10 +331,16 @@ class DeadlockHeroStat {
   final double? accuracy;
 
   factory DeadlockHeroStat.fromJson(Map<String, dynamic> json) {
+    final rawTags = json['heroTags'];
     return DeadlockHeroStat(
       heroId: (json['heroId'] as num?)?.toInt() ?? 0,
       heroName: json['heroName'] as String?,
       heroIconUrl: json['heroIconUrl'] as String?,
+      heroCardUrl: json['heroCardUrl'] as String?,
+      heroRole: json['heroRole'] as String?,
+      heroTags: rawTags is List
+          ? rawTags.whereType<String>().where((t) => t.isNotEmpty).toList()
+          : const <String>[],
       matchesPlayed: (json['matchesPlayed'] as num?)?.toInt() ?? 0,
       wins: (json['wins'] as num?)?.toInt() ?? 0,
       losses: (json['losses'] as num?)?.toInt() ?? 0,
@@ -404,11 +473,303 @@ class DeadlockMatch {
     return netWorth / (matchDurationSeconds / 60);
   }
 
+  double get lastHitsPerMin {
+    if (matchDurationSeconds <= 0) return 0;
+    return lastHits / (matchDurationSeconds / 60);
+  }
+
+  double get deniesPerMin {
+    if (matchDurationSeconds <= 0) return 0;
+    return denies / (matchDurationSeconds / 60);
+  }
+
   String? get gameModeLabel => switch (gameMode) {
     1 => 'Normal',
     4 => 'Street Brawl',
     _ => null,
   };
+}
+
+/// Gekauftes Shop-Item eines Spielers in den Match-Details.
+class DeadlockMatchItem {
+  const DeadlockMatchItem({
+    required this.itemId,
+    this.name,
+    this.iconUrl,
+    this.slotType,
+    this.tier,
+    this.cost,
+    this.purchasedAtSeconds = 0,
+    this.soldAtSeconds,
+    this.sold = false,
+  });
+
+  final int itemId;
+  final String? name;
+  final String? iconUrl;
+  final String? slotType;
+  final int? tier;
+  final int? cost;
+  final int purchasedAtSeconds;
+  final int? soldAtSeconds;
+  final bool sold;
+
+  factory DeadlockMatchItem.fromJson(Map<String, dynamic> json) {
+    return DeadlockMatchItem(
+      itemId: (json['itemId'] as num?)?.toInt() ?? 0,
+      name: json['name'] as String?,
+      iconUrl: json['iconUrl'] as String?,
+      slotType: json['slotType'] as String?,
+      tier: (json['tier'] as num?)?.toInt(),
+      cost: (json['cost'] as num?)?.toInt(),
+      purchasedAtSeconds: (json['purchasedAtSeconds'] as num?)?.toInt() ?? 0,
+      soldAtSeconds: (json['soldAtSeconds'] as num?)?.toInt(),
+      sold: json['sold'] == true,
+    );
+  }
+
+  String get displayName =>
+      (name == null || name!.isEmpty) ? 'Item #$itemId' : name!;
+}
+
+/// Einzelner Teilnehmer im Scoreboard eines Deadlock-Matches.
+class DeadlockMatchPlayer {
+  const DeadlockMatchPlayer({
+    required this.accountId,
+    this.beyondUserId,
+    this.beyondDisplayName,
+    this.beyondAvatarUrl,
+    this.team = 0,
+    required this.heroId,
+    this.heroName,
+    this.heroIconUrl,
+    this.heroLevel = 0,
+    this.kills = 0,
+    this.deaths = 0,
+    this.assists = 0,
+    this.netWorth = 0,
+    this.lastHits = 0,
+    this.denies = 0,
+    this.playerDamage = 0,
+    this.objDamage = 0,
+    this.healing = 0,
+    this.damageTaken = 0,
+    this.shotsHit = 0,
+    this.shotsMissed = 0,
+    this.assignedLane,
+    this.abandonedTimeSeconds = 0,
+    this.items = const <DeadlockMatchItem>[],
+  });
+
+  final String accountId;
+  final String? beyondUserId;
+  final String? beyondDisplayName;
+  final String? beyondAvatarUrl;
+  final int team;
+  final int heroId;
+  final String? heroName;
+  final String? heroIconUrl;
+  final int heroLevel;
+  final int kills;
+  final int deaths;
+  final int assists;
+  final int netWorth;
+  final int lastHits;
+  final int denies;
+  final int playerDamage;
+  final int objDamage;
+  final int healing;
+  final int damageTaken;
+  final int shotsHit;
+  final int shotsMissed;
+  final int? assignedLane;
+  final int abandonedTimeSeconds;
+  final List<DeadlockMatchItem> items;
+
+  factory DeadlockMatchPlayer.fromJson(Map<String, dynamic> json) {
+    final rawItems = json['items'];
+    return DeadlockMatchPlayer(
+      accountId: json['accountId']?.toString() ?? '',
+      beyondUserId: json['beyondUserId'] as String?,
+      beyondDisplayName: json['beyondDisplayName'] as String?,
+      beyondAvatarUrl: json['beyondAvatarUrl'] as String?,
+      team: (json['team'] as num?)?.toInt() ?? 0,
+      heroId: (json['heroId'] as num?)?.toInt() ?? 0,
+      heroName: json['heroName'] as String?,
+      heroIconUrl: json['heroIconUrl'] as String?,
+      heroLevel: (json['heroLevel'] as num?)?.toInt() ?? 0,
+      kills: (json['kills'] as num?)?.toInt() ?? 0,
+      deaths: (json['deaths'] as num?)?.toInt() ?? 0,
+      assists: (json['assists'] as num?)?.toInt() ?? 0,
+      netWorth: (json['netWorth'] as num?)?.toInt() ?? 0,
+      lastHits: (json['lastHits'] as num?)?.toInt() ?? 0,
+      denies: (json['denies'] as num?)?.toInt() ?? 0,
+      playerDamage: (json['playerDamage'] as num?)?.toInt() ?? 0,
+      objDamage: (json['objDamage'] as num?)?.toInt() ?? 0,
+      healing: (json['healing'] as num?)?.toInt() ?? 0,
+      damageTaken: (json['damageTaken'] as num?)?.toInt() ?? 0,
+      shotsHit: (json['shotsHit'] as num?)?.toInt() ?? 0,
+      shotsMissed: (json['shotsMissed'] as num?)?.toInt() ?? 0,
+      assignedLane: (json['assignedLane'] as num?)?.toInt(),
+      abandonedTimeSeconds:
+          (json['abandonedTimeSeconds'] as num?)?.toInt() ?? 0,
+      items: rawItems is List
+          ? rawItems
+                .whereType<Map<String, dynamic>>()
+                .map(DeadlockMatchItem.fromJson)
+                .toList()
+          : const <DeadlockMatchItem>[],
+    );
+  }
+
+  bool get isBeyondPlayer => beyondUserId != null && beyondUserId!.isNotEmpty;
+
+  String get displayHeroName =>
+      (heroName == null || heroName!.isEmpty) ? 'Held #$heroId' : heroName!;
+
+  String get displayPlayerName =>
+      (beyondDisplayName != null && beyondDisplayName!.isNotEmpty)
+      ? beyondDisplayName!
+      : displayHeroName;
+
+  double get kda => (kills + assists) / math.max(1, deaths);
+
+  double? get accuracy {
+    final total = shotsHit + shotsMissed;
+    if (total <= 0) return null;
+    return shotsHit / total;
+  }
+
+  /// End-Inventar ohne verkaufte Items.
+  List<DeadlockMatchItem> get activeItems =>
+      items.where((item) => !item.sold).toList(growable: false);
+}
+
+/// Aggregierte Team-Kennzahlen eines Deadlock-Matches.
+class DeadlockMatchTeam {
+  const DeadlockMatchTeam({
+    required this.team,
+    this.kills = 0,
+    this.deaths = 0,
+    this.assists = 0,
+    this.netWorth = 0,
+    this.playerDamage = 0,
+    this.objDamage = 0,
+    this.averageBadge,
+    this.averageRank,
+    this.averageSubrank,
+    this.averageRankName,
+    this.averageRankIconUrl,
+  });
+
+  final int team;
+  final int kills;
+  final int deaths;
+  final int assists;
+  final int netWorth;
+  final int playerDamage;
+  final int objDamage;
+  final int? averageBadge;
+  final int? averageRank;
+  final int? averageSubrank;
+  final String? averageRankName;
+  final String? averageRankIconUrl;
+
+  factory DeadlockMatchTeam.fromJson(Map<String, dynamic> json) {
+    return DeadlockMatchTeam(
+      team: (json['team'] as num?)?.toInt() ?? 0,
+      kills: (json['kills'] as num?)?.toInt() ?? 0,
+      deaths: (json['deaths'] as num?)?.toInt() ?? 0,
+      assists: (json['assists'] as num?)?.toInt() ?? 0,
+      netWorth: (json['netWorth'] as num?)?.toInt() ?? 0,
+      playerDamage: (json['playerDamage'] as num?)?.toInt() ?? 0,
+      objDamage: (json['objDamage'] as num?)?.toInt() ?? 0,
+      averageBadge: (json['averageBadge'] as num?)?.toInt(),
+      averageRank: (json['averageRank'] as num?)?.toInt(),
+      averageSubrank: (json['averageSubrank'] as num?)?.toInt(),
+      averageRankName: json['averageRankName'] as String?,
+      averageRankIconUrl: json['averageRankIconUrl'] as String?,
+    );
+  }
+
+  String get name => team == 0 ? 'Amber Hand' : 'Sapphire Flame';
+
+  String? get averageRankLabel {
+    final tier = averageRank;
+    if (tier == null || tier <= 0) return null;
+    final tierName = (averageRankName == null || averageRankName!.isEmpty)
+        ? rankNameForTier(tier)
+        : averageRankName!;
+    final roman = averageSubrank != null ? romanNumeral(averageSubrank!) : null;
+    return roman == null ? tierName : '$tierName $roman';
+  }
+}
+
+/// Detaillierte Match-Metadaten inklusive 12-Spieler-Scoreboard und Items.
+class DeadlockMatchDetail {
+  const DeadlockMatchDetail({
+    required this.matchId,
+    this.startTime,
+    this.durationSeconds = 0,
+    this.gameMode = 0,
+    this.matchMode = 0,
+    this.winningTeam,
+    this.teams = const <DeadlockMatchTeam>[],
+    this.players = const <DeadlockMatchPlayer>[],
+  });
+
+  final String matchId;
+  final String? startTime;
+  final int durationSeconds;
+  final int gameMode;
+  final int matchMode;
+  final int? winningTeam;
+  final List<DeadlockMatchTeam> teams;
+  final List<DeadlockMatchPlayer> players;
+
+  factory DeadlockMatchDetail.fromJson(Map<String, dynamic> json) {
+    final rawTeams = json['teams'];
+    final rawPlayers = json['players'];
+    return DeadlockMatchDetail(
+      matchId: json['matchId']?.toString() ?? '',
+      startTime: json['startTime'] as String?,
+      durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
+      gameMode: (json['gameMode'] as num?)?.toInt() ?? 0,
+      matchMode: (json['matchMode'] as num?)?.toInt() ?? 0,
+      winningTeam: (json['winningTeam'] as num?)?.toInt(),
+      teams: rawTeams is List
+          ? rawTeams
+                .whereType<Map<String, dynamic>>()
+                .map(DeadlockMatchTeam.fromJson)
+                .toList()
+          : const <DeadlockMatchTeam>[],
+      players: rawPlayers is List
+          ? rawPlayers
+                .whereType<Map<String, dynamic>>()
+                .map(DeadlockMatchPlayer.fromJson)
+                .toList()
+          : const <DeadlockMatchPlayer>[],
+    );
+  }
+
+  String? get gameModeLabel => switch (gameMode) {
+    1 => 'Normal',
+    4 => 'Street Brawl',
+    _ => null,
+  };
+
+  DeadlockMatchTeam? teamFor(int team) {
+    for (final entry in teams) {
+      if (entry.team == team) return entry;
+    }
+    return null;
+  }
+
+  List<DeadlockMatchPlayer> playersForTeam(int team) {
+    final result = players.where((p) => p.team == team).toList()
+      ..sort((a, b) => b.netWorth.compareTo(a.netWorth));
+    return result;
+  }
 }
 
 /// Aggregierte Kennzahlen eines Accounts, aus den Helden-Statistiken berechnet.
@@ -424,6 +785,16 @@ class GameSummary {
     required this.accuracy,
     required this.heroes,
     required this.recentMatches,
+    this.totalKills = 0,
+    this.totalDeaths = 0,
+    this.totalAssists = 0,
+    this.totalTimePlayedSeconds = 0,
+    this.killsPerMin = 0,
+    this.deathsPerMin = 0,
+    this.assistsPerMin = 0,
+    this.damageTakenPerMin = 0,
+    this.lastHitsPerMin = 0,
+    this.deniesPerMin = 0,
   });
 
   final int matches;
@@ -436,6 +807,16 @@ class GameSummary {
   final double accuracy;
   final List<DeadlockHeroStat> heroes;
   final List<DeadlockMatch> recentMatches;
+  final int totalKills;
+  final int totalDeaths;
+  final int totalAssists;
+  final int totalTimePlayedSeconds;
+  final double killsPerMin;
+  final double deathsPerMin;
+  final double assistsPerMin;
+  final double damageTakenPerMin;
+  final double lastHitsPerMin;
+  final double deniesPerMin;
 
   static const GameSummary empty = GameSummary(
     matches: 0,
@@ -457,6 +838,7 @@ class GameSummary {
     var kills = 0;
     var deaths = 0;
     var assists = 0;
+    var totalSeconds = 0;
     var minutes = 0.0;
     final weightedMinutes = <String, double>{};
 
@@ -467,6 +849,7 @@ class GameSummary {
       kills += hero.kills;
       deaths += hero.deaths;
       assists += hero.assists;
+      totalSeconds += hero.timePlayedSeconds;
       minutes += hero.minutes;
       _addWeight(weightedMinutes, 'kills', hero.killsPerMin, hero.minutes);
       _addWeight(weightedMinutes, 'deaths', hero.deathsPerMin, hero.minutes);
@@ -478,6 +861,19 @@ class GameSummary {
         hero.minutes,
       );
       _addWeight(weightedMinutes, 'damage', hero.damagePerMin, hero.minutes);
+      _addWeight(
+        weightedMinutes,
+        'damageTaken',
+        hero.damageTakenPerMin,
+        hero.minutes,
+      );
+      _addWeight(
+        weightedMinutes,
+        'lastHits',
+        hero.lastHitsPerMin,
+        hero.minutes,
+      );
+      _addWeight(weightedMinutes, 'denies', hero.deniesPerMin, hero.minutes);
       _addWeight(weightedMinutes, 'accuracy', hero.accuracy, hero.minutes);
     }
 
@@ -496,14 +892,46 @@ class GameSummary {
       accuracy: _average(weightedMinutes, 'accuracy', minutes),
       heroes: heroes,
       recentMatches: stats.matchHistory,
+      totalKills: kills,
+      totalDeaths: deaths,
+      totalAssists: assists,
+      totalTimePlayedSeconds: totalSeconds,
+      killsPerMin: _average(weightedMinutes, 'kills', minutes),
+      deathsPerMin: _average(weightedMinutes, 'deaths', minutes),
+      assistsPerMin: _average(weightedMinutes, 'assists', minutes),
+      damageTakenPerMin: _average(weightedMinutes, 'damageTaken', minutes),
+      lastHitsPerMin: _average(weightedMinutes, 'lastHits', minutes),
+      deniesPerMin: _average(weightedMinutes, 'denies', minutes),
     );
   }
 
-  int get recentWins =>
-      recentMatches.where((match) => match.outcome == MatchOutcome.win).length;
+  /// Aktuelle Serie über die letzten gewerteten Matches: positiv = Siege,
+  /// negativ = Niederlagen, 0 = keine Serie.
+  int get currentStreak {
+    var streak = 0;
+    MatchOutcome? first;
+    for (final match in recentMatches) {
+      final outcome = match.outcome;
+      if (outcome != MatchOutcome.win && outcome != MatchOutcome.loss) {
+        continue;
+      }
+      first ??= outcome;
+      if (outcome != first) break;
+      streak++;
+    }
+    if (first == MatchOutcome.loss) return -streak;
+    return streak;
+  }
 
-  int get recentLosses =>
-      recentMatches.where((match) => match.outcome == MatchOutcome.loss).length;
+  int get recentWins => recentMatches
+      .take(20)
+      .where((match) => match.outcome == MatchOutcome.win)
+      .length;
+
+  int get recentLosses => recentMatches
+      .take(20)
+      .where((match) => match.outcome == MatchOutcome.loss)
+      .length;
 
   DeadlockHeroStat? get topHero => heroes.isEmpty ? null : heroes.first;
 

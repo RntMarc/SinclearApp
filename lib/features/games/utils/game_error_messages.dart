@@ -29,6 +29,8 @@ String gameErrorMessage(Object error, {String? game}) {
           'versuchen.',
     'unknown_game' => 'Dieses Spiel wird nicht unterstützt.',
     'game_account_not_found' => 'Für dieses Spiel ist kein Account verknüpft.',
+    'invalid_match_id' => 'Die angegebene Match-ID ist ungültig.',
+    'match_not_found' => 'Zu diesem Match wurden keine Details gefunden.',
     'missing_user_ids' => 'Es wurden keine Spieler ausgewählt.',
     'too_many_user_ids' => 'Es wurden zu viele Spieler ausgewählt.',
     'user_not_found' => 'Der Nutzer wurde nicht gefunden.',

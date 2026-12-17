@@ -96,6 +96,14 @@ enum DashboardWidgetType {
     emptyText: 'Noch kein Server gewählt.',
     countFixed: 1,
     emptyDefault: WidgetEmptyState.hide,
+  ),
+  deadlockStats(
+    'Deadlock',
+    Icons.military_tech_rounded,
+    'Dein aktueller Rang, deine Form und das letzte Match.',
+    emptyText: 'Kein Deadlock-Account verknüpft.',
+    countFixed: 1,
+    emptyDefault: WidgetEmptyState.hide,
   );
 
   const DashboardWidgetType(
