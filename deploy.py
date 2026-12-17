@@ -461,6 +461,14 @@ def ftp_clean_versioned_dirs(
 
         print(f'    🗑  {name}/ (Legacy-Version älter als {min_age_days} Tage)')
         _ftp_rmtree(ftp, name)
+        try:
+            ftp.delete(f'{name}/.htaccess')
+        except ftplib.error_perm:
+            pass
+        try:
+            ftp.rmd(name)
+        except ftplib.error_perm:
+            pass
 
 
 def _ftp_list_modified_map(ftp, parent_dir='.'):
@@ -572,6 +580,8 @@ def _ftp_collect_root_version_references(ftp):
 
     for filename in files:
         if filename.startswith('.') and filename != '.htaccess':
+            continue
+        if CONTENT_HASH_PATTERN.search(filename):
             continue
         if filename != '.htaccess' and not filename.endswith(checked_suffixes):
             continue
