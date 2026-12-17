@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -115,7 +116,7 @@ class _WeatherDetailBodyState extends State<_WeatherDetailBody> {
           Center(
             child: Padding(
               padding: EdgeInsets.all(tokens.spaceXl),
-              child: CircularProgressIndicator(color: tokens.primary),
+              child: DesignSpinner(color: tokens.primary),
             ),
           )
         else if (_error != null)

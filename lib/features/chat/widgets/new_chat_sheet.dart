@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
 
@@ -70,14 +72,7 @@ class _NewChatSheetState extends State<NewChatSheet> {
     } catch (e, st) {
       _log.warning('openConversation failed', e, st);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: DesignText(
-            'Chat konnte nicht geöffnet werden.',
-            color: DesignTheme.of(context).textOnPrimary,
-          ),
-        ),
-      );
+      showDesignToast(context, 'Chat konnte nicht geöffnet werden.');
     }
   }
 
@@ -112,7 +107,7 @@ class _NewChatSheetState extends State<NewChatSheet> {
           Padding(
             padding: EdgeInsets.all(tokens.spaceLg),
             child: Center(
-              child: CircularProgressIndicator(color: tokens.primary),
+              child: DesignSpinner(color: tokens.primary),
             ),
           )
         else if (_error != null)

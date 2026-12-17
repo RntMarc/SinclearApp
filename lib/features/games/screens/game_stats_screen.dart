@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
@@ -340,9 +342,9 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
             Expanded(
               child: _loading
                   ? Center(
-                      child: CircularProgressIndicator(color: tokens.primary),
+                      child: DesignSpinner(color: tokens.primary),
                     )
-                  : RefreshIndicator(
+                  : DesignRefreshIndicator(
                       onRefresh: _load,
                       child: CustomScrollView(
                         controller: _scrollController,

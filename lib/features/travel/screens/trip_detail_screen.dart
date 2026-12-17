@@ -1,10 +1,14 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
@@ -337,15 +341,11 @@ class _TripDetailScreenState extends State<TripDetailScreen>
       if (mounted) context.go('/reisen');
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(travelErrorMessage(e))));
+      showDesignToast(context, travelErrorMessage(e));
     } catch (e, st) {
       _log.warning('Failed to delete trip', e, st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Fehler beim Löschen.')));
+      showDesignToast(context, 'Fehler beim Löschen.');
     }
   }
 
@@ -379,11 +379,11 @@ class _TripDetailScreenState extends State<TripDetailScreen>
   Widget _buildBody() {
     final tokens = DesignTheme.of(context);
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (_error != null) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
           child: Center(
@@ -426,11 +426,12 @@ class _TripDetailScreenState extends State<TripDetailScreen>
     final tabTitles = _getTabTitles(trip);
     final mapTabIndex = tabTitles.indexOf('Karte');
 
-    final tabs = <Tab>[];
+    final tabItems = tabTitles
+        .map((title) => DesignTabBarItem(label: title))
+        .toList();
     final tabViews = <Widget>[];
 
     for (final title in tabTitles) {
-      tabs.add(Tab(text: title));
       switch (title) {
         case 'Übersicht':
           tabViews.add(
@@ -482,21 +483,17 @@ class _TripDetailScreenState extends State<TripDetailScreen>
       }
     }
 
-    _ensureTabController(tabs.length);
+    _ensureTabController(tabItems.length);
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _refresh,
       child: Column(
         children: [
-          TabBar(
-            controller: _tabController,
-            indicatorColor: tokens.primary,
-            labelColor: tokens.textHigh,
-            unselectedLabelColor: tokens.textLow,
-            labelStyle: tokens.bodyStyle(tokens.textHigh),
-            unselectedLabelStyle: tokens.labelStyle(tokens.textLow),
-            isScrollable: tabs.length > 3,
-            tabs: tabs,
+          DesignTabBar(
+            index: _currentTabIndex.clamp(0, tabItems.length - 1),
+            scrollable: tabItems.length > 3,
+            onChanged: (i) => _tabController?.animateTo(i),
+            items: tabItems,
           ),
           Expanded(
             child: TabBarView(controller: _tabController, children: tabViews),

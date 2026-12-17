@@ -1,6 +1,8 @@
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
@@ -118,19 +120,19 @@ class _PhotosScreenState extends State<PhotosScreen> {
     final tokens = DesignTheme.of(context);
 
     if (_loading) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _loadFirstPage,
         child: ListView(
           children: [
             const SizedBox(height: 160),
-            Center(child: CircularProgressIndicator(color: tokens.primary)),
+            Center(child: DesignSpinner(color: tokens.primary)),
           ],
         ),
       );
     }
 
     if (_error != null) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _loadFirstPage,
         child: ListView(
           children: [
@@ -161,7 +163,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
     }
 
     if (_photos.isEmpty) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _loadFirstPage,
         child: ListView(
           children: [
@@ -178,7 +180,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
       );
     }
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _loadFirstPage,
       child: LayoutBuilder(
         builder: (context, constraints) {

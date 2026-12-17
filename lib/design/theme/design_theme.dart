@@ -1,9 +1,15 @@
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import '../design_variant.dart';
 import 'app_design.dart';
 import '../tokens/design_tokens.dart';
 
 export '../tokens/design_tokens.dart';
+
+/// Optional callback supplied by the host app so catalog widgets (e.g.
+/// [DesignAvatar]) can upgrade preview images to full quality without
+/// importing feature/DI code into `lib/design/`.
+typedef DesignMediaLoader = Future<Uint8List?> Function(String hash);
 
 /// Provides the active [DesignVariant], resolved [DesignTokens], grain overlay
 /// intensity, theme mode and custom accent color to the widget catalog.
@@ -18,6 +24,7 @@ class DesignScope extends StatefulWidget {
     this.grain,
     this.themeMode,
     this.customAccent,
+    this.mediaLoader,
     required this.child,
     super.key,
   });
@@ -38,8 +45,18 @@ class DesignScope extends StatefulWidget {
   /// Only used when [variant] is [DesignVariant.custom].
   final ValueNotifier<Color>? customAccent;
 
+  /// Optional host callback to fetch full-quality media bytes by hash.
+  final DesignMediaLoader? mediaLoader;
+
   /// The widget tree that should consume the active design.
   final Widget child;
+
+  /// Returns the optional host media loader, or `null` when none was wired.
+  static DesignMediaLoader? mediaLoaderOf(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<_DesignInherited>()
+        ?.mediaLoader;
+  }
 
   /// The active variant (call inside build / from descendants).
   static DesignVariant variantOf(BuildContext context) {
@@ -96,10 +113,25 @@ class DesignScope extends StatefulWidget {
   }
 
   /// The resolved tokens for the active variant and current brightness.
+  ///
+  /// Resolves brightness from [themeMode] and [MediaQuery.platformBrightnessOf]
+  /// without touching Material's `Theme.of(context)`.
   static DesignTokens of(BuildContext context) {
+    final tokens = maybeOf(context);
+    assert(tokens != null, 'No DesignScope found in widget tree.');
+    return tokens!;
+  }
+
+  /// Like [of], but returns `null` when no [DesignScope] ancestor exists.
+  static DesignTokens? maybeOf(BuildContext context) {
     final inherited = context
-        .dependOnInheritedWidgetOfExactType<_DesignInherited>()!;
-    final brightness = Theme.of(context).brightness;
+        .dependOnInheritedWidgetOfExactType<_DesignInherited>();
+    if (inherited == null) return null;
+    final brightness = switch (inherited.themeMode) {
+      ThemeMode.light => Brightness.light,
+      ThemeMode.dark => Brightness.dark,
+      ThemeMode.system => MediaQuery.platformBrightnessOf(context),
+    };
     return AppDesign.resolve(
       inherited.variant,
       brightness,
@@ -123,14 +155,21 @@ class _DesignScopeState extends State<DesignScope> {
   late ValueNotifier<double> _grain;
   late ValueNotifier<ThemeMode> _themeMode;
   late ValueNotifier<Color> _customAccent;
+  bool _ownsGrain = false;
+  bool _ownsThemeMode = false;
+  bool _ownsCustomAccent = false;
 
   @override
   void initState() {
     super.initState();
+    _ownsGrain = widget.grain == null;
+    _ownsThemeMode = widget.themeMode == null;
+    _ownsCustomAccent = widget.customAccent == null;
     _grain = widget.grain ?? ValueNotifier<double>(0.0);
     _themeMode = widget.themeMode ?? ValueNotifier<ThemeMode>(ThemeMode.system);
     _customAccent =
-        widget.customAccent ?? ValueNotifier<Color>(const Color(0xFF0064EA));
+        widget.customAccent ??
+        ValueNotifier<Color>(DesignTokens.defaultCustomAccent);
     widget.variant.addListener(_onChanged);
     _grain.addListener(_onChanged);
     _themeMode.addListener(_onChanged);
@@ -146,22 +185,28 @@ class _DesignScopeState extends State<DesignScope> {
     }
     if (oldWidget.grain != widget.grain) {
       _grain.removeListener(_onChanged);
+      if (_ownsGrain) _grain.dispose();
+      _ownsGrain = widget.grain == null;
       _grain = widget.grain ?? ValueNotifier<double>(0.0);
       _grain.addListener(_onChanged);
     }
     if (oldWidget.themeMode != widget.themeMode) {
       _themeMode.removeListener(_onChanged);
+      if (_ownsThemeMode) _themeMode.dispose();
+      _ownsThemeMode = widget.themeMode == null;
       _themeMode =
           widget.themeMode ?? ValueNotifier<ThemeMode>(ThemeMode.system);
       _themeMode.addListener(_onChanged);
     }
     if (oldWidget.customAccent != widget.customAccent) {
       _customAccent.removeListener(_onChanged);
+      if (_ownsCustomAccent) _customAccent.dispose();
+      _ownsCustomAccent = widget.customAccent == null;
       _customAccent =
-          widget.customAccent ?? ValueNotifier<Color>(const Color(0xFF0064EA));
+          widget.customAccent ??
+          ValueNotifier<Color>(DesignTokens.defaultCustomAccent);
       _customAccent.addListener(_onChanged);
     }
-    _onChanged();
   }
 
   @override
@@ -170,6 +215,9 @@ class _DesignScopeState extends State<DesignScope> {
     _grain.removeListener(_onChanged);
     _themeMode.removeListener(_onChanged);
     _customAccent.removeListener(_onChanged);
+    if (_ownsGrain) _grain.dispose();
+    if (_ownsThemeMode) _themeMode.dispose();
+    if (_ownsCustomAccent) _customAccent.dispose();
     super.dispose();
   }
 
@@ -186,6 +234,7 @@ class _DesignScopeState extends State<DesignScope> {
       themeModeNotifier: _themeMode,
       customAccent: _customAccent.value,
       customAccentNotifier: _customAccent,
+      mediaLoader: widget.mediaLoader,
       child: widget.child,
     );
   }
@@ -201,6 +250,7 @@ class _DesignInherited extends InheritedWidget {
     required this.themeModeNotifier,
     required this.customAccent,
     required this.customAccentNotifier,
+    required this.mediaLoader,
     required super.child,
   });
 
@@ -212,13 +262,15 @@ class _DesignInherited extends InheritedWidget {
   final ValueNotifier<ThemeMode> themeModeNotifier;
   final Color customAccent;
   final ValueNotifier<Color> customAccentNotifier;
+  final DesignMediaLoader? mediaLoader;
 
   @override
   bool updateShouldNotify(covariant _DesignInherited old) =>
       old.variant != variant ||
       old.grainOpacity != grainOpacity ||
       old.themeMode != themeMode ||
-      old.customAccent != customAccent;
+      old.customAccent != customAccent ||
+      old.mediaLoader != mediaLoader;
 }
 
 /// Convenience alias. Catalog widgets read the active design via

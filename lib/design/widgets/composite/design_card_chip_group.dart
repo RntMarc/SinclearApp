@@ -1,7 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import '../../theme/design_theme.dart';
 import '../foundation/design_text.dart';
-import 'press_scale.dart';
+import '../primitives/press_scale.dart';
 
 /// An item displayed in a [DesignCardChipGroup].
 class DesignCardChipItem {
@@ -20,13 +20,9 @@ class DesignCardChipItem {
 
 /// Horizontal scrollable group of compact card-style chips.
 ///
-/// Each item renders with card styling ([DesignTokens.surface] background,
-/// [DesignTokens.surfaceShadow], [DesignTokens.radiusLg] border-radius, border)
-/// but compact height and [DesignTextStyle.label] font — matching the
-/// dimensions of a chip with the visual weight of a card.
-///
-/// Wenn [initialScrollIndex] gesetzt ist, scrollt die Gruppe beim ersten
-/// Aufbau automatisch zu diesem Index, sodass das Item sichtbar wird.
+/// Uses an intrinsic-height horizontal [SingleChildScrollView] so large system
+/// text scales never overflow vertically. When [initialScrollIndex] is set,
+/// scrolls smoothly into view on initial layout.
 class DesignCardChipGroup extends StatefulWidget {
   const DesignCardChipGroup({
     required this.items,
@@ -68,19 +64,18 @@ class _DesignCardChipGroupState extends State<DesignCardChipGroup> {
   }
 
   void _scrollToIndex() {
-    if (_scrolled) return;
+    if (_scrolled || !mounted) return;
     final index = widget.initialScrollIndex!;
     if (index >= widget.items.length) return;
     _scrolled = true;
     final key = _itemKeys[index];
-    if (key?.currentContext == null) return;
-    final ctx = key!.currentContext!;
-    if (ctx.findRenderObject() == null) return;
-    Scrollable.ensureVisible(
-      ctx,
-      alignment: 0.1,
-      duration: const Duration(milliseconds: 200),
-    );
+    final ctx = key?.currentContext;
+    if (ctx == null || ctx.findRenderObject() == null) return;
+    final tokens = DesignTheme.of(context);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : tokens.durationNormal;
+    Scrollable.ensureVisible(ctx, alignment: 0.1, duration: duration);
   }
 
   @override
@@ -93,25 +88,26 @@ class _DesignCardChipGroupState extends State<DesignCardChipGroup> {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
 
-    return SizedBox(
-      height: tokens.spaceLg * 3,
-      child: Padding(
-        padding: EdgeInsets.only(top: tokens.spaceSm),
-        child: ListView.separated(
-          controller: _scrollController,
-          clipBehavior: Clip.none,
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-          separatorBuilder: (_, _) => SizedBox(width: tokens.spaceSm),
-          itemCount: widget.items.length,
-          itemBuilder: (context, index) {
-            final item = widget.items[index];
-            return _CardChip(
-              key: _itemKeys.putIfAbsent(index, () => GlobalKey()),
-              item: item,
-            );
-          },
-        ),
+    return SingleChildScrollView(
+      controller: _scrollController,
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        tokens.spaceSm,
+        tokens.spaceLg,
+        tokens.spaceXs,
+      ),
+      child: Row(
+        children: <Widget>[
+          for (var i = 0; i < widget.items.length; i++) ...<Widget>[
+            if (i > 0) SizedBox(width: tokens.spaceSm),
+            _CardChip(
+              key: _itemKeys.putIfAbsent(i, () => GlobalKey()),
+              item: widget.items[i],
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -125,17 +121,25 @@ class _CardChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-
     final bg = item.selected ? tokens.primary : tokens.surface;
-    final fg = item.selected ? tokens.textOnPrimary : tokens.textHigh;
+    final fg = item.selected ? tokens.onPrimary : tokens.textHigh;
+    final radius = BorderRadius.circular(tokens.radiusLg);
 
     return PressScale(
       onTap: item.onTap,
+      borderRadius: radius,
+      semanticLabel: item.label,
+      semanticButton: true,
+      semanticSelected: item.selected,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: EdgeInsets.symmetric(
+          horizontal: tokens.spaceMd,
+          vertical: tokens.spaceSm,
+        ),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(tokens.radiusLg),
+          borderRadius: radius,
           border: item.selected
               ? null
               : Border.all(color: tokens.border.withValues(alpha: 0.5)),
@@ -143,13 +147,12 @@ class _CardChip extends StatelessWidget {
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
+          children: <Widget>[
+            DesignText(
               item.icon,
-              style: const TextStyle(
-                fontSize: 16,
-                decoration: TextDecoration.none,
-              ),
+              style: DesignTextStyle.body,
+              color: fg,
+              linkify: false,
             ),
             SizedBox(width: tokens.spaceXs),
             DesignText(item.label, style: DesignTextStyle.label, color: fg),

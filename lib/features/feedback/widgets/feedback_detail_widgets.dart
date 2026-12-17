@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../core/utils/date_utils.dart' as app_date;
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -208,7 +209,7 @@ class FeedbackCommentsCard extends StatelessWidget {
             ),
           SizedBox(height: tokens.spaceMd),
           if (commentsLoading)
-            const Center(child: CircularProgressIndicator())
+            const Center(child: DesignSpinner())
           else if (comments.isEmpty)
             Center(
               child: DesignText(

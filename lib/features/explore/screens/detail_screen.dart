@@ -1,4 +1,7 @@
 import 'dart:convert';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:developer' as developer;
 import 'dart:typed_data';
 
@@ -123,15 +126,11 @@ class _DetailScreenState extends State<DetailScreen> {
       final place = await explore.update(widget.id);
       if (!mounted) return;
       setState(() => _place = place);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('OSM-Daten aktualisiert.')));
+      showDesignToast(context, 'OSM-Daten aktualisiert.');
     } catch (e, st) {
       developer.log('Failed to refresh place', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Aktualisierung fehlgeschlagen.')),
-      );
+      showDesignToast(context, 'Aktualisierung fehlgeschlagen.');
     }
   }
 
@@ -188,9 +187,7 @@ class _DetailScreenState extends State<DetailScreen> {
       final explore = AppScope.of(context).explore;
       await explore.delete(widget.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Ort gelöscht.')));
+      showDesignToast(context, 'Ort gelöscht.');
       if (!mounted) return;
       context.pop();
     } on ApiException catch (e) {
@@ -201,15 +198,11 @@ class _DetailScreenState extends State<DetailScreen> {
         return;
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Löschen fehlgeschlagen.')));
+      showDesignToast(context, 'Löschen fehlgeschlagen.');
     } catch (e, st) {
       developer.log('Failed to delete place', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Löschen fehlgeschlagen.')));
+      showDesignToast(context, 'Löschen fehlgeschlagen.');
     }
   }
 
@@ -391,9 +384,7 @@ class _DetailScreenState extends State<DetailScreen> {
     } catch (e, st) {
       developer.log('Failed to create review', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Fehler beim Speichern.')));
+      showDesignToast(context, 'Fehler beim Speichern.');
     }
   }
 
@@ -417,9 +408,7 @@ class _DetailScreenState extends State<DetailScreen> {
     } catch (e, st) {
       developer.log('Failed to update review', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Fehler beim Speichern.')));
+      showDesignToast(context, 'Fehler beim Speichern.');
     }
   }
 
@@ -439,16 +428,10 @@ class _DetailScreenState extends State<DetailScreen> {
     } catch (e, st) {
       developer.log('Failed to upload review photo', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            e is ApiException
+      showDesignToast(context, e is ApiException
                 ? 'Bewertung gespeichert, aber das Foto konnte nicht '
                       'hochgeladen werden.'
-                : 'Bewertung gespeichert, Foto-Fehler: $e',
-          ),
-        ),
-      );
+                : 'Bewertung gespeichert, Foto-Fehler: $e');
     }
   }
 
@@ -521,9 +504,7 @@ class _DetailScreenState extends State<DetailScreen> {
     } catch (e, st) {
       developer.log('Failed to delete review', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Löschen fehlgeschlagen.')));
+      showDesignToast(context, 'Löschen fehlgeschlagen.');
     }
   }
 
@@ -564,11 +545,11 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Widget _buildBody(DesignTokens tokens, bool guest) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (_error != null || _place == null) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
           child: Center(
@@ -604,7 +585,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final currentUserId = auth.userId ?? '';
 
     if (isWide) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: PlaceDetailWide(
           place: place,
@@ -622,7 +603,7 @@ class _DetailScreenState extends State<DetailScreen> {
         ),
       );
     }
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: PlaceDetailNarrow(
         place: place,

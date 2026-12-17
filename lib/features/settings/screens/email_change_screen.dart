@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
@@ -96,11 +97,7 @@ class _EmailChangeScreenState extends State<EmailChangeScreen> {
       }
       await scope.auth.logout();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('E-Mail geändert. Bitte melde dich neu an.'),
-        ),
-      );
+      showDesignToast(context, 'E-Mail geändert. Bitte melde dich neu an.');
       context.go('/');
     } on ApiException catch (e) {
       if (!mounted) return;

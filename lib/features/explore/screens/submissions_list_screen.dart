@@ -1,5 +1,7 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
@@ -143,7 +145,7 @@ class _SubmissionsListScreenState extends State<SubmissionsListScreen> {
 
   Widget _buildBody(DesignTokens tokens) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (_error != null) {
@@ -186,7 +188,7 @@ class _SubmissionsListScreenState extends State<SubmissionsListScreen> {
       );
     }
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: ListView.separated(
         controller: _scrollController,
@@ -198,7 +200,7 @@ class _SubmissionsListScreenState extends State<SubmissionsListScreen> {
             return Center(
               child: Padding(
                 padding: EdgeInsets.all(tokens.spaceLg),
-                child: CircularProgressIndicator(color: tokens.primary),
+                child: DesignSpinner(color: tokens.primary),
               ),
             );
           }

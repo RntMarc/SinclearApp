@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -109,15 +111,11 @@ class _AdminModerationDetailScreenState
         _saving = false;
       });
       unawaited(admin.refreshWorkCountsSilently());
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Status gespeichert.')));
+      showDesignToast(context, 'Status gespeichert.');
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(adminErrorMessage(error))));
+      showDesignToast(context, adminErrorMessage(error));
     }
   }
 
@@ -177,15 +175,11 @@ class _AdminModerationDetailScreenState
         _deleting = false;
       });
       unawaited(admin.refreshWorkCountsSilently());
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Objekt gelöscht, Anfrage akzeptiert.')),
-      );
+      showDesignToast(context, 'Objekt gelöscht, Anfrage akzeptiert.');
     } catch (error) {
       if (!mounted) return;
       setState(() => _deleting = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(adminErrorMessage(error))));
+      showDesignToast(context, adminErrorMessage(error));
       await _load();
     }
   }
@@ -193,7 +187,7 @@ class _AdminModerationDetailScreenState
   Widget _buildBody() {
     final tokens = DesignTheme.of(context);
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: DesignSpinner());
     }
     final request = _request;
     if (request == null) {

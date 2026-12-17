@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/widgets/design_adaptive_image.dart';
+import '../../../design/widgets/primitives/design_adaptive_image.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
@@ -144,7 +145,7 @@ class ForumPostList extends StatelessWidget {
       return Center(
         child: Padding(
           padding: EdgeInsets.all(tokens.spaceXl),
-          child: CircularProgressIndicator(color: tokens.primary),
+          child: DesignSpinner(color: tokens.primary),
         ),
       );
     }
@@ -188,7 +189,7 @@ class ForumPostList extends StatelessWidget {
           Padding(
             padding: EdgeInsets.all(tokens.spaceLg),
             child: Center(
-              child: CircularProgressIndicator(color: tokens.primary),
+              child: DesignSpinner(color: tokens.primary),
             ),
           ),
       ],

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sinclear_beyond/design/design_variant.dart';
 import 'package:sinclear_beyond/design/theme/design_theme.dart';
 import 'package:sinclear_beyond/design/widgets/primitives/design_fab.dart';
+import 'package:sinclear_beyond/design/widgets/primitives/design_spinner.dart';
 
 Widget wrap(Widget child) {
   return DesignScope(
@@ -21,7 +22,7 @@ void main() {
     );
 
     expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(DesignSpinner), findsNothing);
 
     await tester.tap(find.byType(DesignFab));
     expect(taps, 1);
@@ -40,7 +41,7 @@ void main() {
     );
 
     expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(DesignSpinner), findsOneWidget);
 
     await tester.tap(find.byType(DesignFab));
     expect(taps, 0);

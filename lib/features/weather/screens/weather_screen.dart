@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
@@ -83,7 +84,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
       children: [
         DesignSurface(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: RefreshIndicator(
+          child: DesignRefreshIndicator(
             onRefresh: _init,
             child: _locations.isEmpty
                 ? _buildEmpty(tokens)

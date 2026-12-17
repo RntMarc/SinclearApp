@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
@@ -91,9 +95,7 @@ class _DavTokensScreenState extends State<DavTokensScreen> {
   Future<void> _copy(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Kopiert')));
+    showDesignToast(context, 'Kopiert');
   }
 
   Future<void> _createToken() async {
@@ -117,9 +119,7 @@ class _DavTokensScreenState extends State<DavTokensScreen> {
       final message = e.toString().contains('409')
           ? 'Maximale Anzahl an Tokens erreicht (5).'
           : 'Token konnte nicht erstellt werden.';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      showDesignToast(context, message);
     }
   }
 
@@ -230,9 +230,7 @@ class _DavTokensScreenState extends State<DavTokensScreen> {
       _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Token konnte nicht widerrufen werden.')),
-      );
+      showDesignToast(context, 'Token konnte nicht widerrufen werden.');
     }
   }
 
@@ -251,7 +249,7 @@ class _DavTokensScreenState extends State<DavTokensScreen> {
             title: 'Kalender-Anbindung',
           ),
           Expanded(
-            child: RefreshIndicator(
+            child: DesignRefreshIndicator(
               onRefresh: _load,
               child: SingleChildScrollView(
                 padding: EdgeInsets.symmetric(vertical: tokens.spaceMd),
@@ -420,36 +418,30 @@ class _DavTokensScreenState extends State<DavTokensScreen> {
                 ),
               ),
               _nativeSyncBusy
-                  ? SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: tokens.primary,
-                      ),
+                  ? DesignSpinner(
+                      size: 24,
+                      strokeWidth: 2,
+                      color: tokens.primary,
                     )
-                  : Material(
-                      type: MaterialType.transparency,
-                      child: Switch(
-                        value: _nativeSyncEnabled,
-                        onChanged: _toggleNativeSync,
-                        activeThumbColor: tokens.primary,
-                      ),
+                  : DesignSwitch(
+                      value: _nativeSyncEnabled,
+                      onChanged: _toggleNativeSync,
+                      semanticLabel: 'Nativen Kalender-Sync aktivieren',
                     ),
             ],
           ),
           if (_nativeSyncEnabled) ...[
-            const SizedBox(height: 16),
+            SizedBox(height: tokens.spaceLg),
             DesignText(
               'Sichtbare Kalender',
               style: DesignTextStyle.label,
               color: tokens.textLow,
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: tokens.spaceXs),
             for (final type in DavSyncService.calendarTypes) _segmentTile(type),
           ],
           if (_nativeSyncEnabled && _nativeSyncStatus != null) ...[
-            const SizedBox(height: 8),
+            SizedBox(height: tokens.spaceSm),
             if (_isSyncError(_nativeSyncStatus!))
               _syncErrorCard(_nativeSyncStatus!)
             else
@@ -488,13 +480,11 @@ class _DavTokensScreenState extends State<DavTokensScreen> {
               color: tokens.textHigh,
             ),
           ),
-          Material(
-            type: MaterialType.transparency,
-            child: Switch(
-              value: enabled,
-              onChanged: (v) => _toggleSegment(type, v),
-              activeThumbColor: Color(type.color),
-            ),
+          DesignSwitch(
+            value: enabled,
+            onChanged: (v) => _toggleSegment(type, v),
+            activeColor: Color(type.color),
+            semanticLabel: type.label,
           ),
         ],
       ),
@@ -751,7 +741,7 @@ class _DavTokensScreenState extends State<DavTokensScreen> {
     if (_loading) {
       return Padding(
         padding: EdgeInsets.all(tokens.spaceXl),
-        child: Center(child: CircularProgressIndicator(color: tokens.primary)),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
     if (_error != null) {

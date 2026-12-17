@@ -1,6 +1,8 @@
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -197,7 +199,7 @@ class _PollListScreenState extends State<PollListScreen> {
 
   Widget _buildBody(DesignTokens tokens) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
     if (_error != null) {
       return Center(
@@ -225,7 +227,7 @@ class _PollListScreenState extends State<PollListScreen> {
       listenable: AppScope.of(context).notification,
       builder: (context, _) {
         final unread = AppScope.of(context).notification.unreadPollIds;
-        return RefreshIndicator(
+        return DesignRefreshIndicator(
           onRefresh: () async {
             await _load(reset: true);
             await _refreshUnread();
@@ -253,7 +255,7 @@ class _PollListScreenState extends State<PollListScreen> {
                       return Padding(
                         padding: EdgeInsets.all(tokens.spaceLg),
                         child: Center(
-                          child: CircularProgressIndicator(
+                          child: DesignSpinner(
                             color: tokens.primary,
                           ),
                         ),

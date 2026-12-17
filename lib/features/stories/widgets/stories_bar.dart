@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_toast.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -218,16 +219,12 @@ class _StoriesBarState extends State<StoriesBar>
   void _onStoryDeleted() {
     if (!mounted) return;
     refresh();
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Story gelöscht')));
+    showDesignToast(context, 'Story gelöscht');
   }
 
   void _onStoryReported() {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Meldung gesendet')));
+    showDesignToast(context, 'Meldung gesendet');
   }
 
   Future<void> _createStory(BuildContext context) async {

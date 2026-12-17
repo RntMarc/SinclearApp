@@ -1,7 +1,12 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:flutter/widgets.dart';
 import '../../design/theme/design_theme.dart';
 import '../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../design/widgets/composite/design_list_tile.dart';
 import '../../design/widgets/foundation/design_text.dart';
+import '../../design/widgets/primitives/design_field_frame.dart';
+import '../../design/widgets/primitives/design_text_field.dart';
+import '../../design/widgets/primitives/press_scale.dart';
 import '../di/app_scope.dart';
 
 /// Oeffnet die durchsuchbare Zeitzonen-Auswahl und liefert die gewaehlte Zone
@@ -20,8 +25,8 @@ Future<String?> showTimeZoneSheet({
 
 /// Auswahlfeld fuer IANA-Zeitzonen mit Suche.
 ///
-/// Zeigt den aktuellen Wert im Stil der Design-Formularfelder und oeffnet
-/// eine durchsuchbare Liste aller verfuegbaren Zonen.
+/// Zeigt den aktuellen Wert über [DesignFieldFrame] + [PressScale] und öffnet
+/// ein [showDesignSheet] mit [DesignTextField] und [DesignListTile].
 class TimeZonePicker extends StatelessWidget {
   const TimeZonePicker({
     required this.value,
@@ -50,37 +55,25 @@ class TimeZonePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return GestureDetector(
+    return PressScale(
       onTap: () => _openPicker(context),
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: tokens.spaceMd,
-          vertical: tokens.spaceSm,
+      borderRadius: BorderRadius.circular(tokens.radiusMd),
+      semanticLabel: '$hint: ${value.isEmpty ? 'nicht gewählt' : value}',
+      semanticButton: true,
+      child: DesignFieldFrame(
+        prefixIcon: Icons.public_rounded,
+        suffix: Icon(
+          Icons.expand_more_rounded,
+          color: tokens.textLow,
+          size: 20,
         ),
-        decoration: BoxDecoration(
-          color: tokens.surface,
-          borderRadius: BorderRadius.circular(tokens.radiusMd),
-          border: Border.all(
-            color: tokens.border.withValues(alpha: 0.8),
-            width: 1.5,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.public_rounded, color: tokens.textLow, size: 20),
-            SizedBox(width: tokens.spaceSm),
-            Expanded(
-              child: DesignText(
-                value.isEmpty ? hint : value,
-                style: DesignTextStyle.body,
-                color: value.isEmpty ? tokens.textLow : tokens.textHigh,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            SizedBox(width: tokens.spaceSm),
-            Icon(Icons.expand_more_rounded, color: tokens.textLow, size: 20),
-          ],
+        child: DesignText(
+          value.isEmpty ? hint : value,
+          style: DesignTextStyle.body,
+          color: value.isEmpty ? tokens.textLow : tokens.textHigh,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          linkify: false,
         ),
       ),
     );
@@ -118,31 +111,20 @@ class _TimeZoneSheetState extends State<_TimeZoneSheet> {
     final tokens = DesignTheme.of(context);
     final zones = _filtered;
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        tokens.spaceLg,
-        tokens.spaceLg,
-        tokens.spaceLg,
-        tokens.spaceLg + MediaQuery.of(context).viewInsets.bottom,
-      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+        children: <Widget>[
           DesignText(
             widget.title,
             style: DesignTextStyle.subtitle,
             color: tokens.textHigh,
           ),
-          SizedBox(height: tokens.spaceMd),
-          TextField(
-            autofocus: false,
-            decoration: InputDecoration(
-              hintText: 'Zeitzone suchen...',
-              prefixIcon: const Icon(Icons.search_rounded),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(tokens.radiusMd),
-              ),
-            ),
+          SizedBox(height: tokens.spaceLg),
+          DesignTextField(
+            hint: 'Zeitzone suchen...',
+            prefixIcon: Icons.search_rounded,
             onChanged: (value) => setState(() => _query = value),
           ),
           SizedBox(height: tokens.spaceMd),
@@ -153,19 +135,19 @@ class _TimeZoneSheetState extends State<_TimeZoneSheet> {
               itemBuilder: (context, index) {
                 final zone = zones[index];
                 final selected = zone == widget.value;
-                return ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.symmetric(
+                return DesignListTile(
+                  title: zone,
+                  selected: selected,
+                  padding: EdgeInsets.symmetric(
                     horizontal: tokens.spaceSm,
-                  ),
-                  title: Text(
-                    zone,
-                    style: TextStyle(
-                      color: selected ? tokens.primary : tokens.textHigh,
-                    ),
+                    vertical: tokens.spaceSm,
                   ),
                   trailing: selected
-                      ? Icon(Icons.check_rounded, color: tokens.primary)
+                      ? Icon(
+                          Icons.check_rounded,
+                          color: tokens.primary,
+                          size: 20,
+                        )
                       : null,
                   onTap: () => Navigator.pop(context, zone),
                 );

@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/image/image_provider_helper.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/url_helper.dart';
-import '../../../core/widgets/design_adaptive_image.dart';
+import '../../../design/widgets/primitives/design_adaptive_image.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_media_viewer.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
@@ -243,43 +245,23 @@ class RecipeImageViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
     return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: InteractiveViewer(
-              maxScale: 5,
-              child: Center(
-                child: Image(
-                  image: provider,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const Icon(
-                    Icons.broken_image_rounded,
-                    size: 64,
-                    color: Colors.white54,
-                  ),
-                ),
-              ),
+      body: DesignMediaViewer(
+        itemCount: 1,
+        showCounter: false,
+        itemBuilder: (context, _) => InteractiveViewer(
+          maxScale: 5,
+          child: Image(
+            image: provider,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => Icon(
+              Icons.broken_image_rounded,
+              size: 64,
+              color: tokens.mediaForegroundMuted,
             ),
           ),
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Semantics(
-                  button: true,
-                  label: 'Schließen',
-                  child: DesignIconButton(
-                    icon: Icons.close_rounded,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -427,7 +409,7 @@ class RecipeReviewsSection extends StatelessWidget {
     }
 
     if (loading && reviews == null) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (error != null && reviews == null) {

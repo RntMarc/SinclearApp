@@ -58,9 +58,7 @@ class MateriaPopTokens extends DesignTokens {
       : const Color(0xFFF472B6);
 
   @override
-  Color get onSecondary => isDark
-      ? const Color(0xFF2A0F22)
-      : const Color(0xFFFFFFFF);
+  Color get onSecondary => const Color(0xFF2A0F22);
 
   @override
   Color get accentA => const Color(0xFF22D3EE);
@@ -75,10 +73,6 @@ class MateriaPopTokens extends DesignTokens {
   @override
   Color get textLow =>
       isDark ? const Color(0xFFB6A8D6) : const Color(0xFF6B6380);
-
-  @override
-  Color get textOnPrimary =>
-      isDark ? const Color(0xFF1A0F2E) : const Color(0xFFFFFFFF);
 
   @override
   Color get border =>

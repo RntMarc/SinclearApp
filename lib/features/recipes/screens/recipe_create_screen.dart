@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:developer' as developer;
 import 'dart:typed_data';
 
@@ -380,7 +381,7 @@ class _RecipeCreateScreenState extends State<RecipeCreateScreen> {
           if (_loading)
             Expanded(
               child: Center(
-                child: CircularProgressIndicator(color: tokens.primary),
+                child: DesignSpinner(color: tokens.primary),
               ),
             )
           else if (_loadError != null)

@@ -1,5 +1,7 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
@@ -187,11 +189,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     } catch (e) {
       developer.log('Failed to save post', error: e);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Post konnte nicht gespeichert werden.'),
-          ),
-        );
+        showDesignToast(context, 'Post konnte nicht gespeichert werden.');
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -215,7 +213,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           if (_loading)
             Expanded(
               child: Center(
-                child: CircularProgressIndicator(color: tokens.primary),
+                child: DesignSpinner(color: tokens.primary),
               ),
             )
           else if (_loadError != null)

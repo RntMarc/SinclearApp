@@ -45,7 +45,7 @@ class SolsticeTokens extends DesignTokens {
   @override
   Color get primary => isDark
       ? const Color(0xFFFFCA28)
-      : const Color(0xFFF57C00);
+      : const Color(0xFFB85000);
 
   @override
   Color get onPrimary => isDark
@@ -58,7 +58,8 @@ class SolsticeTokens extends DesignTokens {
       : const Color(0xFFFF8F00);
 
   @override
-  Color get onSecondary => const Color(0xFFFFFFFF);
+  Color get onSecondary =>
+      isDark ? const Color(0xFF1A1408) : const Color(0xFF2A1500);
 
   @override
   Color get accentA => const Color(0xFFFF7043);
@@ -72,11 +73,7 @@ class SolsticeTokens extends DesignTokens {
 
   @override
   Color get textLow =>
-      isDark ? const Color(0xFFBCA88A) : const Color(0xFF8D6E63);
-
-  @override
-  Color get textOnPrimary =>
-      isDark ? const Color(0xFF1A1408) : const Color(0xFFFFFFFF);
+      isDark ? const Color(0xFFBCA88A) : const Color(0xFF6D4C41);
 
   @override
   Color get border =>
@@ -89,7 +86,7 @@ class SolsticeTokens extends DesignTokens {
   @override
   Color get glow => isDark
       ? const Color(0xFFFFCA28)
-      : const Color(0xFFF57C00);
+      : const Color(0xFFB85000);
 
   @override
   Color get success => const Color(0xFF66BB6A);

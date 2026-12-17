@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -146,7 +148,7 @@ class _LocationSharingScreenState extends State<LocationSharingScreen>
 
     if (_loading) {
       return DesignSurface(
-        child: Center(child: CircularProgressIndicator(color: tokens.primary)),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
 
@@ -176,7 +178,7 @@ class _LocationSharingScreenState extends State<LocationSharingScreen>
         children: [
           _toolbar(context),
           Expanded(
-            child: RefreshIndicator(
+            child: DesignRefreshIndicator(
               onRefresh: _refresh,
               child: _entries.isEmpty
                   ? _emptyState(context)

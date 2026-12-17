@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -92,7 +93,7 @@ class _ChatTabState extends State<ChatTab> {
           children: [
             _ChatHeader(onNewChat: _openNewChat),
             Expanded(
-              child: RefreshIndicator(
+              child: DesignRefreshIndicator(
                 onRefresh: () => _load(force: true),
                 child: conversations.isEmpty
                     ? const _EmptyState()

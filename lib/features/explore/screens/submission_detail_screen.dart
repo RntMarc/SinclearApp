@@ -1,11 +1,12 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../core/config/osm_config.dart';
 import '../../../core/di/app_scope.dart';
-import '../../../core/widgets/design_adaptive_image.dart';
+import '../../../design/widgets/primitives/design_adaptive_image.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -121,7 +122,7 @@ class _SubmissionDetailScreenState extends State<SubmissionDetailScreen> {
 
   Widget _buildBody(DesignTokens tokens) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (_error != null || _submission == null) {

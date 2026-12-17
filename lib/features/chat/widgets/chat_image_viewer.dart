@@ -1,23 +1,21 @@
 import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:logging/logging.dart';
-
 import '../../../core/di/app_scope.dart';
 import '../../../core/image/image_provider_helper.dart';
-import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_media_viewer.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../models/chat_models.dart';
 
 final _log = Logger('chat.viewer');
 
 /// Vollbild-Viewer für die Bild-Anhänge einer Chat-Nachricht.
 ///
-/// Horizontal wischbar durch alle Anhänge, Pinch-Zoom über
-/// [InteractiveViewer], Schließen per Button oder Zurück-Geste. Echtzeit-
-/// Events und der Low-Data-Modus liefern nur Vorschauen; das Original lädt
-/// der Viewer über `GET /chat/attachments/{id}/full` nach (siehe
-/// `MediaService.loadChatAttachment`).
-class ChatImageViewer extends StatefulWidget {
+/// Delegiert Vollbild-Chrome, Wisch-Navigation und Zähler an
+/// [DesignMediaViewer]; lädt Vorschauen bei Bedarf über
+/// `MediaService.loadChatAttachment` in voller Qualität nach.
+class ChatImageViewer extends StatelessWidget {
   final List<ChatAttachment> attachments;
   final int initialIndex;
 
@@ -46,59 +44,17 @@ class ChatImageViewer extends StatefulWidget {
   }
 
   @override
-  State<ChatImageViewer> createState() => _ChatImageViewerState();
-}
-
-class _ChatImageViewerState extends State<ChatImageViewer> {
-  late final PageController _controller = PageController(
-    initialPage: widget.initialIndex,
-  );
-  late int _index = widget.initialIndex;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final total = widget.attachments.length;
     return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            PageView.builder(
-              controller: _controller,
-              itemCount: total,
-              onPageChanged: (i) => setState(() => _index = i),
-              itemBuilder: (context, i) =>
-                  _AttachmentPage(widget.attachments[i]),
-            ),
-            const Positioned(top: 8, right: 8, child: _CloseButton()),
-            if (total > 1)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 16,
-                child: Center(
-                  child: DesignText(
-                    '${_index + 1} / $total',
-                    style: DesignTextStyle.label,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-          ],
-        ),
+      body: DesignMediaViewer(
+        itemCount: attachments.length,
+        initialIndex: initialIndex,
+        itemBuilder: (context, i) => _AttachmentPage(attachments[i]),
       ),
     );
   }
 }
 
-/// Eine Seite: zeigt sofort die gelieferte Quelle (Vorschau) und tauscht sie
-/// gegen das Original, sobald es nachgeladen ist.
 class _AttachmentPage extends StatefulWidget {
   final ChatAttachment attachment;
 
@@ -130,7 +86,6 @@ class _AttachmentPageState extends State<_AttachmentPage> {
       if (!mounted || bytes == null) return;
       setState(() => _fullBase64 = base64Encode(bytes));
     } catch (e, st) {
-      // Die Vorschau bleibt sichtbar; das Original ist nur ein Upgrade.
       _log.warning('Loading chat attachment failed', e, st);
     } finally {
       if (mounted) setState(() => _loadingFull = false);
@@ -139,25 +94,24 @@ class _AttachmentPageState extends State<_AttachmentPage> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
     final provider = resolveImageProvider(
       _fullBase64 ?? widget.attachment.image,
     );
     if (provider == null) {
       if (_loadingFull) {
-        return const Center(
-          child: CircularProgressIndicator(color: Colors.white),
-        );
+        return Center(child: DesignSpinner(color: tokens.mediaForeground));
       }
-      return const Center(
+      return Center(
         child: Icon(
           Icons.broken_image_rounded,
-          color: Colors.white38,
+          color: tokens.mediaForegroundSubtle,
           size: 48,
         ),
       );
     }
     return Stack(
-      children: [
+      children: <Widget>[
         Positioned.fill(
           child: InteractiveViewer(
             maxScale: 4,
@@ -165,42 +119,16 @@ class _AttachmentPageState extends State<_AttachmentPage> {
           ),
         ),
         if (_loadingFull)
-          const Positioned(
-            top: 12,
-            left: 12,
-            child: SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white70,
-              ),
+          Positioned(
+            bottom: tokens.spaceLg,
+            right: tokens.spaceLg,
+            child: DesignSpinner(
+              size: 18,
+              strokeWidth: 2,
+              color: tokens.mediaForegroundMuted,
             ),
           ),
       ],
-    );
-  }
-}
-
-class _CloseButton extends StatelessWidget {
-  const _CloseButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Schließen',
-      child: GestureDetector(
-        onTap: () => Navigator.of(context).pop(),
-        child: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.5),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(Icons.close_rounded, color: Colors.white),
-        ),
-      ),
     );
   }
 }

@@ -1,9 +1,16 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_dialog.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
+import '../../../design/widgets/composite/design_picker_field.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -73,39 +80,22 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
         _journey = journey;
         _refreshing = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Echtzeitdaten aktualisiert')),
-      );
+      showDesignToast(context, 'Echtzeitdaten aktualisiert');
     } catch (e, st) {
       developer.log('Refresh journey failed', error: e, stackTrace: st);
       if (!mounted) return;
       setState(() => _refreshing = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Fehler beim Aktualisieren: $e')));
+      showDesignToast(context, 'Fehler beim Aktualisieren: $e');
     }
   }
 
   Future<void> _delete() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showDesignDialog<bool>(
       context: context,
-      builder: (ctx) {
-        final tokens = DesignTheme.of(context);
-        return AlertDialog(
-          title: const Text('Verbindung löschen'),
-          content: const Text('Diese Verbindung wirklich löschen?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text('Abbrechen', style: TextStyle(color: tokens.textLow)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text('Löschen', style: TextStyle(color: tokens.danger)),
-            ),
-          ],
-        );
-      },
+      title: 'Verbindung löschen',
+      message: 'Diese Verbindung wirklich löschen?',
+      cancelLabel: 'Abbrechen',
+      confirmLabel: 'Löschen',
     );
     if (confirmed != true || !mounted) return;
 
@@ -113,16 +103,12 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
       final service = AppScope.of(context).publicTransport;
       await service.deleteJourney(widget.journeyId);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Verbindung gelöscht')));
+      showDesignToast(context, 'Verbindung gelöscht');
       context.pop();
     } catch (e, st) {
       developer.log('Delete journey failed', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Fehler beim Löschen: $e')));
+      showDesignToast(context, 'Fehler beim Löschen: $e');
     }
   }
 
@@ -139,70 +125,48 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
 
     String? selectedTripId = _journey?.tripId;
 
-    await showModalBottomSheet(
+    await showDesignSheet<void>(
       context: context,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final tokens = DesignTheme.of(context);
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                tokens.spaceLg,
-                tokens.spaceLg,
-                tokens.spaceLg,
-                MediaQuery.of(context).padding.bottom + tokens.spaceLg,
+      child: StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final tokens = DesignTheme.of(sheetContext);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DesignText(
+                'An Reise anheften',
+                style: DesignTextStyle.subtitle,
+                color: tokens.textHigh,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DesignText(
-                    'An Reise anheften',
-                    style: DesignTextStyle.subtitle,
-                    color: tokens.textHigh,
-                  ),
-                  SizedBox(height: tokens.spaceMd),
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedTripId,
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(tokens.radiusMd),
-                      ),
-                      hintText: 'Keine Reise',
-                    ),
-                    items: [
-                      const DropdownMenuItem(
-                        value: null,
-                        child: Text('Keine Reise'),
-                      ),
-                      ...trips.map(
-                        (trip) => DropdownMenuItem(
-                          value: trip.id,
-                          child: Text(trip.name),
-                        ),
-                      ),
-                    ],
-                    onChanged: (v) => setSheetState(() {
-                      selectedTripId = v;
-                    }),
-                  ),
-                  SizedBox(height: tokens.spaceLg),
-                  SizedBox(
-                    width: double.infinity,
-                    child: DesignButton(
-                      label: 'Speichern',
-                      onPressed: () async {
-                        Navigator.pop(sheetContext);
-                        await _updateTripId(selectedTripId);
-                      },
-                    ),
+              SizedBox(height: tokens.spaceMd),
+              DesignPickerField(
+                hint: 'Keine Reise',
+                value: selectedTripId ?? '',
+                items: [
+                  const DesignPickerItem(value: '', label: 'Keine Reise'),
+                  ...trips.map(
+                    (trip) =>
+                        DesignPickerItem(value: trip.id, label: trip.name),
                   ),
                 ],
+                onChanged: (v) => setSheetState(() {
+                  selectedTripId = v.isEmpty ? null : v;
+                }),
               ),
-            );
-          },
-        );
-      },
+              SizedBox(height: tokens.spaceLg),
+              DesignButton(
+                label: 'Speichern',
+                fullWidth: true,
+                onPressed: () async {
+                  Navigator.pop(sheetContext);
+                  await _updateTripId(selectedTripId);
+                },
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -214,9 +178,7 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
       _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Fehler: $e')));
+      showDesignToast(context, 'Fehler: $e');
     }
   }
 
@@ -262,7 +224,7 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
 
   Widget _buildBody(DesignTokens tokens) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (_error != null) {
@@ -415,12 +377,7 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
         child: Column(
           children: [
             for (int i = 0; i < journey.participants.length; i++) ...[
-              if (i > 0)
-                Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: tokens.border.withValues(alpha: 0.3),
-                ),
+              if (i > 0) const DesignDivider(),
               _ParticipantRow(
                 participant: journey.participants[i],
                 isCreator: isCreator,
@@ -443,54 +400,52 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
       users = await userService.listAll();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Fehler: $e')));
+      showDesignToast(context, 'Fehler: $e');
       return;
     }
 
     final existingIds = journey.participants.map((p) => p.id).toSet();
 
     if (!mounted) return;
-    final selected = await showModalBottomSheet<UserBasePublic>(
+    final selected = await showDesignSheet<UserBasePublic>(
       context: context,
-      builder: (ctx) {
-        final t = DesignTheme.of(ctx);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(t.spaceLg, t.spaceLg, t.spaceLg, 0),
-              child: DesignText(
+      child: Builder(
+        builder: (ctx) {
+          final t = DesignTheme.of(ctx);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DesignText(
                 'Mitfahrer hinzufügen',
                 style: DesignTextStyle.subtitle,
                 color: t.textHigh,
               ),
-            ),
-            SizedBox(height: t.spaceSm),
-            SizedBox(
-              height: 300,
-              child: ListView(
-                children: users
-                    .where((u) => !existingIds.contains(u.id))
-                    .map(
-                      (u) => ListTile(
-                        leading: DesignAvatar(
-                          imageUrl: u.image,
-                          name: u.displayName,
-                          size: 32,
+              SizedBox(height: t.spaceMd),
+              SizedBox(
+                height: 300,
+                child: ListView(
+                  children: users
+                      .where((u) => !existingIds.contains(u.id))
+                      .map(
+                        (u) => DesignListTile(
+                          padding: EdgeInsets.symmetric(vertical: t.spaceSm),
+                          leading: DesignAvatar(
+                            imageUrl: u.image,
+                            name: u.displayName,
+                            size: 32,
+                          ),
+                          title: u.displayName,
+                          onTap: () => Navigator.pop(ctx, u),
                         ),
-                        title: Text(u.displayName),
-                        onTap: () => Navigator.pop(ctx, u),
-                      ),
-                    )
-                    .toList(),
+                      )
+                      .toList(),
+                ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
 
     if (selected == null || !mounted) return;
@@ -498,15 +453,11 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
     try {
       await ptService.addParticipant(journey.id, selected.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${selected.displayName} hinzugefügt')),
-      );
+      showDesignToast(context, '${selected.displayName} hinzugefügt');
       _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Fehler: $e')));
+      showDesignToast(context, 'Fehler: $e');
     }
   }
 
@@ -518,9 +469,7 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
       _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Fehler: $e')));
+      showDesignToast(context, 'Fehler: $e');
     }
   }
 

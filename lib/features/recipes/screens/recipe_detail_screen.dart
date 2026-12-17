@@ -1,5 +1,8 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -190,9 +193,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     } catch (e, st) {
       developer.log('Failed to create review', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Fehler beim Speichern.')));
+      showDesignToast(context, 'Fehler beim Speichern.');
     }
   }
 
@@ -215,9 +216,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     } catch (e, st) {
       developer.log('Failed to update review', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Fehler beim Speichern.')));
+      showDesignToast(context, 'Fehler beim Speichern.');
     }
   }
 
@@ -290,9 +289,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     } catch (e, st) {
       developer.log('Failed to delete review', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Löschen fehlgeschlagen.')));
+      showDesignToast(context, 'Löschen fehlgeschlagen.');
     }
   }
 
@@ -341,11 +338,11 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
 
   Widget _buildBody(DesignTokens tokens, bool guest) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (_error != null || _recipe == null) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
           child: Center(
@@ -372,7 +369,7 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       );
     }
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: Column(
         children: [

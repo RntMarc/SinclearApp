@@ -16,6 +16,13 @@ class DesignColorPicker extends StatefulWidget {
     super.key,
   });
 
+  /// Rainbow hue gradient shared by color picker controls.
+  static const LinearGradient hueGradient = LinearGradient(
+    colors: _hueColors,
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+  );
+
   /// Lightness floor of selectable colors (readable range).
   static const double minLightness = 0.28;
 
@@ -83,7 +90,7 @@ class _DesignColorPickerState extends State<DesignColorPicker> {
                 border: Border.all(color: tokens.border, width: 1.5),
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: tokens.spaceMd),
             Expanded(
               child: DesignText(
                 _hexString(_hsl.toColor()),
@@ -93,27 +100,29 @@ class _DesignColorPickerState extends State<DesignColorPicker> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: tokens.spaceLg),
         DesignSlider(
           label: 'Farbton',
           value: _hsl.hue,
           min: 0,
           max: 360,
           valueText: '${_hsl.hue.round()}°',
-          gradient: const LinearGradient(colors: _hueColors),
+          gradient: DesignColorPicker.hueGradient,
           onChanged: (h) => _update(_hsl.withHue(h)),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: tokens.spaceMd),
         DesignSlider(
           label: 'Sättigung',
           value: _hsl.saturation,
           min: 0,
           max: 1,
           valueText: '${(_hsl.saturation * 100).round()}%',
-          gradient: LinearGradient(colors: [Colors.white, hueColor]),
+          gradient: LinearGradient(
+            colors: <Color>[tokens.mediaForeground, hueColor],
+          ),
           onChanged: (s) => _update(_hsl.withSaturation(s)),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: tokens.spaceMd),
         DesignSlider(
           label: 'Helligkeit',
           value: _hsl.lightness,
@@ -128,7 +137,7 @@ class _DesignColorPickerState extends State<DesignColorPicker> {
           ),
           onChanged: (l) => _update(_hsl.withLightness(l)),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: tokens.spaceSm),
         DesignText(
           'Die Helligkeit ist so begrenzt, dass die Farbe immer gut lesbar bleibt.',
           style: DesignTextStyle.label,

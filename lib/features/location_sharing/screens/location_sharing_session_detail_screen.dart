@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -124,7 +125,7 @@ class _LocationSharingSessionDetailScreenState
     final tokens = DesignTheme.of(context);
 
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
     if (_error != null) {
       return Center(

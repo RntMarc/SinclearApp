@@ -1,4 +1,6 @@
 import 'dart:convert';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:developer' as developer;
 import 'dart:typed_data';
 
@@ -245,7 +247,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return Scaffold(
         body: DesignSurface(
           child: Center(
-            child: CircularProgressIndicator(
+            child: DesignSpinner(
               color: DesignTheme.of(context).primary,
             ),
           ),
@@ -254,7 +256,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
 
     return Scaffold(
-      body: RefreshIndicator(
+      body: DesignRefreshIndicator(
         onRefresh: _loadProfile,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),

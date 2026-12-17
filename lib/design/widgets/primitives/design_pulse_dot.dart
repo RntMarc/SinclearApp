@@ -32,7 +32,21 @@ class _DesignPulseDotState extends State<DesignPulseDot>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1600),
-  )..repeat(reverse: true);
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tokens = DesignTheme.of(context);
+    if (_controller.duration != tokens.durationPulse) {
+      _controller.duration = tokens.durationPulse;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
 
   late final Animation<double> _opacity = Tween<double>(
     begin: 0.4,
@@ -54,7 +68,7 @@ class _DesignPulseDotState extends State<DesignPulseDot>
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final color = widget.color ?? tokens.accentA;
-    if (MediaQuery.of(context).disableAnimations) {
+    if (MediaQuery.disableAnimationsOf(context)) {
       return _dot(color, 1.0, 1.0);
     }
     return AnimatedBuilder(

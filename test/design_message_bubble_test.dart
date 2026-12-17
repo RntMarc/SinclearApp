@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sinclear_beyond/design/design_variant.dart';
 import 'package:sinclear_beyond/design/theme/design_theme.dart';
 import 'package:sinclear_beyond/design/widgets/composite/design_message_bubble.dart';
+import 'package:sinclear_beyond/design/widgets/primitives/design_spinner.dart';
 
 const _png =
     'data:image/png;base64,'
@@ -75,7 +76,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(DesignSpinner), findsOneWidget);
   });
 
   testWidgets('Bild ohne Text erzeugt keine leere Textzeile', (tester) async {

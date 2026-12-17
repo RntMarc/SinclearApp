@@ -48,7 +48,7 @@ class DesignText extends StatelessWidget {
   final String? fontFamily;
 
   /// Color of detected links. Defaults to `tokens.primary`; pass the surface
-  /// foreground (e.g. `tokens.textOnPrimary`) on filled backgrounds.
+  /// foreground (e.g. `tokens.onPrimary`) on filled backgrounds.
   final Color? linkColor;
 
   /// Whether URLs become tappable links.

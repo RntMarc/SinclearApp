@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -173,7 +175,7 @@ class _AdminSubmissionsScreenState extends State<AdminSubmissionsScreen> {
   Widget _buildBody(bool isWide) {
     final tokens = DesignTheme.of(context);
     if (_loading && _items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: DesignSpinner());
     }
     if (_error != null && _items.isEmpty) {
       return Center(
@@ -199,7 +201,7 @@ class _AdminSubmissionsScreenState extends State<AdminSubmissionsScreen> {
       );
     }
     if (_items.isEmpty) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -216,7 +218,7 @@ class _AdminSubmissionsScreenState extends State<AdminSubmissionsScreen> {
         ),
       );
     }
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: isWide ? _buildTable(tokens) : _buildCards(tokens),
     );
@@ -293,7 +295,7 @@ class _AdminSubmissionsScreenState extends State<AdminSubmissionsScreen> {
         if (_loadingMore)
           const Padding(
             padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: DesignSpinner()),
           ),
       ],
     );
@@ -314,7 +316,7 @@ class _AdminSubmissionsScreenState extends State<AdminSubmissionsScreen> {
         if (index >= _items.length) {
           return const Padding(
             padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: DesignSpinner()),
           );
         }
         final submission = _items[index];

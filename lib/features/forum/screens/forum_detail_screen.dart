@@ -1,5 +1,8 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
@@ -186,19 +189,13 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       final response = await forumService.listMembers(widget.id);
       if (!mounted) return;
       if (response.data.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Keine Mitglieder vorhanden.')),
-        );
+        showDesignToast(context, 'Keine Mitglieder vorhanden.');
         return;
       }
       MemberSheet.show(context, members: response.data);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Mitglieder konnten nicht geladen werden.'),
-        ),
-      );
+      showDesignToast(context, 'Mitglieder konnten nicht geladen werden.');
     }
   }
 
@@ -347,7 +344,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
             Padding(
               padding: EdgeInsets.all(DesignTheme.of(context).spaceLg),
               child: Center(
-                child: CircularProgressIndicator(
+                child: DesignSpinner(
                   color: DesignTheme.of(context).primary,
                 ),
               ),
@@ -466,7 +463,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
 
   Widget _buildBody(BuildContext context, DesignTokens tokens, dynamic auth) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (_error != null) {
@@ -494,7 +491,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
 
     final forum = _forum!;
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _refresh,
       child: SingleChildScrollView(
         controller: _scrollController,

@@ -1,5 +1,7 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
@@ -292,11 +294,11 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     bool isAdmin,
   ) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (_error != null) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
           child: Center(
@@ -325,7 +327,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
     final post = _post!;
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: SingleChildScrollView(
         padding: EdgeInsets.symmetric(vertical: tokens.spaceLg),

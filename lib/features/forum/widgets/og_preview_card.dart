@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -51,7 +52,7 @@ class _OgPreviewCardState extends State<OgPreviewCard> {
           child: SizedBox(
             width: 20,
             height: 20,
-            child: CircularProgressIndicator(
+            child: DesignSpinner(
               strokeWidth: 2,
               color: tokens.primary,
             ),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/widgets/time_zone_picker.dart';
@@ -50,9 +51,7 @@ class _TimeZoneScreenState extends State<TimeZoneScreen> {
       if (mounted) setState(() {});
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Zeitzone konnte nicht gespeichert werden')),
-        );
+        showDesignToast(context, 'Zeitzone konnte nicht gespeichert werden');
       }
     }
   }

@@ -1,61 +1,92 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import '../../theme/design_theme.dart';
 import '../foundation/design_text.dart';
 import 'press_scale.dart';
 
-/// Small pill label used for tags, categories and status markers.
+/// Small pill label used for tags, categories, status markers and filters.
 class DesignChip extends StatelessWidget {
   const DesignChip({
     required this.label,
     this.icon,
     this.selected = false,
     this.onTap,
+    this.semanticLabel,
     super.key,
   });
 
   final String label;
 
-  /// Optionales Emoji vor dem Label (z. B. Kategorie-Symbol). Wird wie bei
-  /// [DesignCardChipItem] als reiner Text und nicht als Icon gerendert.
+  /// Optional emoji rendered before [label] as text (not an [IconData]).
   final String? icon;
   final bool selected;
   final VoidCallback? onTap;
+
+  /// Optional screen-reader label overriding [label].
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final bg = selected ? tokens.primary : tokens.surfaceVariant;
-    final fg = selected ? tokens.textOnPrimary : tokens.textLow;
+    final fg = selected ? tokens.onPrimary : tokens.textLow;
+    final radius = BorderRadius.circular(tokens.radiusPill);
+    final interactive = onTap != null;
+
     final chip = Container(
+      constraints: interactive
+          ? const BoxConstraints(minHeight: 40, minWidth: 40)
+          : null,
       padding: EdgeInsets.symmetric(
         horizontal: tokens.spaceMd,
-        vertical: tokens.spaceXs + 2,
+        vertical: tokens.spaceXs + tokens.spaceXs / 2,
       ),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(tokens.radiusPill),
+        borderRadius: radius,
         border: selected
             ? null
             : Border.all(color: tokens.border.withValues(alpha: 0.6)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        children: [
+        children: <Widget>[
           if (icon != null) ...<Widget>[
-            Text(
+            DesignText(
               icon!,
-              style: const TextStyle(
-                fontSize: 14,
-                decoration: TextDecoration.none,
-              ),
+              style: DesignTextStyle.label,
+              color: fg,
+              linkify: false,
             ),
             SizedBox(width: tokens.spaceXs),
           ],
-          DesignText(label, style: DesignTextStyle.label, color: fg),
+          Flexible(
+            child: DesignText(
+              label,
+              style: DesignTextStyle.label,
+              color: fg,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
-    if (onTap == null) return chip;
-    return PressScale(onTap: onTap, child: chip);
+
+    if (!interactive) {
+      return Semantics(
+        selected: selected,
+        label: semanticLabel,
+        child: chip,
+      );
+    }
+
+    return PressScale(
+      onTap: onTap,
+      borderRadius: radius,
+      semanticLabel: semanticLabel ?? label,
+      semanticButton: true,
+      semanticSelected: selected,
+      child: chip,
+    );
   }
 }

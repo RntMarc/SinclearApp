@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/services/location_service.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
@@ -240,17 +241,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   void _showLocationSettingsPrompt() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Standortzugriff wurde dauerhaft verweigert. '
-          'Bitte in den App-Einstellungen aktivieren.',
-        ),
-        action: SnackBarAction(
-          label: 'Einstellungen',
-          onPressed: Geolocator.openAppSettings,
-        ),
-      ),
+    showDesignToast(
+      context,
+      'Standortzugriff wurde dauerhaft verweigert. '
+      'Bitte in den App-Einstellungen aktivieren.',
+      tone: DesignToastTone.warning,
+      actionLabel: 'Einstellungen',
+      onAction: Geolocator.openAppSettings,
     );
   }
 

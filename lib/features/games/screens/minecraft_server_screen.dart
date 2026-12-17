@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:developer' as developer;
 
 import 'package:go_router/go_router.dart';
@@ -197,9 +199,9 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen>
           Expanded(
             child: _loading
                 ? Center(
-                    child: CircularProgressIndicator(color: tokens.primary),
+                    child: DesignSpinner(color: tokens.primary),
                   )
-                : RefreshIndicator(
+                : DesignRefreshIndicator(
                     onRefresh: _load,
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),

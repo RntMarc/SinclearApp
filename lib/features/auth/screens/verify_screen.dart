@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_toast.dart';
 import 'dart:developer' as developer;
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
@@ -81,15 +82,9 @@ class _VerifyScreenState extends State<VerifyScreen> {
       );
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _method == 'discord_register'
+      showDesignToast(context, _method == 'discord_register'
                 ? 'Konto erstellt!'
-                : 'Erfolgreich angemeldet!',
-          ),
-        ),
-      );
+                : 'Erfolgreich angemeldet!');
 
       if (kIsWeb) {
         // Web: Push (VAPID) direkt einrichten, kein Android-Setup nötig.
@@ -137,9 +132,7 @@ class _VerifyScreenState extends State<VerifyScreen> {
     final url = _discordUrl;
     if (url == null) return;
     Clipboard.setData(ClipboardData(text: url));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Link in die Zwischenablage kopiert')),
-    );
+    showDesignToast(context, 'Link in die Zwischenablage kopiert');
   }
 
   Future<void> _openDiscordUrl() async {

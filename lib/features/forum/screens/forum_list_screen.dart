@@ -1,5 +1,7 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
@@ -115,10 +117,10 @@ class _ForumListScreenState extends State<ForumListScreen> {
     DesignTokens tokens,
   ) {
     if (_loading && _allForums.isEmpty) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
     if (_error != null && _allForums.isEmpty) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -190,7 +192,7 @@ class _ForumList extends StatelessWidget {
       listenable: AppScope.of(context).notification,
       builder: (context, _) {
         final unreadForumIds = AppScope.of(context).notification.unreadForumIds;
-        return RefreshIndicator(
+        return DesignRefreshIndicator(
           onRefresh: onRefresh,
           child: forums.isEmpty
               ? SingleChildScrollView(

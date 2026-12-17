@@ -1,6 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import '../design/theme/design_theme.dart';
+import '../design/widgets/foundation/design_surface.dart';
+import '../design/widgets/foundation/design_text.dart';
+import '../design/widgets/primitives/design_button.dart';
 import '../features/auth/services/auth_service.dart';
 import '../features/admin/screens/admin_hub_screen.dart';
 import '../features/admin/screens/admin_announcements_screen.dart';
@@ -702,20 +706,31 @@ class _RouterErrorScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
     return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, size: 48, color: Colors.grey),
-            const SizedBox(height: 16),
-            const Text('Seite nicht gefunden'),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: () => context.go('/'),
-              child: const Text('Zur Startseite'),
+      body: DesignSurface(
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(tokens.spaceXl),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Icon(Icons.error_outline, size: 48, color: tokens.textLow),
+                SizedBox(height: tokens.spaceLg),
+                DesignText(
+                  'Seite nicht gefunden',
+                  style: DesignTextStyle.subtitle,
+                  color: tokens.textHigh,
+                ),
+                SizedBox(height: tokens.spaceMd),
+                DesignButton(
+                  label: 'Zur Startseite',
+                  variant: DesignButtonVariant.text,
+                  onPressed: () => context.go('/'),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

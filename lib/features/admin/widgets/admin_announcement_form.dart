@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/utils/date_utils.dart' as app_date;
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_date_time_field.dart';
 import '../../../design/widgets/composite/design_picker_field.dart';
@@ -361,8 +362,9 @@ class _AdminAnnouncementFormSheetState
                   ],
                 ),
               ),
-              Switch(
+              DesignSwitch(
                 value: _isActive,
+                semanticLabel: 'Ankündigung aktiv',
                 onChanged: (value) => setState(() => _isActive = value),
               ),
             ],

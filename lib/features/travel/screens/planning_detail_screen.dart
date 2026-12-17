@@ -1,4 +1,7 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -117,16 +120,12 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
       return true;
     } on ApiException catch (e) {
       if (!mounted) return false;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(planningErrorMessage(e))));
+      showDesignToast(context, planningErrorMessage(e));
       return false;
     } catch (e, st) {
       _log.warning('Planning action failed', e, st);
       if (!mounted) return false;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(describeApiError(e))));
+      showDesignToast(context, describeApiError(e));
       return false;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -471,9 +470,7 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
   Future<void> _saveDraft(_PlanningEditDraft draft) async {
     final saved = await _run(() => _persist(draft));
     if (saved && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Planung gespeichert')));
+      showDesignToast(context, 'Planung gespeichert');
     }
   }
 
@@ -684,7 +681,7 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
   Widget _buildBody() {
     final tokens = DesignTheme.of(context);
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
     if (_error != null) {
       return Center(
@@ -717,7 +714,7 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
       );
     }
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _reload,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),

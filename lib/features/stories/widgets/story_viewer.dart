@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import '../../moderation/models/moderation_models.dart';
 import '../../moderation/widgets/moderation_request_sheet.dart';
@@ -244,9 +246,7 @@ class _StoryViewerState extends State<StoryViewer> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Story konnte nicht gelöscht werden.')),
-      );
+      showDesignToast(context, 'Story konnte nicht gelöscht werden.');
     }
   }
 
@@ -311,11 +311,7 @@ class _StoryViewerState extends State<StoryViewer> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _reactionBusy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Reaktion fehlgeschlagen. Bitte erneut versuchen.'),
-        ),
-      );
+      showDesignToast(context, 'Reaktion fehlgeschlagen. Bitte erneut versuchen.');
     }
   }
 
@@ -682,7 +678,7 @@ class _DeleteButton extends StatelessWidget {
           child: busy
               ? const Padding(
                   padding: EdgeInsets.all(10),
-                  child: CircularProgressIndicator(
+                  child: DesignSpinner(
                     strokeWidth: 2,
                     color: Colors.white,
                   ),

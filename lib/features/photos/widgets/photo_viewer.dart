@@ -1,16 +1,19 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
-
 import '../../../core/di/app_scope.dart';
 import '../../../core/utils/url_helper.dart';
+import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_media_viewer.dart';
 import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/photo_models.dart';
 
-/// Vollbild-Viewer für Fotos (analog zum Story-Viewer).
+/// Vollbild-Viewer für Fotos auf Basis von [DesignMediaViewer].
 ///
 /// Horizontal wischbar durch alle geladenen Fotos; zeigt unten den
 /// Sinclear-Autor und die Unsplash-Attribution (Fotograf + Link).
-class PhotoViewer extends StatefulWidget {
+class PhotoViewer extends StatelessWidget {
   final List<Photo> photos;
   final int initialIndex;
 
@@ -21,43 +24,14 @@ class PhotoViewer extends StatefulWidget {
   });
 
   @override
-  State<PhotoViewer> createState() => _PhotoViewerState();
-}
-
-class _PhotoViewerState extends State<PhotoViewer> {
-  late final PageController _controller = PageController(
-    initialPage: widget.initialIndex,
-  );
-  late int _index = widget.initialIndex;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            PageView.builder(
-              controller: _controller,
-              itemCount: widget.photos.length,
-              onPageChanged: (i) => setState(() => _index = i),
-              itemBuilder: (context, i) => _FullPhoto(widget.photos[i]),
-            ),
-            const Positioned(top: 8, right: 8, child: _CloseButton()),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _PhotoCredit(photo: widget.photos[_index]),
-            ),
-          ],
-        ),
+      body: DesignMediaViewer(
+        itemCount: photos.length,
+        initialIndex: initialIndex,
+        showCounter: false,
+        itemBuilder: (context, i) => _FullPhoto(photos[i]),
+        footerBuilder: (context, i) => _PhotoCredit(photo: photos[i]),
       ),
     );
   }
@@ -70,15 +44,14 @@ class _FullPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Bei schlechter Verbindung das kleine Vorschaubild statt des großen
-    // Originals verwenden, damit der Viewer zügig öffnet.
+    final tokens = DesignTheme.of(context);
     final lowData = AppScope.of(context).networkQuality.lowData;
     final url = (lowData ? photo.thumb : null) ?? photo.regular;
     if (url == null) {
-      return const Center(
+      return Center(
         child: Icon(
           Icons.broken_image_rounded,
-          color: Colors.white38,
+          color: tokens.mediaForegroundSubtle,
           size: 48,
         ),
       );
@@ -88,37 +61,15 @@ class _FullPhoto extends StatelessWidget {
       child: CachedNetworkImage(
         imageUrl: url,
         fit: BoxFit.contain,
-        placeholder: (_, _) =>
-            const Center(child: CircularProgressIndicator(color: Colors.white)),
-        errorWidget: (_, _, _) => const Center(
+        placeholder: (_, _) => Center(
+          child: DesignSpinner(color: tokens.mediaForeground),
+        ),
+        errorWidget: (_, _, _) => Center(
           child: Icon(
             Icons.broken_image_rounded,
-            color: Colors.white38,
+            color: tokens.mediaForegroundSubtle,
             size: 48,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CloseButton extends StatelessWidget {
-  const _CloseButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Schließen',
-      child: GestureDetector(
-        onTap: () => Navigator.of(context).pop(),
-        child: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.5),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(Icons.close_rounded, color: Colors.white),
         ),
       ),
     );
@@ -132,51 +83,45 @@ class _PhotoCredit extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
     final author = photo.author.displayName;
     final photographer = photo.photographer.displayName;
     final photographerUrl = photo.photographer.url;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 40, 16, 16),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.transparent, Colors.black87],
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (author != null)
-            DesignText(
-              author,
-              style: DesignTextStyle.body,
-              color: Colors.white,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (author != null)
+          DesignText(
+            author,
+            style: DesignTextStyle.body,
+            color: tokens.mediaForeground,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            linkify: false,
+          ),
+        if (photographer != null) ...<Widget>[
+          SizedBox(height: tokens.spaceXs),
+          PressScale(
+            onTap: photographerUrl == null
+                ? null
+                : () => launchExternalUrl(photographerUrl),
+            semanticLabel: photographerUrl == null
+                ? null
+                : 'Unsplash-Profil von $photographer öffnen',
+            child: DesignText(
+              photographerUrl == null
+                  ? 'Foto: $photographer'
+                  : 'Foto: $photographer · Unsplash',
+              style: DesignTextStyle.label,
+              color: tokens.mediaForegroundMuted,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-          if (photographer != null) ...[
-            const SizedBox(height: 4),
-            GestureDetector(
-              onTap: photographerUrl == null
-                  ? null
-                  : () => launchExternalUrl(photographerUrl),
-              child: DesignText(
-                photographerUrl == null
-                    ? 'Foto: $photographer'
-                    : 'Foto: $photographer · Unsplash',
-                style: DesignTextStyle.label,
-                color: Colors.white70,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }

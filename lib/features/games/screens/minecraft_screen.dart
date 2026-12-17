@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:developer' as developer;
 
 import 'package:go_router/go_router.dart';
@@ -896,9 +898,9 @@ class _MinecraftScreenState extends State<MinecraftScreen>
               Expanded(
                 child: _loading
                     ? Center(
-                        child: CircularProgressIndicator(color: tokens.primary),
+                        child: DesignSpinner(color: tokens.primary),
                       )
-                    : RefreshIndicator(
+                    : DesignRefreshIndicator(
                         onRefresh: () => _loadAll(forceRefreshStatus: true),
                         child: CustomScrollView(
                           controller: _scrollController,
@@ -1268,7 +1270,7 @@ class _MinecraftScreenState extends State<MinecraftScreen>
         itemBuilder: (context, index) {
           final tab = MinecraftTab.values[index];
           final active = tab == widget.tab;
-          final fg = active ? tokens.textOnPrimary : tokens.textHigh;
+          final fg = active ? tokens.onPrimary : tokens.textHigh;
           return Semantics(
             button: true,
             selected: active,
@@ -1427,7 +1429,7 @@ class _MinecraftScreenState extends State<MinecraftScreen>
     if (_telemetryLoading && ranking == null) {
       return Padding(
         padding: EdgeInsets.all(tokens.spaceXl),
-        child: Center(child: CircularProgressIndicator(color: tokens.primary)),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
     if (ranking == null || ranking.ranking.isEmpty) {
@@ -1620,7 +1622,7 @@ class _MinecraftScreenState extends State<MinecraftScreen>
                       SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(
+                        child: DesignSpinner(
                           strokeWidth: 2,
                           color: tokens.primary,
                         ),

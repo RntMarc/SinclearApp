@@ -46,10 +46,11 @@ class LiquidPulseTokens extends DesignTokens {
   @override
   Color get primary => isDark
       ? const Color(0xFF1ED760)
-      : const Color(0xFF16A34A);
+      : const Color(0xFF15803D);
 
   @override
-  Color get onPrimary => const Color(0xFF04130A);
+  Color get onPrimary =>
+      isDark ? const Color(0xFF04130A) : const Color(0xFFFFFFFF);
 
   @override
   Color get secondary => isDark
@@ -57,7 +58,8 @@ class LiquidPulseTokens extends DesignTokens {
       : const Color(0xFF8A2BE2);
 
   @override
-  Color get onSecondary => const Color(0xFFFFFFFF);
+  Color get onSecondary =>
+      isDark ? const Color(0xFF120520) : const Color(0xFFFFFFFF);
 
   @override
   Color get accentA => const Color(0xFFFF2D55);
@@ -74,9 +76,6 @@ class LiquidPulseTokens extends DesignTokens {
       isDark ? const Color(0xFF9AA89F) : const Color(0xFF5A6B60);
 
   @override
-  Color get textOnPrimary => const Color(0xFF04130A);
-
-  @override
   Color get border =>
       isDark ? const Color(0xFF363648) : const Color(0xFFD6F0DE);
 
@@ -87,7 +86,7 @@ class LiquidPulseTokens extends DesignTokens {
   @override
   Color get glow => isDark
       ? const Color(0xFF1ED760)
-      : const Color(0xFF16A34A);
+      : const Color(0xFF15803D);
 
   @override
   Color get success => const Color(0xFF1ED760);

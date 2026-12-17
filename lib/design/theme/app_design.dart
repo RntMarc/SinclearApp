@@ -25,7 +25,7 @@ class AppDesign {
       DesignVariant.liquidPulse => LiquidPulseTokens(brightness),
       DesignVariant.solstice => SolsticeTokens(brightness),
       DesignVariant.custom => CustomTokens(
-        customAccent ?? const Color(0xFF0064EA),
+        customAccent ?? DesignTokens.defaultCustomAccent,
         brightness,
       ),
     };

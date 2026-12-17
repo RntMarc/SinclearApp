@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/composite/design_app_bar.dart';
@@ -427,7 +428,6 @@ class ShellDesktop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTheme.of(context);
     final location = GoRouterState.of(context).matchedLocation;
 
     return Scaffold(
@@ -456,11 +456,7 @@ class ShellDesktop extends StatelessWidget {
                       onNavigate: (route) => context.go(route),
                     ),
                   ),
-                  VerticalDivider(
-                    width: 1,
-                    thickness: 1,
-                    color: tokens.border.withValues(alpha: 0.6),
-                  ),
+                  const DesignDivider(axis: Axis.vertical),
                   Expanded(child: child),
                 ],
               ),

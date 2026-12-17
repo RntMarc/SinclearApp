@@ -1,11 +1,13 @@
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -102,15 +104,11 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
       }
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(travelErrorMessage(e))));
+      showDesignToast(context, travelErrorMessage(e));
     } catch (e, st) {
       developer.log('Failed to load catalog', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Laden fehlgeschlagen.')));
+      showDesignToast(context, 'Laden fehlgeschlagen.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -125,15 +123,11 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
         context.pop(true);
       } on ApiException catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(travelErrorMessage(e))));
+        showDesignToast(context, travelErrorMessage(e));
       } catch (e, st) {
         developer.log('Failed to link accommodation', error: e, stackTrace: st);
         if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Fehler beim Speichern.')));
+        showDesignToast(context, 'Fehler beim Speichern.');
       } finally {
         if (mounted) setState(() => _saving = false);
       }
@@ -142,9 +136,7 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
 
     final name = _name.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bitte gib einen Namen an.')),
-      );
+      showDesignToast(context, 'Bitte gib einen Namen an.');
       return;
     }
 
@@ -179,15 +171,11 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
     } on ApiException catch (e) {
       developer.log('Failed to save accommodation', error: e);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(travelErrorMessage(e))));
+      showDesignToast(context, travelErrorMessage(e));
     } catch (e, st) {
       developer.log('Failed to save accommodation', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Fehler beim Speichern.')));
+      showDesignToast(context, 'Fehler beim Speichern.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -280,14 +268,10 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
                                   color: tokens.textHigh,
                                 ),
                               ),
-                              Material(
-                                type: MaterialType.transparency,
-                                child: Switch(
-                                  value: _isHotel,
-                                  activeThumbColor: tokens.primary,
-                                  onChanged: (v) =>
-                                      setState(() => _isHotel = v),
-                                ),
+                              DesignSwitch(
+                                value: _isHotel,
+                                semanticLabel: 'Hotel',
+                                onChanged: (v) => setState(() => _isHotel = v),
                               ),
                             ],
                           ),

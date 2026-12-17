@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -41,7 +42,7 @@ class YouTubePlayerEmbed extends StatelessWidget {
                     height: 220,
                     color: tokens.surfaceVariant,
                     child: Center(
-                      child: CircularProgressIndicator(color: tokens.primary),
+                      child: DesignSpinner(color: tokens.primary),
                     ),
                   ),
                   errorWidget: (_, _, _) => Container(

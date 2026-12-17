@@ -1,20 +1,26 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart'
+    show Icons, TimeOfDay, showDatePicker, showTimePicker;
+import 'package:flutter/widgets.dart';
 import '../../theme/design_theme.dart';
 import '../foundation/design_text.dart';
+import '../primitives/design_field_frame.dart';
+import '../primitives/press_scale.dart';
 
 /// Read-only Datum- bzw. Datum+Uhrzeit-Auswahlfeld im Design-Token-Stil.
 ///
-/// Ersetzt Material-`showDatePicker`/`showTimePicker`-Trigger in Formularen
-/// und sieht wie ein [DesignTextField] aus (Border, Radius, Hintergrund und
-/// Fokus-Glow folgen den aktiven [DesignTokens]). Mit [showTime] = false wird
-/// nur ein Datum gewählt, sonst Datum und Uhrzeit.
+/// Nutzt [DesignFieldFrame] + [PressScale] für einheitliche Fokus-, Hover- und
+/// Touch-Eigenschaften. Mit [showTime] = `false` wird nur ein Datum gewählt.
 class DesignDateTimeField extends StatelessWidget {
   const DesignDateTimeField({
     required this.value,
     required this.onChanged,
+    this.label,
     this.hint,
+    this.errorText,
     this.showTime = true,
+    this.enabled = true,
     this.prefixIcon = Icons.event_rounded,
+    this.semanticLabel,
     super.key,
   });
 
@@ -24,13 +30,21 @@ class DesignDateTimeField extends StatelessWidget {
   /// Wird beim Auswählen mit dem neuen Zeitpunkt aufgerufen.
   final ValueChanged<DateTime> onChanged;
 
+  /// Optionaler Feld-Titel oberhalb des Rahmens.
+  final String? label;
+
   /// Platzhaltertext, solange kein Wert gewählt ist.
   final String? hint;
+
+  /// Optionaler Fehlertext unterhalb des Rahmens.
+  final String? errorText;
 
   /// Ob zusätzlich zur Uhrzeit ein Datum gewählt wird.
   final bool showTime;
 
+  final bool enabled;
   final IconData prefixIcon;
+  final String? semanticLabel;
 
   Future<void> _openPicker(BuildContext context) async {
     final now = DateTime.now();
@@ -85,39 +99,37 @@ class DesignDateTimeField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final label = value != null ? _format(value!, showTime) : null;
-    return GestureDetector(
-      onTap: () => _openPicker(context),
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: tokens.spaceMd,
-          vertical: tokens.spaceSm,
+    final formatted = value != null ? _format(value!, showTime) : null;
+    final textColor = !enabled
+        ? tokens.disabledForeground
+        : formatted != null
+        ? tokens.textHigh
+        : tokens.textLow;
+
+    return PressScale(
+      onTap: enabled ? () => _openPicker(context) : null,
+      borderRadius: BorderRadius.circular(tokens.radiusMd),
+      semanticLabel:
+          semanticLabel ??
+          '${label ?? hint ?? 'Datum'}: ${formatted ?? 'nicht gewählt'}',
+      semanticButton: true,
+      child: DesignFieldFrame(
+        label: label,
+        errorText: errorText,
+        enabled: enabled,
+        prefixIcon: prefixIcon,
+        suffix: Icon(
+          Icons.expand_more_rounded,
+          color: enabled ? tokens.textLow : tokens.disabledForeground,
+          size: 20,
         ),
-        decoration: BoxDecoration(
-          color: tokens.surface,
-          borderRadius: BorderRadius.circular(tokens.radiusMd),
-          border: Border.all(
-            color: tokens.border.withValues(alpha: 0.8),
-            width: 1.5,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(prefixIcon, color: tokens.textLow, size: 20),
-            SizedBox(width: tokens.spaceSm),
-            Expanded(
-              child: DesignText(
-                label ?? hint ?? '',
-                style: DesignTextStyle.body,
-                color: label != null ? tokens.textHigh : tokens.textLow,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                linkify: false,
-              ),
-            ),
-            SizedBox(width: tokens.spaceSm),
-            Icon(Icons.expand_more_rounded, color: tokens.textLow, size: 20),
-          ],
+        child: DesignText(
+          formatted ?? hint ?? '',
+          style: DesignTextStyle.body,
+          color: textColor,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          linkify: false,
         ),
       ),
     );

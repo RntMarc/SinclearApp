@@ -308,6 +308,7 @@ class SinclearApp extends StatelessWidget {
           grain: grainOpacity,
           themeMode: themeMode,
           customAccent: customAccent,
+          mediaLoader: media.loadFullQuality,
           child: NotificationLifecycleObserver(
             notificationService: notification,
             getToken: () => auth.getAccessToken(),
@@ -338,7 +339,7 @@ class SinclearApp extends StatelessWidget {
                     colorScheme: ColorScheme.fromSeed(
                       seedColor: tokens.primary,
                       brightness: Brightness.dark,
-                    ).copyWith(surface: const Color(0xFF011219)),
+                    ).copyWith(surface: tokens.background),
                   ),
                   themeMode: themeMode.value,
                   routerConfig: router,

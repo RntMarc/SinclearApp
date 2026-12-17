@@ -1,6 +1,11 @@
 import 'package:material_ui/material_ui.dart';
-import '../../../core/utils/date_utils.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_date_time_field.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
+import '../../../design/widgets/primitives/design_slider.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -46,35 +51,9 @@ class _PtSearchScreenState extends State<PtSearchScreen> {
     });
   }
 
-  Future<void> _pickDateTime() async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _departure,
-      firstDate: DateTime.now().subtract(const Duration(days: 1)),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-    );
-    if (date == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(_departure),
-    );
-    if (time == null || !mounted) return;
-    setState(() {
-      _departure = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        time.hour,
-        time.minute,
-      );
-    });
-  }
-
   Future<void> _search() async {
     if (_fromStation == null || _toStation == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bitte Von- und Nach-Station wählen')),
-      );
+      showDesignToast(context, 'Bitte Von- und Nach-Station wählen');
       return;
     }
     final result = await Navigator.push<bool>(
@@ -141,101 +120,70 @@ class _PtSearchScreenState extends State<PtSearchScreen> {
                       onSelected: (s) => _toStation = s,
                     ),
                     SizedBox(height: tokens.spaceLg),
-                    InkWell(
-                      onTap: _pickDateTime,
-                      borderRadius: BorderRadius.circular(tokens.radiusMd),
-                      child: InputDecorator(
-                        decoration: InputDecoration(
-                          labelText: _arriveBy ? 'Ankunft bis' : 'Abfahrt',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              tokens.radiusMd,
-                            ),
-                          ),
-                          suffixIcon: Icon(
-                            Icons.calendar_today_rounded,
-                            color: tokens.textLow,
-                          ),
-                        ),
-                        child: DesignText(
-                          formatDateTime(_departure),
-                          style: DesignTextStyle.body,
-                          color: tokens.textHigh,
-                        ),
-                      ),
+                    DesignDateTimeField(
+                      label: _arriveBy ? 'Ankunft bis' : 'Abfahrt',
+                      value: _departure,
+                      onChanged: (v) => setState(() => _departure = v),
                     ),
                     SizedBox(height: tokens.spaceLg),
-                    InkWell(
+                    PressScale(
                       onTap: () =>
                           setState(() => _showAdvanced = !_showAdvanced),
-                      child: Row(
-                        children: [
-                          DesignText(
-                            'Erweiterte Optionen',
-                            style: DesignTextStyle.body,
-                            color: tokens.primary,
-                          ),
-                          Icon(
-                            _showAdvanced
-                                ? Icons.expand_less_rounded
-                                : Icons.expand_more_rounded,
-                            color: tokens.primary,
-                          ),
-                        ],
+                      borderRadius: BorderRadius.circular(tokens.radiusMd),
+                      semanticLabel: 'Erweiterte Optionen',
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+                        child: Row(
+                          children: [
+                            DesignText(
+                              'Erweiterte Optionen',
+                              style: DesignTextStyle.body,
+                              color: tokens.primary,
+                              linkify: false,
+                            ),
+                            SizedBox(width: tokens.spaceXs),
+                            Icon(
+                              _showAdvanced
+                                  ? Icons.expand_less_rounded
+                                  : Icons.expand_more_rounded,
+                              color: tokens.primary,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     if (_showAdvanced) ...[
                       SizedBox(height: tokens.spaceMd),
-                      SwitchListTile(
-                        title: DesignText(
-                          'Ankunftszeit suchen',
-                          style: DesignTextStyle.body,
-                          color: tokens.textHigh,
+                      DesignListTile(
+                        title: 'Ankunftszeit suchen',
+                        padding: EdgeInsets.symmetric(vertical: tokens.spaceXs),
+                        trailing: DesignSwitch(
+                          value: _arriveBy,
+                          semanticLabel: 'Ankunftszeit suchen',
+                          onChanged: (v) => setState(() => _arriveBy = v),
                         ),
-                        value: _arriveBy,
-                        onChanged: (v) => setState(() => _arriveBy = v),
-                        contentPadding: EdgeInsets.zero,
+                        onTap: () => setState(() => _arriveBy = !_arriveBy),
                       ),
-                      SizedBox(height: tokens.spaceSm),
-                      Row(
-                        children: [
-                          DesignText(
-                            'Max. Umstiege: $_maxTransfers',
-                            style: DesignTextStyle.body,
-                            color: tokens.textHigh,
-                          ),
-                          Expanded(
-                            child: Slider(
-                              value: _maxTransfers.toDouble(),
-                              min: 0,
-                              max: 10,
-                              divisions: 10,
-                              label: '$_maxTransfers',
-                              onChanged: (v) =>
-                                  setState(() => _maxTransfers = v.toInt()),
-                            ),
-                          ),
-                        ],
+                      SizedBox(height: tokens.spaceMd),
+                      DesignSlider(
+                        label: 'Max. Umstiege',
+                        value: _maxTransfers.toDouble(),
+                        min: 0,
+                        max: 10,
+                        divisions: 10,
+                        valueText: '$_maxTransfers',
+                        onChanged: (v) =>
+                            setState(() => _maxTransfers = v.round()),
                       ),
-                      Row(
-                        children: [
-                          DesignText(
-                            'Ergebnisse: $_results',
-                            style: DesignTextStyle.body,
-                            color: tokens.textHigh,
-                          ),
-                          Expanded(
-                            child: Slider(
-                              value: _results.toDouble(),
-                              min: 1,
-                              max: 10,
-                              divisions: 9,
-                              label: '$_results',
-                              onChanged: (v) =>
-                                  setState(() => _results = v.toInt()),
-                            ),
-                          ),
-                        ],
+                      SizedBox(height: tokens.spaceMd),
+                      DesignSlider(
+                        label: 'Ergebnisse',
+                        value: _results.toDouble(),
+                        min: 1,
+                        max: 10,
+                        divisions: 9,
+                        valueText: '$_results',
+                        onChanged: (v) => setState(() => _results = v.round()),
                       ),
                     ],
                     SizedBox(height: tokens.spaceXl),

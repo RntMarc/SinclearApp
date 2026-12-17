@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/youtube_helper.dart';
@@ -42,7 +43,7 @@ class YouTubeThumbnail extends StatelessWidget {
               placeholder: (_, _) => Container(
                 color: tokens.surfaceVariant,
                 child: Center(
-                  child: CircularProgressIndicator(color: tokens.primary),
+                  child: DesignSpinner(color: tokens.primary),
                 ),
               ),
               errorWidget: (_, _, _) => Container(

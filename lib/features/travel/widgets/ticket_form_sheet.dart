@@ -1,13 +1,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
-
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_dialog.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_text_field.dart';
 import '../services/travel_service.dart';
 import 'qr_scanner_page.dart';
 
@@ -17,14 +18,10 @@ Future<bool?> showTicketFormSheet({
   String? tripId,
   String? eventId,
 }) {
-  final tokens = DesignTheme.of(context);
-  return showModalBottomSheet<bool>(
+  return showDesignSheet<bool>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (ctx) => _TicketFormSheet(
+    child: _TicketFormSheet(
       service: service,
-      tokens: tokens,
       tripId: tripId,
       eventId: eventId,
     ),
@@ -33,13 +30,11 @@ Future<bool?> showTicketFormSheet({
 
 class _TicketFormSheet extends StatefulWidget {
   final TravelService service;
-  final DesignTokens tokens;
   final String? tripId;
   final String? eventId;
 
   const _TicketFormSheet({
     required this.service,
-    required this.tokens,
     this.tripId,
     this.eventId,
   });
@@ -67,26 +62,31 @@ class _TicketFormSheetState extends State<_TicketFormSheet> {
       MaterialPageRoute(builder: (_) => const QrScannerPage()),
     );
     if (result != null) {
-      _qrController.text = result;
+      setState(() => _qrController.text = result);
     }
   }
 
   Future<void> _pickImage() async {
-    final source = await showDialog<ImageSource>(
+    final tokens = DesignTheme.of(context);
+    final source = await showDesignDialog<ImageSource>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Bild auswählen'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, ImageSource.camera),
-            child: const Text('Kamera'),
+      title: 'Bild auswählen',
+      actions: <Widget>[
+        Expanded(
+          child: DesignButton(
+            label: 'Kamera',
+            variant: DesignButtonVariant.outlined,
+            onPressed: () => Navigator.pop(context, ImageSource.camera),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, ImageSource.gallery),
-            child: const Text('Galerie'),
+        ),
+        SizedBox(width: tokens.spaceSm),
+        Expanded(
+          child: DesignButton(
+            label: 'Galerie',
+            onPressed: () => Navigator.pop(context, ImageSource.gallery),
           ),
-        ],
-      ),
+        ),
+      ],
     );
     if (source == null) return;
 
@@ -99,15 +99,10 @@ class _TicketFormSheetState extends State<_TicketFormSheet> {
       setState(() => _imageBytes = bytes);
     } catch (_) {
       if (!mounted) return;
-      showDialog(
+      await showDesignDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Hinweis'),
-          content: const Text('Kamera nicht verfügbar'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
-          ],
-        ),
+        title: 'Hinweis',
+        message: 'Kamera nicht verfügbar',
       );
     }
   }
@@ -133,84 +128,78 @@ class _TicketFormSheetState extends State<_TicketFormSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      showDialog(
+      await showDesignDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Fehler'),
-          content: Text('Fehler beim Speichern: $e'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
-          ],
-        ),
+        title: 'Fehler',
+        message: 'Fehler beim Speichern: $e',
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = widget.tokens;
+    final tokens = DesignTheme.of(context);
     return Padding(
-      padding: EdgeInsets.all(t.spaceLg),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
           Row(
-            children: [
-              DesignText(
-                'Ticket hinzufügen',
-                style: DesignTextStyle.subtitle,
-                color: t.textHigh,
+            children: <Widget>[
+              Expanded(
+                child: DesignText(
+                  'Ticket hinzufügen',
+                  style: DesignTextStyle.subtitle,
+                  color: tokens.textHigh,
+                ),
               ),
-              const Spacer(),
-              IconButton(
-                icon: const Icon(Icons.close_rounded),
+              DesignIconButton(
+                icon: Icons.close_rounded,
+                semanticLabel: 'Schließen',
                 onPressed: () => Navigator.pop(context),
               ),
             ],
           ),
-          SizedBox(height: t.spaceMd),
-          TextField(
+          SizedBox(height: tokens.spaceLg),
+          DesignTextField(
             controller: _titleController,
-            decoration: const InputDecoration(
-              labelText: 'Titel (optional)',
-              hintText: 'z.B. Messe, Fahrschein',
-              border: OutlineInputBorder(),
-            ),
+            label: 'Titel (optional)',
+            hint: 'z.B. Messe, Fahrschein',
           ),
-          SizedBox(height: t.spaceMd),
+          SizedBox(height: tokens.spaceMd),
           Row(
-            children: [
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
               Expanded(
-                child: TextField(
+                child: DesignTextField(
                   controller: _qrController,
-                  decoration: const InputDecoration(
-                    labelText: 'QR-Code',
-                    hintText: 'Scannen oder manuell eingeben',
-                    border: OutlineInputBorder(),
-                  ),
+                  label: 'QR-Code',
+                  hint: 'Scannen oder manuell eingeben',
                   maxLines: 2,
                 ),
               ),
-              SizedBox(width: t.spaceSm),
+              SizedBox(width: tokens.spaceSm),
               DesignIconButton(
                 icon: Icons.qr_code_scanner_rounded,
                 tinted: true,
+                semanticLabel: 'QR-Code scannen',
                 onPressed: _scanQr,
               ),
             ],
           ),
-          SizedBox(height: t.spaceMd),
+          SizedBox(height: tokens.spaceMd),
           DesignButton(
             variant: DesignButtonVariant.outlined,
             label: _imageBytes != null ? 'Bild ändern' : 'Bild auswählen',
             icon: Icons.image_rounded,
+            fullWidth: true,
             onPressed: _pickImage,
           ),
-          if (_imageBytes != null) ...[
-            SizedBox(height: t.spaceSm),
+          if (_imageBytes != null) ...<Widget>[
+            SizedBox(height: tokens.spaceSm),
             ClipRRect(
-              borderRadius: BorderRadius.circular(t.radiusSm),
+              borderRadius: BorderRadius.circular(tokens.radiusSm),
               child: Image.memory(
                 _imageBytes!,
                 height: 100,
@@ -219,14 +208,27 @@ class _TicketFormSheetState extends State<_TicketFormSheet> {
               ),
             ),
           ],
-          SizedBox(height: t.spaceXl),
-          Center(
-            child: DesignButton(
-              variant: DesignButtonVariant.filled,
-              label: 'Speichern',
-              icon: _saving ? Icons.hourglass_top_rounded : Icons.check_rounded,
-              onPressed: _saving ? null : _save,
-            ),
+          SizedBox(height: tokens.spaceXl),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: DesignButton(
+                  variant: DesignButtonVariant.outlined,
+                  label: 'Abbrechen',
+                  onPressed: _saving ? null : () => Navigator.pop(context),
+                ),
+              ),
+              SizedBox(width: tokens.spaceSm),
+              Expanded(
+                child: DesignButton(
+                  variant: DesignButtonVariant.filled,
+                  label: 'Speichern',
+                  icon: Icons.check_rounded,
+                  loading: _saving,
+                  onPressed: _saving ? null : _save,
+                ),
+              ),
+            ],
           ),
         ],
       ),

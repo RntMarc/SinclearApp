@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
+import '../../tokens/design_tokens.dart';
 
 /// A factory that returns a [Marker] with a pin-badge [child], tip-anchored
 /// so that the pin's tip sits exactly on [point].
@@ -108,7 +109,11 @@ class _PinBadge extends StatelessWidget {
             top: g.center.dy - iconSize / 2,
             width: iconSize,
             height: iconSize,
-            child: Icon(icon, color: Colors.white, size: iconSize),
+            child: Icon(
+              icon,
+              color: DesignTokens.contrastForeground(color),
+              size: iconSize,
+            ),
           ),
         ],
       ),

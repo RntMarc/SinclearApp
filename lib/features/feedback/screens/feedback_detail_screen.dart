@@ -1,7 +1,10 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/design_text_field.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
@@ -11,6 +14,7 @@ import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../moderation/models/moderation_models.dart';
 import '../../moderation/widgets/moderation_request_sheet.dart';
 import '../models/feedback_models.dart';
+import '../widgets/suggestion_card.dart';
 import '../widgets/feedback_detail_widgets.dart';
 
 class FeedbackDetailScreen extends StatefulWidget {
@@ -429,56 +433,18 @@ class _FeedbackDetailScreenState extends State<FeedbackDetailScreen> {
     return auth.userId == userId ? 'Du' : 'Benutzer';
   }
 
-  Color _statusColor(FeedbackStatus status, DesignTokens tokens) {
-    switch (status) {
-      case FeedbackStatus.submitted:
-        return tokens.textLow;
-      case FeedbackStatus.planned:
-        return Colors.blue;
-      case FeedbackStatus.next:
-        return Colors.orange;
-      case FeedbackStatus.inProgress:
-        return Colors.amber.shade700;
-      case FeedbackStatus.done:
-        return tokens.success;
-      case FeedbackStatus.cancelled:
-      case FeedbackStatus.rejected:
-        return tokens.danger;
-      case FeedbackStatus.later:
-        return Colors.purple;
-    }
-  }
+  Color _statusColor(FeedbackStatus status, DesignTokens tokens) =>
+      feedbackStatusColor(tokens, status);
 
   Widget _styledField({
     required TextEditingController controller,
     required String hint,
     int maxLines = 1,
   }) {
-    final tokens = DesignTheme.of(context);
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: tokens.spaceMd,
-        vertical: tokens.spaceSm,
-      ),
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(tokens.radiusMd),
-        border: Border.all(
-          color: tokens.border.withValues(alpha: 0.8),
-          width: 1.5,
-        ),
-      ),
-      child: TextField(
-        controller: controller,
-        maxLines: maxLines,
-        style: tokens.bodyStyle(tokens.textHigh),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: tokens.bodyStyle(tokens.textLow),
-          border: InputBorder.none,
-          isCollapsed: true,
-        ),
-      ),
+    return DesignTextField(
+      controller: controller,
+      hint: hint,
+      maxLines: maxLines,
     );
   }
 
@@ -516,11 +482,11 @@ class _FeedbackDetailScreenState extends State<FeedbackDetailScreen> {
     final tokens = DesignTheme.of(context);
 
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: DesignSpinner());
     }
 
     if (_error != null) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
           child: Center(
@@ -549,7 +515,7 @@ class _FeedbackDetailScreenState extends State<FeedbackDetailScreen> {
 
     final s = _suggestion!;
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: SingleChildScrollView(
         child: Column(

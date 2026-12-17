@@ -1,8 +1,13 @@
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:flutter/widgets.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
-import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
+import '../../../design/widgets/primitives/design_card.dart';
+import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/design_text_field.dart';
 import '../models/pt_models.dart';
 
 class PtStationField extends StatefulWidget {
@@ -99,77 +104,56 @@ class _PtStationFieldState extends State<PtStationField> {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
 
-    return Material(
-      color: Colors.transparent,
-      child: Container(
-        decoration: BoxDecoration(
-          color: tokens.surface,
-          borderRadius: BorderRadius.circular(tokens.radiusMd),
-          border: Border.all(color: tokens.border),
-          boxShadow: tokens.surfaceShadow,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        DesignTextField(
+          controller: _controller,
+          label: widget.label,
+          hint: widget.label,
+          prefixIcon: Icons.train_rounded,
+          suffix: _loading
+              ? DesignSpinner(
+                  size: 18,
+                  strokeWidth: 2,
+                  color: tokens.textLow,
+                )
+              : _showSuggestions
+              ? DesignIconButton(
+                  icon: Icons.close_rounded,
+                  semanticLabel: 'Vorschläge schließen',
+                  onPressed: _closeSuggestions,
+                )
+              : null,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _controller,
-              decoration: InputDecoration(
-                labelText: widget.label,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(tokens.radiusMd),
-                ),
-                suffixIcon: _loading
-                    ? Padding(
-                        padding: EdgeInsets.all(tokens.spaceSm),
-                        child: SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: tokens.textLow,
-                          ),
-                        ),
-                      )
-                    : _showSuggestions
-                    ? IconButton(
-                        icon: Icon(
-                          Icons.close_rounded,
-                          color: tokens.textLow,
-                          size: 20,
-                        ),
-                        onPressed: _closeSuggestions,
-                      )
-                    : null,
+        if (_showSuggestions && _suggestions.isNotEmpty) ...<Widget>[
+          SizedBox(height: tokens.spaceXs),
+          DesignCard(
+            margin: EdgeInsets.zero,
+            padding: EdgeInsets.symmetric(
+              horizontal: tokens.spaceMd,
+              vertical: tokens.spaceXs,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 200),
+              child: ListView.builder(
+                padding: EdgeInsets.zero,
+                shrinkWrap: true,
+                itemCount: _suggestions.length,
+                itemBuilder: (context, index) {
+                  final station = _suggestions[index];
+                  return DesignListTile(
+                    title: station.name,
+                    padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+                    onTap: () => _select(station),
+                  );
+                },
               ),
             ),
-            if (_showSuggestions && _suggestions.isNotEmpty)
-              Container(
-                constraints: const BoxConstraints(maxHeight: 200),
-                child: ListView.builder(
-                  padding: EdgeInsets.zero,
-                  shrinkWrap: true,
-                  itemCount: _suggestions.length,
-                  itemBuilder: (context, index) {
-                    final station = _suggestions[index];
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _select(station),
-                      child: Padding(
-                        padding: EdgeInsets.all(tokens.spaceMd),
-                        child: DesignText(
-                          station.name,
-                          style: DesignTextStyle.body,
-                          color: tokens.textHigh,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-          ],
-        ),
-      ),
+          ),
+        ],
+      ],
     );
   }
 }

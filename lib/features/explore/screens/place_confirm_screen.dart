@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -274,7 +275,7 @@ class _PlaceConfirmScreenState extends State<PlaceConfirmScreen> {
 
   Widget _buildCategoryStep(DesignTokens tokens) {
     if (_loadingCategory) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (_stepError != null) {

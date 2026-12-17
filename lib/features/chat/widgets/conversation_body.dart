@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -393,10 +395,7 @@ class _ConversationBodyState extends State<ConversationBody> {
   }
 
   void _showError(String message) {
-    final tokens = DesignTheme.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: DesignText(message, color: tokens.textOnPrimary)),
-    );
+    showDesignToast(context, message);
   }
 
   /// Anzeigename eines Absenders (eigene Nachrichten als „Du").
@@ -500,15 +499,7 @@ class _ConversationBodyState extends State<ConversationBody> {
 
   void _copyMessage(DirectMessage message) {
     Clipboard.setData(ClipboardData(text: message.content));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: DesignText(
-          'Nachricht kopiert.',
-          color: DesignTheme.of(context).textOnPrimary,
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    showDesignToast(context, 'Nachricht kopiert.', duration: const Duration(seconds: 2));
   }
 
   // ─── Long-Press-Menü ──────────────────────────────────────────────────
@@ -831,7 +822,7 @@ class _ConversationBodyState extends State<ConversationBody> {
     List<DirectMessage>? messages,
   ) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
     if (_error != null) {
       return Center(

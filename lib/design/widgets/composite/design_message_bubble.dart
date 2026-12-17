@@ -5,6 +5,7 @@ import '../../../core/utils/date_utils.dart';
 import '../../theme/design_theme.dart';
 import '../foundation/design_text.dart';
 import '../primitives/design_chip.dart';
+import '../primitives/design_spinner.dart';
 
 /// Model-freie Reaktions-Summary für [DesignMessageBubble].
 ///
@@ -157,13 +158,13 @@ class DesignMessageBubble extends StatelessWidget {
   });
 
   Widget _buildReplyQuote(DesignTokens tokens) {
-    final accent = isOwn ? tokens.textOnPrimary : tokens.primary;
+    final accent = isOwn ? tokens.onPrimary : tokens.primary;
     final bg = accent.withValues(alpha: 0.12);
     final nameColor = isOwn
-        ? tokens.textOnPrimary.withValues(alpha: 0.9)
+        ? tokens.onPrimary.withValues(alpha: 0.9)
         : tokens.primary;
     final textColor = isOwn
-        ? tokens.textOnPrimary.withValues(alpha: 0.85)
+        ? tokens.onPrimary.withValues(alpha: 0.85)
         : tokens.textHigh;
     final hasImages = replyAttachmentCount > 0 && !replyDeleted;
     final snippet = replyDeleted
@@ -264,7 +265,7 @@ class DesignMessageBubble extends StatelessWidget {
                     child: Icon(
                       Icons.broken_image_rounded,
                       size: 22,
-                      color: isOwn ? tokens.textOnPrimary : tokens.textLow,
+                      color: isOwn ? tokens.onPrimary : tokens.textLow,
                     ),
                   ),
                 )
@@ -300,13 +301,10 @@ class DesignMessageBubble extends StatelessWidget {
         Opacity(opacity: 0.6, child: content),
         Positioned.fill(
           child: Center(
-            child: SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: isOwn ? tokens.textOnPrimary : tokens.primary,
-              ),
+            child: DesignSpinner(
+              size: 22,
+              strokeWidth: 2,
+              color: isOwn ? tokens.onPrimary : tokens.primary,
             ),
           ),
         ),
@@ -318,7 +316,7 @@ class DesignMessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final bg = isOwn ? tokens.primary : tokens.surfaceVariant;
-    final fg = isOwn ? tokens.textOnPrimary : tokens.textHigh;
+    final fg = isOwn ? tokens.onPrimary : tokens.textHigh;
     // Angrenzende Kanten einer Gruppe bleiben leicht, aber deutlich schwächer
     // gerundet als die außenliegenden Ecken.
     final connectedRadius = tokens.radiusSm / 2;
@@ -367,7 +365,7 @@ class DesignMessageBubble extends StatelessWidget {
                 'Nachricht gelöscht',
                 style: DesignTextStyle.label,
                 color: isOwn
-                    ? tokens.textOnPrimary.withValues(alpha: 0.7)
+                    ? tokens.onPrimary.withValues(alpha: 0.7)
                     : tokens.textLow,
               )
             else ...[
@@ -393,7 +391,7 @@ class DesignMessageBubble extends StatelessWidget {
                   text,
                   style: DesignTextStyle.body,
                   color: fg,
-                  linkColor: isOwn ? tokens.textOnPrimary : null,
+                  linkColor: isOwn ? tokens.onPrimary : null,
                 ),
               if (edited)
                 Padding(
@@ -402,7 +400,7 @@ class DesignMessageBubble extends StatelessWidget {
                     'bearbeitet',
                     style: DesignTextStyle.label,
                     color: isOwn
-                        ? tokens.textOnPrimary.withValues(alpha: 0.7)
+                        ? tokens.onPrimary.withValues(alpha: 0.7)
                         : tokens.textLow,
                   ),
                 ),

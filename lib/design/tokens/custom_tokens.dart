@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'design_tokens.dart';
 
@@ -20,17 +19,9 @@ class CustomTokens extends DesignTokens {
   // Contrast utilities
   // ---------------------------------------------------------------------------
 
-  /// Relative luminance per WCAG 2.x.
-  static double _luminance(Color c) => c.computeLuminance();
-
   /// Contrast ratio between two colors (1 : 1 … 21 : 1).
-  static double contrastRatio(Color a, Color b) {
-    final l1 = _luminance(a);
-    final l2 = _luminance(b);
-    final lighter = math.max(l1, l2);
-    final darker = math.min(l1, l2);
-    return (lighter + 0.05) / (darker + 0.05);
-  }
+  static double contrastRatio(Color a, Color b) =>
+      DesignTokens.contrastRatio(a, b);
 
   /// Threshold below which a pairing is considered completely unreadable.
   static const double blockThreshold = 1.5;
@@ -39,9 +30,9 @@ class CustomTokens extends DesignTokens {
   static bool isBlocked(Color foreground, Color background) =>
       contrastRatio(foreground, background) < blockThreshold;
 
-  /// Picks black or white so [color] on the result has maximum contrast.
+  /// Picks near-black or white so text on [color] always meets WCAG >= 4.5:1.
   static Color bestOnColor(Color color) =>
-      _luminance(color) > 0.5 ? const Color(0xFF1A1A2E) : Colors.white;
+      DesignTokens.contrastForeground(color);
 
   /// Slightly desaturated variant of [color] for secondary elements.
   static Color _desaturated(Color color, {double factor = 0.6}) {
@@ -74,10 +65,7 @@ class CustomTokens extends DesignTokens {
   @override
   Color get glow => accent;
 
-  @override
-  Color get textOnPrimary => bestOnColor(accent);
-
-  // Neutral backgrounds & surfaces — warm灰 that works with any accent.
+  // Neutral backgrounds & surfaces — warm gray that works with any accent.
 
   @override
   Color get background => isDark

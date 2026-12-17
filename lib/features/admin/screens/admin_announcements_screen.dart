@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -94,7 +96,7 @@ class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
   Widget _buildBody() {
     final tokens = DesignTheme.of(context);
     if (_loading && _items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: DesignSpinner());
     }
     if (_error != null && _items.isEmpty) {
       return Center(
@@ -119,7 +121,7 @@ class _AdminAnnouncementsScreenState extends State<AdminAnnouncementsScreen> {
         ),
       );
     }
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: _items.isEmpty
           ? ListView(

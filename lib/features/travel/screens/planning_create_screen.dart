@@ -1,6 +1,7 @@
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -43,9 +44,7 @@ class _PlanningCreateScreenState extends State<PlanningCreateScreen> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bitte gib einen Namen an.')),
-      );
+      showDesignToast(context, 'Bitte gib einen Namen an.');
       return;
     }
 
@@ -63,15 +62,11 @@ class _PlanningCreateScreenState extends State<PlanningCreateScreen> {
     } on ApiException catch (e) {
       developer.log('Failed to create planning trip', error: e);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(planningErrorMessage(e))));
+      showDesignToast(context, planningErrorMessage(e));
     } catch (e, st) {
       developer.log('Failed to create planning trip', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(describeApiError(e))));
+      showDesignToast(context, describeApiError(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

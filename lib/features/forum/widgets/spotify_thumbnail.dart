@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
@@ -95,7 +96,7 @@ class _SpotifyThumbnailState extends State<SpotifyThumbnail> {
           child: SizedBox(
             width: 20,
             height: 20,
-            child: CircularProgressIndicator(
+            child: DesignSpinner(
               strokeWidth: 2,
               color: tokens.primary,
             ),

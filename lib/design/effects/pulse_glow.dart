@@ -27,8 +27,22 @@ class _DesignPulseGlowState extends State<DesignPulseGlow>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1800),
-  )..repeat(reverse: true);
+    duration: const Duration(milliseconds: 1600),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tokens = DesignTheme.of(context);
+    if (_controller.duration != tokens.durationPulse) {
+      _controller.duration = tokens.durationPulse;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
 
   late final Animation<double> _alpha = Tween<double>(
     begin: 0.10,
@@ -44,7 +58,7 @@ class _DesignPulseGlowState extends State<DesignPulseGlow>
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    if (MediaQuery.of(context).disableAnimations) {
+    if (MediaQuery.disableAnimationsOf(context)) {
       return _glow(tokens, 0.22);
     }
     return AnimatedBuilder(

@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -82,11 +85,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
             ? closeFriendIds.add(user.id)
             : closeFriendIds.remove(user.id);
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enge-Freunde-Status konnte nicht geändert werden.'),
-        ),
-      );
+      showDesignToast(context, 'Enge-Freunde-Status konnte nicht geändert werden.');
     }
   }
 
@@ -95,7 +94,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
     if (isLoading) {
       return DesignSurface(
         child: Center(
-          child: CircularProgressIndicator(
+          child: DesignSpinner(
             color: DesignTheme.of(context).primary,
           ),
         ),
@@ -104,7 +103,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
     if (error != null) {
       return DesignSurface(
-        child: RefreshIndicator(
+        child: DesignRefreshIndicator(
           onRefresh: _load,
           child: SingleChildScrollView(
             child: Center(
@@ -131,7 +130,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
     if (users.isEmpty) {
       return DesignSurface(
-        child: RefreshIndicator(
+        child: DesignRefreshIndicator(
           onRefresh: _load,
           child: const SingleChildScrollView(
             child: Center(
@@ -147,7 +146,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
     return DesignSurface(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: RefreshIndicator(
+      child: DesignRefreshIndicator(
         onRefresh: _load,
         child: ListView.builder(
           padding: const EdgeInsets.symmetric(horizontal: 16),

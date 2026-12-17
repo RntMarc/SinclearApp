@@ -69,23 +69,33 @@ class _CreditOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
     return Align(
       alignment: Alignment.bottomLeft,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(8, 18, 8, 6),
-        decoration: const BoxDecoration(
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceSm,
+          tokens.spaceLg,
+          tokens.spaceSm,
+          tokens.spaceXs + tokens.spaceXs / 2,
+        ),
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Colors.transparent, Colors.black87],
+            colors: <Color>[
+              tokens.mediaBackdrop.withValues(alpha: 0),
+              tokens.mediaScrim,
+            ],
           ),
         ),
         child: DesignText(
           name,
           style: DesignTextStyle.label,
-          color: Colors.white,
+          color: tokens.mediaForeground,
           maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
       ),
     );

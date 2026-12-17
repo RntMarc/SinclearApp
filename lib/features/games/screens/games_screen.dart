@@ -1,6 +1,8 @@
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -100,13 +102,13 @@ class _GamesScreenState extends State<GamesScreen> {
 
     if (_loading) {
       return DesignSurface(
-        child: Center(child: CircularProgressIndicator(color: tokens.primary)),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
 
     if (_error != null) {
       return DesignSurface(
-        child: RefreshIndicator(
+        child: DesignRefreshIndicator(
           onRefresh: _load,
           child: ListView(
             children: <Widget>[
@@ -133,7 +135,7 @@ class _GamesScreenState extends State<GamesScreen> {
     }
 
     return DesignSurface(
-      child: RefreshIndicator(
+      child: DesignRefreshIndicator(
         onRefresh: _load,
         child: LayoutBuilder(
           builder: (context, constraints) {

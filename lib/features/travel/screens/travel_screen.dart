@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -238,14 +240,14 @@ class _TravelScreenState extends State<TravelScreen> {
     final tokens = DesignTheme.of(context);
 
     if (_loading) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: ListView(
           children: [
             SizedBox(
               height: MediaQuery.of(context).size.height * 0.5,
               child: Center(
-                child: CircularProgressIndicator(color: tokens.primary),
+                child: DesignSpinner(color: tokens.primary),
               ),
             ),
           ],
@@ -254,7 +256,7 @@ class _TravelScreenState extends State<TravelScreen> {
     }
 
     if (_error != null) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: ListView(
           children: [
@@ -298,7 +300,7 @@ class _TravelScreenState extends State<TravelScreen> {
         _ptJourneys.isNotEmpty;
 
     if (!hasEntries) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: ListView(
           children: [
@@ -327,7 +329,7 @@ class _TravelScreenState extends State<TravelScreen> {
 
     return ListenableBuilder(
       listenable: AppScope.of(context).notification,
-      builder: (context, _) => RefreshIndicator(
+      builder: (context, _) => DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),

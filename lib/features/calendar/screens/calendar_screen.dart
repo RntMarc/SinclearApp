@@ -1,10 +1,14 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
@@ -300,9 +304,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     } catch (e, st) {
       developer.log('Failed to create event', error: e, stackTrace: st);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Fehler beim Erstellen')));
+        showDesignToast(context, 'Fehler beim Erstellen');
       }
     }
   }
@@ -423,7 +425,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
             ),
             Expanded(
-              child: RefreshIndicator(
+              child: DesignRefreshIndicator(
                 onRefresh: _refresh,
                 child: CustomScrollView(
                   controller: _agendaScrollController,
@@ -482,7 +484,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         child: SizedBox(
                           height: 300,
                           child: Center(
-                            child: CircularProgressIndicator(
+                            child: DesignSpinner(
                               color: tokens.primary,
                             ),
                           ),
@@ -510,7 +512,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         child: Padding(
                           padding: const EdgeInsets.all(16),
                           child: Center(
-                            child: CircularProgressIndicator(
+                            child: DesignSpinner(
                               strokeWidth: 2,
                               color: tokens.primary,
                             ),
@@ -613,15 +615,16 @@ class _CalendarHeaderDelegate extends SliverPersistentHeaderDelegate {
               ignoring: t < 0.5,
               child: Opacity(
                 opacity: t.clamp(0.0, 1.0),
-                child: InkWell(
+                child: PressScale(
                   onTap: () {
                     final scrollable = Scrollable.of(context);
                     scrollable.position.animateTo(
                       0,
-                      duration: const Duration(milliseconds: 250),
+                      duration: tokens.durationNormal,
                       curve: Curves.easeOut,
                     );
                   },
+                  semanticLabel: 'Zum Kalenderanfang scrollen',
                   child: SizedBox(
                     height: minExtent,
                     child: Center(

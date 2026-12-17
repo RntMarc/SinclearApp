@@ -1,12 +1,14 @@
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -92,9 +94,7 @@ class _TripFormScreenState extends State<TripFormScreen> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bitte gib einen Namen an.')),
-      );
+      showDesignToast(context, 'Bitte gib einen Namen an.');
       return;
     }
 
@@ -139,15 +139,11 @@ class _TripFormScreenState extends State<TripFormScreen> {
     } on ApiException catch (e) {
       developer.log('Failed to save trip', error: e);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(travelErrorMessage(e))));
+      showDesignToast(context, travelErrorMessage(e));
     } catch (e, st) {
       developer.log('Failed to save trip', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Fehler beim Speichern.')));
+      showDesignToast(context, 'Fehler beim Speichern.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -238,13 +234,10 @@ class _TripFormScreenState extends State<TripFormScreen> {
                 color: tokens.textHigh,
               ),
             ),
-            Material(
-              type: MaterialType.transparency,
-              child: Switch(
-                value: _hasTickets,
-                activeThumbColor: tokens.primary,
-                onChanged: (v) => setState(() => _hasTickets = v),
-              ),
+            DesignSwitch(
+              value: _hasTickets,
+              semanticLabel: 'Tickets für die Reise verwalten',
+              onChanged: (v) => setState(() => _hasTickets = v),
             ),
           ],
         ),

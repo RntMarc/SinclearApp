@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:developer' as developer;
 
 import 'package:go_router/go_router.dart';
@@ -430,9 +432,9 @@ class _DeadlockScreenState extends State<DeadlockScreen> {
           Expanded(
             child: _loading
                 ? Center(
-                    child: CircularProgressIndicator(color: tokens.primary),
+                    child: DesignSpinner(color: tokens.primary),
                   )
-                : RefreshIndicator(
+                : DesignRefreshIndicator(
                     onRefresh: _loadAll,
                     child: CustomScrollView(
                       controller: _scrollController,
@@ -666,7 +668,7 @@ class _DeadlockScreenState extends State<DeadlockScreen> {
         itemBuilder: (context, index) {
           final tab = DeadlockTab.values[index];
           final active = tab == widget.tab;
-          final fg = active ? tokens.textOnPrimary : tokens.textHigh;
+          final fg = active ? tokens.onPrimary : tokens.textHigh;
           return Semantics(
             button: true,
             selected: active,
@@ -715,7 +717,7 @@ class _DeadlockScreenState extends State<DeadlockScreen> {
         return Padding(
           padding: EdgeInsets.all(tokens.spaceXl),
           child: Center(
-            child: CircularProgressIndicator(color: tokens.primary),
+            child: DesignSpinner(color: tokens.primary),
           ),
         );
       }
@@ -735,7 +737,7 @@ class _DeadlockScreenState extends State<DeadlockScreen> {
         return Padding(
           padding: EdgeInsets.all(tokens.spaceXl),
           child: Center(
-            child: CircularProgressIndicator(color: tokens.primary),
+            child: DesignSpinner(color: tokens.primary),
           ),
         );
       }

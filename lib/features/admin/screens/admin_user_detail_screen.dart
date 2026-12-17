@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -72,7 +74,7 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
   Widget _buildBody() {
     final tokens = DesignTheme.of(context);
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: DesignSpinner());
     }
     final user = _user;
     if (user == null) {
@@ -98,7 +100,7 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
       );
     }
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),

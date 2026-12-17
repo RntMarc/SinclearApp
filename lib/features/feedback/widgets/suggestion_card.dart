@@ -10,6 +10,19 @@ import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
 import '../models/feedback_models.dart';
 
+/// Maps a [FeedbackStatus] to a semantic [DesignTokens] color.
+Color feedbackStatusColor(DesignTokens tokens, FeedbackStatus status) {
+  return switch (status) {
+    FeedbackStatus.submitted => tokens.textLow,
+    FeedbackStatus.planned => tokens.primary,
+    FeedbackStatus.next => tokens.accentB,
+    FeedbackStatus.inProgress => tokens.warning,
+    FeedbackStatus.done => tokens.success,
+    FeedbackStatus.cancelled || FeedbackStatus.rejected => tokens.danger,
+    FeedbackStatus.later => tokens.secondary,
+  };
+}
+
 /// A single feedback suggestion rendered as a tappable catalog card.
 class SuggestionCard extends StatelessWidget {
   final FeedbackSuggestion suggestion;
@@ -31,25 +44,8 @@ class SuggestionCard extends StatelessWidget {
     this.onReport,
   });
 
-  Color _statusColor(DesignTokens tokens, FeedbackStatus status) {
-    switch (status) {
-      case FeedbackStatus.submitted:
-        return tokens.textLow;
-      case FeedbackStatus.planned:
-        return Colors.blue;
-      case FeedbackStatus.next:
-        return Colors.orange;
-      case FeedbackStatus.inProgress:
-        return Colors.amber.shade700;
-      case FeedbackStatus.done:
-        return tokens.success;
-      case FeedbackStatus.cancelled:
-      case FeedbackStatus.rejected:
-        return tokens.danger;
-      case FeedbackStatus.later:
-        return Colors.purple;
-    }
-  }
+  Color _statusColor(DesignTokens tokens, FeedbackStatus status) =>
+      feedbackStatusColor(tokens, status);
 
   void _openMenu(BuildContext context, {required bool adminOnly}) {
     final tokens = DesignTheme.of(context);

@@ -4,6 +4,7 @@ import '../../../core/image/image_provider_helper.dart';
 import '../../theme/design_theme.dart';
 import '../foundation/design_text.dart';
 import '../primitives/design_icon_button.dart';
+import '../primitives/design_spinner.dart';
 import '../primitives/press_scale.dart';
 
 /// Eingabefeld am unteren Rand einer Chat-Konversation.
@@ -299,11 +300,14 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
                   SizedBox(width: tokens.spaceSm),
                   if (_busy)
                     SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: tokens.primary,
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                        child: DesignSpinner(
+                          size: 20,
+                          strokeWidth: 2,
+                          color: tokens.primary,
+                        ),
                       ),
                     )
                   else
@@ -312,6 +316,9 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
                           ? Icons.check_rounded
                           : Icons.send_rounded,
                       tinted: true,
+                      semanticLabel: _isEditing
+                          ? 'Änderung speichern'
+                          : 'Nachricht senden',
                       onPressed: _send,
                     ),
                 ],

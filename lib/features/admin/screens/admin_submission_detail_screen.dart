@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -89,15 +91,11 @@ class _AdminSubmissionDetailScreenState
     try {
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!opened && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Link konnte nicht geöffnet werden.')),
-        );
+        showDesignToast(context, 'Link konnte nicht geöffnet werden.');
       }
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Link konnte nicht geöffnet werden.')),
-      );
+      showDesignToast(context, 'Link konnte nicht geöffnet werden.');
     }
   }
 
@@ -118,9 +116,7 @@ class _AdminSubmissionDetailScreenState
     if (submission == null) return;
     final osmId = parseAdminOsmId(_osmIdController.text);
     if (osmId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bitte eine gültige OSM-ID eingeben.')),
-      );
+      showDesignToast(context, 'Bitte eine gültige OSM-ID eingeben.');
       return;
     }
     final note = _noteController.text.trim();
@@ -161,9 +157,7 @@ class _AdminSubmissionDetailScreenState
         _saving = false;
       });
       unawaited(admin.refreshWorkCountsSilently());
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ort freigegeben und übernommen.')),
-      );
+      showDesignToast(context, 'Ort freigegeben und übernommen.');
       context.pop();
     } catch (error) {
       if (!mounted) return;
@@ -171,9 +165,7 @@ class _AdminSubmissionDetailScreenState
         _saving = false;
         _error = adminErrorMessage(error);
       });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(adminErrorMessage(error))));
+      showDesignToast(context, adminErrorMessage(error));
     }
   }
 
@@ -208,9 +200,7 @@ class _AdminSubmissionDetailScreenState
         _saving = false;
       });
       unawaited(admin.refreshWorkCountsSilently());
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Einreichung abgelehnt.')));
+      showDesignToast(context, 'Einreichung abgelehnt.');
       context.pop();
     } catch (error) {
       if (!mounted) return;
@@ -218,9 +208,7 @@ class _AdminSubmissionDetailScreenState
         _saving = false;
         _error = adminErrorMessage(error);
       });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(adminErrorMessage(error))));
+      showDesignToast(context, adminErrorMessage(error));
     }
   }
 
@@ -236,7 +224,7 @@ class _AdminSubmissionDetailScreenState
   Widget _buildBody() {
     final tokens = DesignTheme.of(context);
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: DesignSpinner());
     }
     final submission = _submission;
     if (submission == null) {

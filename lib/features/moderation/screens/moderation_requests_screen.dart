@@ -1,5 +1,7 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -118,11 +120,11 @@ class _ModerationRequestsScreenState extends State<ModerationRequestsScreen> {
 
   Widget _buildBody(DesignTokens tokens) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (_error != null) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
           child: Center(
@@ -153,7 +155,7 @@ class _ModerationRequestsScreenState extends State<ModerationRequestsScreen> {
     }
 
     if (_requests.isEmpty) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
           child: Center(
@@ -177,7 +179,7 @@ class _ModerationRequestsScreenState extends State<ModerationRequestsScreen> {
       );
     }
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
         padding: EdgeInsets.all(tokens.spaceLg),
@@ -188,7 +190,7 @@ class _ModerationRequestsScreenState extends State<ModerationRequestsScreen> {
               padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
               child: Center(
                 child: _loadingMore
-                    ? CircularProgressIndicator(color: tokens.primary)
+                    ? DesignSpinner(color: tokens.primary)
                     : DesignButton(
                         variant: DesignButtonVariant.outlined,
                         label: 'Mehr laden',

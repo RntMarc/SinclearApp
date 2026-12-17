@@ -5,6 +5,7 @@ import '../../design/theme/design_theme.dart';
 import '../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../design/widgets/foundation/design_text.dart';
 import '../../design/widgets/primitives/design_button.dart';
+import '../../design/widgets/primitives/design_progress_bar.dart';
 
 class UpdateDialog extends StatefulWidget {
   final AppUpdateInfo updateInfo;
@@ -64,7 +65,7 @@ class UpdateDialogState extends State<UpdateDialog> {
         children: [
           DesignText(
             'Update verfügbar',
-            style: DesignTextStyle.title,
+            style: DesignTextStyle.subtitle,
             color: tokens.textHigh,
           ),
           SizedBox(height: tokens.spaceMd),
@@ -103,10 +104,9 @@ class UpdateDialogState extends State<UpdateDialog> {
             if (_progress != null)
               Column(
                 children: [
-                  LinearProgressIndicator(
+                  DesignProgressBar(
                     value: _progress,
-                    color: tokens.primary,
-                    backgroundColor: tokens.surfaceVariant,
+                    semanticLabel: 'Download-Fortschritt',
                   ),
                   SizedBox(height: tokens.spaceSm),
                   DesignText(
@@ -117,10 +117,7 @@ class UpdateDialogState extends State<UpdateDialog> {
                 ],
               )
             else
-              LinearProgressIndicator(
-                color: tokens.primary,
-                backgroundColor: tokens.surfaceVariant,
-              ),
+              const DesignProgressBar(semanticLabel: 'Download läuft'),
           ],
           if (_error != null) ...[
             SizedBox(height: tokens.spaceMd),

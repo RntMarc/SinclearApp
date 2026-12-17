@@ -1,5 +1,8 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -90,7 +93,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     if (_loading) {
       return DesignSurface(
         child: Center(
-          child: CircularProgressIndicator(
+          child: DesignSpinner(
             color: DesignTheme.of(context).primary,
           ),
         ),
@@ -99,7 +102,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
 
     if (_error != null || _user == null) {
       return DesignSurface(
-        child: RefreshIndicator(
+        child: DesignRefreshIndicator(
           onRefresh: _load,
           child: SingleChildScrollView(
             child: Center(
@@ -199,7 +202,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     ];
 
     return DesignSurface(
-      child: RefreshIndicator(
+      child: DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
           padding: EdgeInsets.all(tokens.spaceLg),
@@ -331,11 +334,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       );
       if (!mounted) return;
       setState(() => _isCloseFriend = wasCloseFriend);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enge-Freunde-Status konnte nicht geändert werden.'),
-        ),
-      );
+      showDesignToast(context, 'Enge-Freunde-Status konnte nicht geändert werden.');
     }
   }
 
@@ -366,14 +365,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
         name: 'user_detail',
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: DesignText(
-            'Chat konnte nicht geöffnet werden.',
-            color: DesignTheme.of(context).textOnPrimary,
-          ),
-        ),
-      );
+      showDesignToast(context, 'Chat konnte nicht geöffnet werden.');
     }
   }
 

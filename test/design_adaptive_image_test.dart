@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sinclear_beyond/core/widgets/design_adaptive_image.dart';
+import 'package:sinclear_beyond/design/widgets/primitives/design_adaptive_image.dart';
 import 'package:sinclear_beyond/design/design_variant.dart';
 import 'package:sinclear_beyond/design/theme/design_theme.dart';
 

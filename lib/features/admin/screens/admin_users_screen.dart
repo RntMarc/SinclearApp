@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -193,7 +195,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 
   Widget _buildBody(DesignTokens tokens, bool isWide) {
     if (_loading && _items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: DesignSpinner());
     }
     if (_error != null && _items.isEmpty) {
       return Center(
@@ -219,7 +221,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       );
     }
     if (_items.isEmpty) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -236,7 +238,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         ),
       );
     }
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: isWide ? _buildTable(tokens) : _buildCards(tokens),
     );
@@ -324,7 +326,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         if (index >= _items.length) {
           return const Padding(
             padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: DesignSpinner()),
           );
         }
         final user = _items[index];
@@ -345,7 +347,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
           if (_loadingMore)
             const Padding(
               padding: EdgeInsets.all(16),
-              child: CircularProgressIndicator(),
+              child: DesignSpinner(),
             )
           else if (meta != null)
             DesignText(

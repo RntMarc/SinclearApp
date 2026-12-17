@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
@@ -6,8 +8,10 @@ import 'package:latlong2/latlong.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/image/image_compressor.dart';
 import '../../../core/utils/date_utils.dart';
-import '../../../core/widgets/design_adaptive_image.dart';
+import '../../../design/widgets/primitives/design_adaptive_image.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
+import '../../../design/widgets/primitives/design_text_field.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_map_card.dart';
 import '../../../design/widgets/composite/design_map_marker.dart';
@@ -132,58 +136,75 @@ class PlaceDetailNarrow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return DefaultTabController(
-      length: 2,
-      child: Column(
-        children: [
-          Padding(
-            padding: EdgeInsets.only(right: tokens.spaceSm),
-            child: TabBar(
-              indicatorColor: tokens.primary,
-              labelColor: tokens.textHigh,
-              unselectedLabelColor: tokens.textLow,
-              labelStyle: tokens.bodyStyle(tokens.textHigh),
-              unselectedLabelStyle: tokens.labelStyle(tokens.textLow),
-              tabs: const [
-                Tab(text: 'Info'),
-                Tab(text: 'Bewertungen'),
-              ],
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                SingleChildScrollView(
-                  padding: EdgeInsets.all(tokens.spaceLg),
-                  child: Column(
-                    children: [
-                      PlaceInfoContent(place: place),
-                      SizedBox(height: tokens.spaceLg),
-                      SizedBox(height: 200, child: PlaceMapCard(place: place)),
-                    ],
-                  ),
-                ),
-                SingleChildScrollView(
-                  padding: EdgeInsets.all(tokens.spaceLg),
-                  child: PlaceReviewsSection(
-                    reviews: reviews,
-                    loading: loadingReviews,
-                    error: reviewsError,
-                    currentUserId: currentUserId,
-                    reviewUsers: reviewUsers,
-                    guest: guest,
-                    onLoadReviews: onLoadReviews,
-                    onCreateReview: onCreateReview,
-                    onEditReview: onEditReview,
-                    onDeleteReview: onDeleteReview,
-                    onReportReview: onReportReview,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+    return _PlaceDetailNarrowTabs(
+      infoTab: SingleChildScrollView(
+        padding: EdgeInsets.all(tokens.spaceLg),
+        child: Column(
+          children: [
+            PlaceInfoContent(place: place),
+            SizedBox(height: tokens.spaceLg),
+            SizedBox(height: 200, child: PlaceMapCard(place: place)),
+          ],
+        ),
       ),
+      reviewsTab: SingleChildScrollView(
+        padding: EdgeInsets.all(tokens.spaceLg),
+        child: PlaceReviewsSection(
+          reviews: reviews,
+          loading: loadingReviews,
+          error: reviewsError,
+          currentUserId: currentUserId,
+          reviewUsers: reviewUsers,
+          guest: guest,
+          onLoadReviews: onLoadReviews,
+          onCreateReview: onCreateReview,
+          onEditReview: onEditReview,
+          onDeleteReview: onDeleteReview,
+          onReportReview: onReportReview,
+        ),
+      ),
+    );
+  }
+}
+
+class _PlaceDetailNarrowTabs extends StatefulWidget {
+  const _PlaceDetailNarrowTabs({
+    required this.infoTab,
+    required this.reviewsTab,
+  });
+
+  final Widget infoTab;
+  final Widget reviewsTab;
+
+  @override
+  State<_PlaceDetailNarrowTabs> createState() => _PlaceDetailNarrowTabsState();
+}
+
+class _PlaceDetailNarrowTabsState extends State<_PlaceDetailNarrowTabs> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: <Widget>[
+        DesignTabBar(
+          index: _index,
+          onChanged: (i) => setState(() => _index = i),
+          items: const <DesignTabBarItem>[
+            DesignTabBarItem(icon: Icons.info_outline_rounded, label: 'Info'),
+            DesignTabBarItem(
+              icon: Icons.reviews_rounded,
+              label: 'Bewertungen',
+            ),
+          ],
+        ),
+        Expanded(
+          child: IndexedStack(
+            index: _index,
+            children: <Widget>[widget.infoTab, widget.reviewsTab],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -382,7 +403,7 @@ class PlaceReviewsSection extends StatelessWidget {
     }
 
     if (loading && reviews == null) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (error != null && reviews == null) {
@@ -642,9 +663,7 @@ class _PlaceReviewFormState extends State<PlaceReviewForm> {
     final compressed = compressImage(rawBytes);
     if (compressed == null) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bild konnte nicht verarbeitet werden.')),
-      );
+      showDesignToast(context, 'Bild konnte nicht verarbeitet werden.');
       return;
     }
     if (!mounted) return;
@@ -730,34 +749,11 @@ class _PlaceReviewFormState extends State<PlaceReviewForm> {
             }),
           ),
           SizedBox(height: tokens.spaceMd),
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: tokens.spaceMd,
-              vertical: tokens.spaceSm,
-            ),
-            decoration: BoxDecoration(
-              color: tokens.surface,
-              borderRadius: BorderRadius.circular(tokens.radiusMd),
-              border: Border.all(
-                color: tokens.border.withValues(alpha: 0.8),
-                width: 1.5,
-              ),
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: TextField(
-                controller: _commentController,
-                decoration: InputDecoration(
-                  labelText: 'Kommentar (optional)',
-                  labelStyle: TextStyle(color: tokens.textLow, fontSize: 15),
-                  border: InputBorder.none,
-                  isCollapsed: true,
-                ),
-                style: TextStyle(color: tokens.textHigh, fontSize: 15),
-                cursorColor: tokens.primary,
-                maxLines: 3,
-              ),
-            ),
+          DesignTextField(
+            controller: _commentController,
+            label: 'Kommentar (optional)',
+            hint: 'Kommentar (optional)',
+            maxLines: 3,
           ),
           SizedBox(height: tokens.spaceMd),
           if (_photoBytes != null) ...[

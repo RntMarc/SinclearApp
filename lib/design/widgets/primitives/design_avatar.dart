@@ -1,11 +1,11 @@
 import 'dart:typed_data';
-
-import 'package:material_ui/material_ui.dart';
-
-import '../../../core/di/app_scope.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:flutter/widgets.dart';
 import '../../../core/image/image_provider_helper.dart';
 import '../../theme/design_theme.dart';
 import '../foundation/design_text.dart';
+import 'design_spinner.dart';
+import 'press_scale.dart';
 
 /// Circular avatar showing an image or initials. Builds on the token palette
 /// for the fallback background and supports HTTP(S), `data:` and raw base64
@@ -14,13 +14,15 @@ import '../foundation/design_text.dart';
 /// Bei Vorschaubildern (`data:...;preview=1;hash=...;base64,...`) zeigt der
 /// Avatar automatisch das kleine Vorschaubild. Große Avatare (`size >= 64`,
 /// z. B. Profil) bieten zusätzlich einen „HD laden“-Button, der die volle
-/// Qualität nachlädt; kleine Avatare (Kommentare, Chat-Listen) verzichten
-/// darauf, da dort kein Qualitätsunterschied sichtbar ist.
+/// Qualität über [onLoadFullQuality] (oder den [DesignScope.mediaLoaderOf]
+/// Callback) nachlädt.
 class DesignAvatar extends StatelessWidget {
   const DesignAvatar({
     this.imageUrl,
     this.name = '',
     this.size = 48,
+    this.onLoadFullQuality,
+    this.semanticLabel,
     super.key,
   });
 
@@ -28,13 +30,28 @@ class DesignAvatar extends StatelessWidget {
   final String name;
   final double size;
 
+  /// Optional override for loading full-quality image bytes by hash.
+  /// Defaults to [DesignScope.mediaLoaderOf].
+  final DesignMediaLoader? onLoadFullQuality;
+
+  /// Optional screen-reader label; defaults to [name] when non-empty.
+  final String? semanticLabel;
+
+  static String computeInitials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty);
+    return parts.map((e) => e[0]).take(2).join().toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final initials = name.isNotEmpty
-        ? name.trim().split(' ').map((e) => e[0]).take(2).join().toUpperCase()
-        : '';
-    return Container(
+    final initials = computeInitials(name);
+    final label = semanticLabel ?? (name.trim().isNotEmpty ? name.trim() : null);
+
+    final avatar = Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
@@ -43,9 +60,17 @@ class DesignAvatar extends StatelessWidget {
         boxShadow: tokens.surfaceShadow,
       ),
       child: ClipOval(
-        child: _AvatarImage(imageUrl: imageUrl, initials: initials, size: size),
+        child: _AvatarImage(
+          imageUrl: imageUrl,
+          initials: initials,
+          size: size,
+          onLoadFullQuality: onLoadFullQuality,
+        ),
       ),
     );
+
+    if (label == null) return avatar;
+    return Semantics(image: true, label: label, child: avatar);
   }
 }
 
@@ -54,11 +79,13 @@ class _AvatarImage extends StatefulWidget {
     required this.imageUrl,
     required this.initials,
     required this.size,
+    this.onLoadFullQuality,
   });
 
   final String? imageUrl;
   final String initials;
   final double size;
+  final DesignMediaLoader? onLoadFullQuality;
 
   @override
   State<_AvatarImage> createState() => _AvatarImageState();
@@ -76,12 +103,12 @@ class _AvatarImageState extends State<_AvatarImage> {
     }
   }
 
-  Future<void> _loadFull() async {
+  Future<void> _loadFull(DesignMediaLoader loader) async {
     final hash = parseImageSource(widget.imageUrl).fullQualityHash;
     if (hash == null || _loading) return;
     setState(() => _loading = true);
     try {
-      final bytes = await AppScope.of(context).media.loadFullQuality(hash);
+      final bytes = await loader(hash);
       if (!mounted) return;
       setState(() => _fullBytes = bytes);
     } catch (_) {
@@ -95,6 +122,8 @@ class _AvatarImageState extends State<_AvatarImage> {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final parsed = parseImageSource(widget.imageUrl);
+    final loader =
+        widget.onLoadFullQuality ?? DesignScope.mediaLoaderOf(context);
     final provider = _fullBytes != null
         ? MemoryImage(_fullBytes!)
         : resolveImageProvider(widget.imageUrl);
@@ -112,34 +141,43 @@ class _AvatarImageState extends State<_AvatarImage> {
       );
     }
 
-    final showHd = parsed.isPreview && widget.size >= 64 && _fullBytes == null;
+    final showHd =
+        parsed.isPreview &&
+        widget.size >= 64 &&
+        _fullBytes == null &&
+        loader != null;
     if (!showHd) return child;
 
     return Stack(
       alignment: Alignment.bottomRight,
-      children: [
+      children: <Widget>[
         child,
         Padding(
-          padding: const EdgeInsets.all(4),
-          child: GestureDetector(
-            onTap: _loading ? null : _loadFull,
+          padding: EdgeInsets.all(tokens.spaceXs),
+          child: PressScale(
+            onTap: _loading ? null : () => _loadFull(loader),
+            borderRadius: BorderRadius.circular(tokens.radiusPill),
+            semanticLabel: 'HD-Bild laden',
             child: Container(
-              padding: const EdgeInsets.all(5),
+              padding: EdgeInsets.all(tokens.spaceXs),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.55),
+                color: tokens.mediaScrim,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+                border: Border.all(
+                  color: tokens.mediaForeground.withValues(alpha: 0.6),
+                ),
               ),
               child: _loading
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
+                  ? DesignSpinner(
+                      size: 14,
+                      strokeWidth: 2,
+                      color: tokens.mediaForeground,
                     )
-                  : const Icon(Icons.hd_rounded, size: 16, color: Colors.white),
+                  : Icon(
+                      Icons.hd_rounded,
+                      size: 16,
+                      color: tokens.mediaForeground,
+                    ),
             ),
           ),
         ),

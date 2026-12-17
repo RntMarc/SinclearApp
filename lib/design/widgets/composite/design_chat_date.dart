@@ -69,9 +69,9 @@ class DesignChatFloatingDate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final duration = MediaQuery.of(context).disableAnimations
+    final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 160);
+        : tokens.durationNormal;
     final label = this.label;
 
     return AnimatedSwitcher(

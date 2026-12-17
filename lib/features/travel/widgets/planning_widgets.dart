@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../../../design/widgets/composite/design_availability_matrix.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
@@ -13,7 +14,6 @@ import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
-import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/travel_planning_models.dart';
 
 // ──────────────────────────── Adapter / Formatierung ────────────────────────────
@@ -400,9 +400,10 @@ class _MemberRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final name = member.displayName ?? member.email ?? 'Unbekannt';
-    return InkWell(
+    return PressScale(
       onTap: canManage ? onTap : null,
       borderRadius: BorderRadius.circular(tokens.radiusMd),
+      semanticLabel: name,
       child: Row(
         children: [
           DesignAvatar(imageUrl: member.image, name: name, size: 32),

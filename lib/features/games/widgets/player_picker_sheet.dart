@@ -1,6 +1,7 @@
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
@@ -163,7 +164,7 @@ class _GamePlayerPickerSheetState extends State<_GamePlayerPickerSheet> {
             Padding(
               padding: EdgeInsets.all(tokens.spaceXl),
               child: Center(
-                child: CircularProgressIndicator(color: tokens.primary),
+                child: DesignSpinner(color: tokens.primary),
               ),
             )
           else if (_error != null)

@@ -1,5 +1,7 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
@@ -162,9 +164,7 @@ class _EditContactScreenState extends State<EditContactScreen> {
       );
       if (!mounted) return;
       Navigator.pop(context);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Kontaktdaten gespeichert')));
+      showDesignToast(context, 'Kontaktdaten gespeichert');
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _error = e.message ?? 'Fehler beim Speichern.');
@@ -184,7 +184,7 @@ class _EditContactScreenState extends State<EditContactScreen> {
     if (_loading) {
       return DesignSurface(
         child: Center(
-          child: CircularProgressIndicator(color: tokens.primary),
+          child: DesignSpinner(color: tokens.primary),
         ),
       );
     }

@@ -1,19 +1,21 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' show Tooltip;
+import 'package:flutter/widgets.dart';
 import '../../theme/design_theme.dart';
+import 'design_spinner.dart';
 import 'press_scale.dart';
 
 /// Floating action button from the design system.
 ///
-/// A filled primary circle with a glow shadow and springy press feedback,
-/// following the reference implementation on the Explore screen. The
-/// [DesignFabSize.small] variant is used for secondary actions stacked above
-/// the main FAB (e.g. a drafts button next to a "create" button).
+/// A filled primary circle with a glow shadow and springy press feedback. The
+/// [DesignFabSize.small] variant renders a 40 px visual circle inside a 44 px
+/// minimum touch target for secondary actions stacked above the main FAB.
 class DesignFab extends StatelessWidget {
   const DesignFab({
     super.key,
     required this.icon,
     required this.onPressed,
     this.tooltip,
+    this.semanticLabel,
     this.size = DesignFabSize.regular,
     this.loading = false,
   });
@@ -21,11 +23,14 @@ class DesignFab extends StatelessWidget {
   /// Icon shown inside the button.
   final IconData icon;
 
-  /// Callback invoked when the button is tapped.
-  final VoidCallback onPressed;
+  /// Callback invoked when the button is tapped. Passing `null` disables it.
+  final VoidCallback? onPressed;
 
-  /// Tooltip and accessibility label shown on long-press and hover.
+  /// Tooltip shown on long-press and hover.
   final String? tooltip;
+
+  /// Accessibility label for screen readers; falls back to [tooltip].
+  final String? semanticLabel;
 
   /// Size variant; use [DesignFabSize.small] for stacked secondary actions.
   final DesignFabSize size;
@@ -39,36 +44,47 @@ class DesignFab extends StatelessWidget {
     final isSmall = size == DesignFabSize.small;
     final dimension = isSmall ? 40.0 : 56.0;
     final iconSize = isSmall ? 20.0 : 28.0;
-    return Material(
-      type: MaterialType.transparency,
-      child: Tooltip(
-        message: tooltip ?? '',
-        child: PressScale(
-          onTap: loading ? null : onPressed,
+    final enabled = onPressed != null && !loading;
+    final bg = enabled ? tokens.primary : tokens.disabledBackground;
+    final fg = enabled ? tokens.onPrimary : tokens.disabledForeground;
+    final radius = BorderRadius.circular(tokens.radiusPill);
+
+    Widget button = PressScale(
+      onTap: enabled ? onPressed : null,
+      borderRadius: radius,
+      semanticLabel: semanticLabel ?? tooltip,
+      semanticButton: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
           child: Container(
             width: dimension,
             height: dimension,
             decoration: BoxDecoration(
-              color: tokens.primary,
+              color: bg,
               shape: BoxShape.circle,
-              boxShadow: tokens.glowShadow,
+              boxShadow: enabled ? tokens.glowShadow : null,
             ),
             child: loading
                 ? Center(
-                    child: SizedBox(
-                      width: iconSize,
-                      height: iconSize,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: tokens.onPrimary,
-                      ),
+                    child: DesignSpinner(
+                      size: iconSize,
+                      strokeWidth: 2,
+                      color: tokens.onPrimary,
                     ),
                   )
-                : Icon(icon, color: tokens.onPrimary, size: iconSize),
+                : Icon(icon, color: fg, size: iconSize),
           ),
         ),
       ),
     );
+
+    if (tooltip != null && tooltip!.isNotEmpty) {
+      button = Tooltip(message: tooltip!, child: button);
+    }
+    return button;
   }
 }
 

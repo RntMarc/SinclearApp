@@ -1,7 +1,7 @@
 name: sinclear_beyond
 description: "Unsere neue Community-Plattform ist da. Gemeinsam sind wir Sinclear."
 publish_to: 'none'
-version: 0.11.9+100027   # Remember to up the number every time (don't ask why it's so high already)
+version: 0.12.0+100028   # Remember to up the number every time (don't ask why it's so high already)
 
 environment:
   sdk: ^3.12.2
@@ -11,7 +11,6 @@ dependencies:
     sdk: flutter
   flutter_web_plugins:
     sdk: flutter
-  cupertino_icons: ^2.0.0
   flutter_dotenv: ^6.0.1
   flutter_map: ^8.3.1
   geolocator: ^14.0.3
@@ -65,6 +64,11 @@ flutter:
     - assets/games/
 
   fonts:
+    - family: Chivo
+      fonts:
+        - asset: assets/fonts/Chivo-VariableFont_wght.ttf
+        - asset: assets/fonts/Chivo-Italic-VariableFont_wght.ttf
+          style: italic
     - family: Monocraft
       fonts:
         - asset: assets/fonts/Monocraft.ttf

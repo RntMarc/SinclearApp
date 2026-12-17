@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import '../../../core/image/image_provider_helper.dart';
 import '../../../core/utils/date_utils.dart';
@@ -86,7 +87,7 @@ class _StoryViewersContentState extends State<_StoryViewersContent> {
         SizedBox(height: tokens.spaceSm),
         if (_loading) ...[
           SizedBox(height: tokens.spaceLg),
-          const Center(child: CircularProgressIndicator()),
+          const Center(child: DesignSpinner()),
           SizedBox(height: tokens.spaceLg),
         ] else if (_error != null) ...[
           SizedBox(height: tokens.spaceLg),

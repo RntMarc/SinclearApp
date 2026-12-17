@@ -35,19 +35,20 @@ class DesignAppBar extends StatelessWidget implements PreferredSizeWidget {
         children: <Widget>[
           if (leading != null)
             Padding(
-              padding: EdgeInsets.only(right: tokens.spaceSm),
+              padding: EdgeInsets.only(right: tokens.spaceMd),
               child: leading!,
             ),
-          if (title != null) ...<Widget>[
-            if (leading != null) SizedBox(width: tokens.spaceSm),
+          if (title != null)
             Expanded(
               child: DesignText(
                 title!,
                 style: DesignTextStyle.title,
                 color: tokens.textHigh,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-            ),
-          ] else
+            )
+          else
             const Spacer(),
           if (actions != null)
             ...actions!.map(

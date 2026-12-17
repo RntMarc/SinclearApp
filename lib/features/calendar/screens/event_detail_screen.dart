@@ -1,16 +1,20 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
-import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../user/models/user_models.dart';
 import '../../moderation/models/moderation_models.dart';
@@ -113,9 +117,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     } catch (e, st) {
       developer.log('Failed to update event', error: e, stackTrace: st);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Fehler beim Speichern')));
+        showDesignToast(context, 'Fehler beim Speichern');
       }
     }
   }
@@ -171,9 +173,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     } catch (e, st) {
       developer.log('Failed to delete event', error: e, stackTrace: st);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Fehler beim Löschen')));
+        showDesignToast(context, 'Fehler beim Löschen');
       }
     }
   }
@@ -189,10 +189,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     };
     final available = users.where((u) => !existingIds.contains(u.id)).toList();
 
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showDesignSheet<String>(
       context: context,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      builder: (ctx) => _SimpleUserPicker(users: available),
+      child: _SimpleUserPicker(users: available),
     );
 
     if (picked == null || !mounted) return;
@@ -204,9 +203,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     } catch (e, st) {
       developer.log('Failed to add participant', error: e, stackTrace: st);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Fehler beim Hinzufügen')));
+        showDesignToast(context, 'Fehler beim Hinzufügen');
       }
     }
   }
@@ -257,9 +254,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     } catch (e, st) {
       developer.log('Failed to remove participant', error: e, stackTrace: st);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Fehler beim Entfernen')));
+        showDesignToast(context, 'Fehler beim Entfernen');
       }
     }
   }
@@ -307,7 +302,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             ),
             Expanded(
               child: Center(
-                child: CircularProgressIndicator(color: tokens.primary),
+                child: DesignSpinner(color: tokens.primary),
               ),
             ),
           ],
@@ -327,7 +322,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               title: 'Termin',
             ),
             Expanded(
-              child: RefreshIndicator(
+              child: DesignRefreshIndicator(
                 onRefresh: _load,
                 child: SingleChildScrollView(
                   child: Center(
@@ -379,7 +374,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             ],
           ),
           Expanded(
-            child: RefreshIndicator(
+            child: DesignRefreshIndicator(
               onRefresh: _load,
               child: SingleChildScrollView(
                 padding: EdgeInsets.all(tokens.spaceLg),
@@ -505,24 +500,23 @@ class _SimpleUserPicker extends StatelessWidget {
               height: 300,
               child: ListView.separated(
                 itemCount: users.length,
-                separatorBuilder: (context, index) => const Divider(height: 1),
+                separatorBuilder: (context, index) => const DesignDivider(),
                 itemBuilder: (context, index) {
                   final user = users[index];
-                  return ListTile(
+                  return DesignListTile(
+                    padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
                     leading: DesignAvatar(
                       imageUrl: user.image,
                       name: user.displayName,
                       size: 36,
                     ),
-                    title: DesignText(
-                      user.displayName,
-                      style: DesignTextStyle.body,
-                      color: tokens.textHigh,
-                    ),
+                    title: user.displayName,
                     trailing: DesignIconButton(
                       icon: Icons.add_circle_outline_rounded,
+                      semanticLabel: '${user.displayName} hinzufügen',
                       onPressed: () => Navigator.pop(context, user.id),
                     ),
+                    onTap: () => Navigator.pop(context, user.id),
                   );
                 },
               ),

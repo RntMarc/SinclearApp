@@ -10,6 +10,7 @@ class DesignGlass extends StatelessWidget {
   const DesignGlass({
     this.child,
     this.radius,
+    this.borderRadius,
     this.padding,
     this.tint,
     this.borderColor,
@@ -18,6 +19,9 @@ class DesignGlass extends StatelessWidget {
 
   final Widget? child;
   final double? radius;
+
+  /// Explicit border radius (overrides [radius], e.g. top-only for sheets).
+  final BorderRadiusGeometry? borderRadius;
   final EdgeInsetsGeometry? padding;
   final Color? tint;
   final Color? borderColor;
@@ -25,10 +29,11 @@ class DesignGlass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final radius = this.radius ?? tokens.radiusLg;
+    final effectiveRadius =
+        borderRadius ?? BorderRadius.circular(radius ?? tokens.radiusLg);
     final effectiveTint = tint ?? tokens.surface;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
+      borderRadius: effectiveRadius,
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(
           sigmaX: tokens.glassBlur,
@@ -38,7 +43,7 @@ class DesignGlass extends StatelessWidget {
           padding: padding,
           decoration: BoxDecoration(
             color: effectiveTint.withValues(alpha: tokens.glassOpacity),
-            borderRadius: BorderRadius.circular(radius),
+            borderRadius: effectiveRadius,
             border: Border.all(
               color: (borderColor ?? tokens.border).withValues(alpha: 0.6),
               width: 1,

@@ -7,8 +7,10 @@ import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_slider.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 
 import '../models/explore_models.dart';
 
@@ -68,9 +70,11 @@ class _ExploreSearchOverlayState extends State<ExploreSearchOverlay> {
       developer.log('Search failed', error: e, stackTrace: st);
       if (!mounted) return;
       setState(() => _searching = false);
-      ScaffoldMessenger.of(
+      showDesignToast(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Suche fehlgeschlagen.')));
+        'Suche fehlgeschlagen.',
+        tone: DesignToastTone.danger,
+      );
     }
   }
 
@@ -164,44 +168,14 @@ class _ExploreSearchOverlayState extends State<ExploreSearchOverlay> {
                   ),
                   if (_searchMode == 'location') ...[
                     SizedBox(height: tokens.spaceXl),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        DesignText(
-                          'Umkreis',
-                          style: DesignTextStyle.subtitle,
-                          color: tokens.textLow,
-                        ),
-                        DesignText(
-                          '${(_radius / 1000).round()} km',
-                          style: DesignTextStyle.title,
-                          color: tokens.textHigh,
-                        ),
-                      ],
-                    ),
-                    Material(
-                      type: MaterialType.transparency,
-                      child: SliderTheme(
-                        data: SliderThemeData(
-                          activeTrackColor: tokens.primary,
-                          inactiveTrackColor: tokens.border,
-                          thumbColor: tokens.primary,
-                          overlayColor: tokens.primary.withValues(alpha: 0.12),
-                          valueIndicatorColor: tokens.primary,
-                          valueIndicatorTextStyle: TextStyle(
-                            color: tokens.surface,
-                            fontSize: 15,
-                          ),
-                        ),
-                        child: Slider(
-                          value: _radius,
-                          min: 1000,
-                          max: 50000,
-                          divisions: 49,
-                          label: '${(_radius / 1000).round()} km',
-                          onChanged: (v) => setState(() => _radius = v),
-                        ),
-                      ),
+                    DesignSlider(
+                      label: 'Umkreis',
+                      value: _radius,
+                      min: 1000,
+                      max: 50000,
+                      divisions: 49,
+                      valueText: '${(_radius / 1000).round()} km',
+                      onChanged: (v) => setState(() => _radius = v),
                     ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,

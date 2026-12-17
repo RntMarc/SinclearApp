@@ -1,6 +1,8 @@
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
@@ -139,15 +141,11 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
       await _load();
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(travelErrorMessage(e))));
+      showDesignToast(context, travelErrorMessage(e));
     } catch (e, st) {
       developer.log('Participant action failed', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Aktion fehlgeschlagen.')));
+      showDesignToast(context, 'Aktion fehlgeschlagen.');
     }
   }
 
@@ -204,15 +202,11 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
       await _run(() => assign(entry.id, accommodationId));
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(travelErrorMessage(e))));
+      showDesignToast(context, travelErrorMessage(e));
     } catch (e, st) {
       developer.log('Accommodation assignment failed', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Aktion fehlgeschlagen.')));
+      showDesignToast(context, 'Aktion fehlgeschlagen.');
     }
   }
 
@@ -353,7 +347,7 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
           Center(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: CircularProgressIndicator(color: tokens.primary),
+              child: DesignSpinner(color: tokens.primary),
             ),
           )
         else if (_error != null)

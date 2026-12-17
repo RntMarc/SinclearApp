@@ -4,6 +4,12 @@ import '../../../core/di/app_scope.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/widgets/time_zone_picker.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_checkbox.dart';
+import '../../../design/widgets/primitives/design_chip.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
@@ -135,19 +141,12 @@ class _EventFormSheetState extends State<EventFormSheet> {
             SizedBox(height: tokens.spaceLg),
             DesignTextField(hint: 'Titel *', controller: _titleController),
             SizedBox(height: tokens.spaceMd),
-            Material(
-              type: MaterialType.transparency,
-              child: TextField(
-                controller: _descriptionController,
-                decoration: InputDecoration(
-                  labelText: 'Beschreibung',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(tokens.radiusMd),
-                  ),
-                ),
-                textCapitalization: TextCapitalization.sentences,
-                maxLines: 3,
-              ),
+            DesignTextField(
+              controller: _descriptionController,
+              label: 'Beschreibung',
+              hint: 'Beschreibung',
+              textCapitalization: TextCapitalization.sentences,
+              maxLines: 3,
             ),
             SizedBox(height: tokens.spaceLg),
             Row(
@@ -159,8 +158,9 @@ class _EventFormSheetState extends State<EventFormSheet> {
                     color: tokens.textHigh,
                   ),
                 ),
-                Switch(
+                DesignSwitch(
                   value: _allDay,
+                  semanticLabel: 'Ganztägig',
                   onChanged: (v) => setState(() => _allDay = v),
                 ),
               ],
@@ -247,11 +247,9 @@ class _EventFormSheetState extends State<EventFormSheet> {
     }
     if (!mounted) return;
 
-    final selected = await showModalBottomSheet<Set<String>>(
+    final selected = await showDesignSheet<Set<String>>(
       context: context,
-      isScrollControlled: true,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      builder: (ctx) => _UserPickerSheet(
+      child: _UserPickerSheet(
         users: _allUsers,
         selected: Set.from(_participantIds),
       ),
@@ -307,7 +305,7 @@ class _EventFormSheetState extends State<EventFormSheet> {
 
   void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    showDesignToast(context, message, tone: DesignToastTone.danger);
   }
 }
 
@@ -417,16 +415,11 @@ class _ParticipantChips extends StatelessWidget {
               runSpacing: tokens.spaceXs,
               children: selected
                   .map(
-                    (user) => Chip(
-                      avatar: DesignAvatar(
-                        imageUrl: user.image,
-                        name: user.displayName,
-                        size: 24,
-                      ),
-                      label: Text(user.displayName),
-                      deleteIcon: const Icon(Icons.close, size: 16),
-                      onDeleted: () => onRemove(user.id),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    (user) => DesignChip(
+                      label: '${user.displayName} ×',
+                      selected: true,
+                      semanticLabel: '${user.displayName} entfernen',
+                      onTap: () => onRemove(user.id),
                     ),
                   )
                   .toList(),
@@ -480,12 +473,7 @@ class _UserPickerSheetState extends State<_UserPickerSheet> {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        tokens.spaceLg,
-        tokens.spaceLg,
-        tokens.spaceLg,
-        tokens.spaceLg + MediaQuery.of(context).viewInsets.bottom,
-      ),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -495,14 +483,9 @@ class _UserPickerSheetState extends State<_UserPickerSheet> {
             color: tokens.textHigh,
           ),
           SizedBox(height: tokens.spaceMd),
-          TextField(
-            decoration: InputDecoration(
-              hintText: 'Suchen...',
-              prefixIcon: const Icon(Icons.search_rounded),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(tokens.radiusMd),
-              ),
-            ),
+          DesignTextField(
+            hint: 'Suchen...',
+            prefixIcon: Icons.search_rounded,
             onChanged: (v) => setState(() => _query = v),
           ),
           SizedBox(height: tokens.spaceMd),
@@ -511,19 +494,21 @@ class _UserPickerSheetState extends State<_UserPickerSheet> {
             child: ListView(
               children: _filtered
                   .map(
-                    (user) => ListTile(
+                    (user) => DesignListTile(
+                      padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
                       leading: DesignAvatar(
                         imageUrl: user.image,
                         name: user.displayName,
                         size: 36,
                       ),
-                      title: Text(user.displayName),
-                      subtitle: user.email != null ? Text(user.email!) : null,
-                      trailing: Checkbox(
+                      title: user.displayName,
+                      subtitle: user.email,
+                      trailing: DesignCheckbox(
                         value: _selected.contains(user.id),
+                        semanticLabel: user.displayName,
                         onChanged: (checked) {
                           setState(() {
-                            if (checked == true) {
+                            if (checked) {
                               _selected.add(user.id);
                             } else {
                               _selected.remove(user.id);

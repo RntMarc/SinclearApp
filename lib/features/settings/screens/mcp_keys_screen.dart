@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
@@ -67,9 +70,7 @@ class _McpKeysScreenState extends State<McpKeysScreen> {
   Future<void> _copy(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Kopiert')));
+    showDesignToast(context, 'Kopiert');
   }
 
   Future<void> _createKey() async {
@@ -93,9 +94,7 @@ class _McpKeysScreenState extends State<McpKeysScreen> {
       final message = e.toString().contains('409')
           ? 'Maximale Anzahl an Keys erreicht (3).'
           : 'Key konnte nicht erstellt werden.';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      showDesignToast(context, message);
     }
   }
 
@@ -206,9 +205,7 @@ class _McpKeysScreenState extends State<McpKeysScreen> {
       _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Key konnte nicht gelöscht werden.')),
-      );
+      showDesignToast(context, 'Key konnte nicht gelöscht werden.');
     }
   }
 
@@ -227,7 +224,7 @@ class _McpKeysScreenState extends State<McpKeysScreen> {
             title: 'Künstliche Dummheit (MCP)',
           ),
           Expanded(
-            child: RefreshIndicator(
+            child: DesignRefreshIndicator(
               onRefresh: _load,
               child: SingleChildScrollView(
                 padding: EdgeInsets.symmetric(vertical: tokens.spaceMd),
@@ -323,7 +320,7 @@ class _McpKeysScreenState extends State<McpKeysScreen> {
     if (_loading) {
       return Padding(
         padding: EdgeInsets.all(tokens.spaceXl),
-        child: Center(child: CircularProgressIndicator(color: tokens.primary)),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
     if (_error != null) {

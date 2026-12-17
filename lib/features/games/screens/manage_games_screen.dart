@@ -1,6 +1,9 @@
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -243,9 +246,7 @@ class _ManageGamesScreenState extends State<ManageGamesScreen> {
         name: 'games',
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(gameErrorMessage(e, game: game.slug))),
-      );
+      showDesignToast(context, gameErrorMessage(e, game: game.slug));
     }
   }
 
@@ -266,9 +267,9 @@ class _ManageGamesScreenState extends State<ManageGamesScreen> {
           Expanded(
             child: _loading
                 ? Center(
-                    child: CircularProgressIndicator(color: tokens.primary),
+                    child: DesignSpinner(color: tokens.primary),
                   )
-                : RefreshIndicator(
+                : DesignRefreshIndicator(
                     onRefresh: _load,
                     child: ListView(
                       padding: EdgeInsets.only(bottom: tokens.spaceXl),

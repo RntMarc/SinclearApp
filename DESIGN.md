@@ -1,16 +1,37 @@
 # Design System – Beyond App
 
 Diese Datei beschreibt **ausschließlich** das eigenständige, nicht auf
-Material/Cupertino basierende Design-System der App. Alle Screens werden
-Screen für Screen in dieses System überführt (siehe
-[`doc/migration_plan.md`](doc/migration_plan.md)). Es gibt keine Material-`AppBar`,
-kein `AppBarTheme` und keine `app_theme.dart` mehr – alles läuft über den
-Widget-Katalog unter `lib/design/`.
+Material/Cupertino basierende Design-System der App. Alle Screens nutzen den
+Widget-Katalog unter `lib/design/`. Es gibt keine Material-`AppBar`, kein
+`AppBarTheme`, kein `cupertino_icons` und keine sichtbaren Material-Widgets in
+Screens oder Features.
+
+### Architektur-Grenze zu `material_ui`
+`material_ui` darf ausschließlich als **Low-Level-Infrastruktur** genutzt werden
+(`MaterialApp.router`, `Icons.*`, `Scaffold`/Cold-Start-Host, der ungestylte
+`TextField`-Textselektionskern innerhalb von `DesignTextField` /
+`DesignChatComposer`, `RefreshIndicator` hinter `DesignRefreshIndicator` sowie
+`showDatePicker`/`showTimePicker` hinter `DesignDateTimeField` /
+`DesignQuestionField`).
+
+**Verboten in Screens und Features:** `AppBar`, `ElevatedButton`, `TextButton`,
+`OutlinedButton`, `IconButton`, `Switch`, `SwitchListTile`, `Checkbox`,
+`Slider`, `TabBar`, `Chip`, `ListTile`, `Divider`, `VerticalDivider`,
+`AlertDialog`, `showDialog`, `showModalBottomSheet`, `SnackBar`,
+`CircularProgressIndicator`, `LinearProgressIndicator`, `InkWell`,
+`OutlineInputBorder` sowie `Theme.of(context)`. `DesignScope.of(context)`
+ermittelt Light/Dark ausschließlich über `themeMode` und
+`MediaQuery.platformBrightnessOf(context)`.
 
 ## Typografie
 
 ### Schriftfamilie
-Alle Titel und Überschriften nutzen **Chivo** via `google_fonts`.
+Alle Texte nutzen die lokal gebündelte Variable-Font **Chivo**
+(`assets/fonts/Chivo-VariableFont_wght.ttf` und
+`assets/fonts/Chivo-Italic-VariableFont_wght.ttf`, deklariert in
+`pubspec.yaml`). `DesignTokens._style` setzt zusätzlich `FontVariation('wght',
+...)`, damit alle Gewichte (`w400`, `w600`, `w700`, `w900`) offline-sicher und
+auf allen Plattformen exakt gerendert werden.
 
 ### Textstile (Katalog)
 Texte werden ausschließlich über `DesignText` + `DesignTextStyle` gerendert,
@@ -49,7 +70,7 @@ damit Font, Weight und Farbe aus den aktiven `DesignTokens` kommen:
   Werte in Controls (Listenzeilen, Picker, Datumsfelder, Optionen) setzen
   `linkify: false`.
 - Linkfarbe über `linkColor` (Default `tokens.primary`). Auf gefüllten
-  Flächen die Vordergrundfarbe übergeben, z. B. `tokens.textOnPrimary` in
+  Flächen die Vordergrundfarbe übergeben, z. B. `tokens.onPrimary` in
   eigenen Chat-Blasen.
 - Nicht erkannt werden `www.` ohne Schema, nackte Domains und `mailto:`.
   Satzzeichen am URL-Ende bleiben Klartext, balancierte Klammern gehören zur
@@ -59,11 +80,38 @@ damit Font, Weight und Farbe aus den aktiven `DesignTokens` kommen:
 
 ### Strategie
 - **Keine** hardcoded Farben in Widgets. Alle Werte kommen aus `DesignTokens`;
-  pro Design (`Materia Pop`, `Aurora Glass`, `Liquid Pulse`) gibt es Light- und
-  Dark-Instanzen.
-- Kontrast: Text muss immer mindestens 4.5:1 Kontrast zum Hintergrund haben.
-  Nie `Colors.white`/`Colors.black` für Text nutzen – immer
-  `tokens.textHigh` oder `tokens.textLow`.
+  pro Design (`Materia Pop`, `Aurora Glass`, `Liquid Pulse`, `Solstice`,
+  `Eigene Farbe`) gibt es Light- und Dark-Instanzen.
+- **Kontrast (WCAG AA ≥ 4,5:1):** Alle Text-/Flächen-Paare in allen Themes
+  müssen mindestens 4,5:1 Kontrast erreichen (automatisch geprüft durch
+  `test/design_tokens_contrast_test.dart`). Nie `Colors.white`/`Colors.black`
+  für Text nutzen – immer `tokens.textHigh`, `tokens.textLow`,
+  `tokens.onPrimary`, `tokens.onSecondary` oder
+  `DesignTokens.contrastForeground(color)`.
+- **Dunkle Medien-Viewer-Palette:** Vollbild-Medien-Viewer (`DesignMediaViewer`,
+  `PhotoViewer`, `ChatImageViewer`, `RecipeImageViewer`, `TicketPreviewPage`,
+  `StoryViewer`) nutzen die dedizierten Media-Overlay-Tokens aus `DesignTokens`
+  (`mediaBackdrop`, `mediaScrim`, `mediaForeground`, `mediaForegroundMuted`,
+  `mediaForegroundSubtle`) statt hardcoded `Colors.black`/`Colors.white*`.
+
+## Fokus, Hover, Tastatur & Accessibility (A11Y)
+- **Zentrale Interaktionsbasis (`PressScale`):** Alle interaktiven Katalog-
+  Komponenten nutzen `PressScale`. Es liefert einheitlich:
+  - Press-Scale-Feedback (`tokens.durationFast`, aus bei `disableAnimations`
+    und im Disabled-Zustand `onTap == null`)
+  - Pointer-Cursor (`SystemMouseCursors.click`) und subtilen Hover-Tint
+    (`tokens.hoverOverlay`) für Web/Desktop
+  - Tastaturfokus-Ring (`tokens.focusRing`, 2 px) und Aktivierung per
+    `Enter`/`Space` (`FocusableActionDetector`)
+  - `Semantics` (`button`, `enabled`, `selected`, `label`)
+- **Touch-Ziele:** Interaktive Controls erreichen mindestens `44×44` logische
+  Pixel (Formularfelder und auswählbare Listenzeilen `≥ 48 px`).
+- **Textskalierung & Narrow Viewports:** Alle Katalog-Komponenten müssen bei
+  `320 px` Breite und `TextScaler.linear(2.0)` ohne `RenderFlex overflowed`
+  rendern (abgesichert in `test/design_catalog_widgets_test.dart`).
+- **Reduzierte Bewegung:** Jede Animation prüft
+  `MediaQuery.disableAnimationsOf(context)` und schaltet auf `Duration.zero`
+  bzw. statische Darstellung um.
 
 ## Admin-Kennzeichnung
 
@@ -264,7 +312,7 @@ Ranglisten).
 ### Desktop-Sidebar
 - Breite: 288px.
 - Enthält Logo + "Beyond" Branding, dann Navigation.
-- `VerticalDivider` zwischen Sidebar und Content.
+- `DesignDivider(axis: Axis.vertical)` zwischen Sidebar und Content.
 
 ### Kalender
 - Desktop: Kalender-Widget links (360px) + Agenda rechts (flexible).
@@ -310,89 +358,130 @@ Produktions-Design.
 5. **Punktuell, nicht als Füllfläche** – Grain/Blur/Glow nur auf Panels, nie
    über den ganzen Screen gestreckt.
 
-## Die drei Designs
-| | Materia Pop | Aurora Glass | Liquid Pulse |
-|---|---|---|---|
-| Charakter | Verspielt, Squircle, federnd | Luftig, Frosted Glass, Mesh | Dunkel, Spotify-artig, Neon-Glow |
-| Radius LG | 26 px | 24 px | 26 px |
-| Radius Pill | 999 px | 999 px | 999 px |
-| Glass-Modus | aus | **an** | aus |
-| Grain | 4 % | 5 % | 6 % |
-| Glass-Blur | 6 px | **18 px** | 10 px |
-| Glow-Blur | 26 px | 18 px | **32 px** |
-| Primärfarbe (Light) | `#7C3AED` | `#2563EB` | `#16A34A` |
-| Primärfarbe (Dark) | `#A78BFA` | `#60A5FA` | `#1ED760` |
-| Font | Chivo | Chivo | Chivo |
+## Die fünf Designs
+| | Materia Pop | Aurora Glass | Liquid Pulse | Solstice | Eigene Farbe (`Custom`) |
+|---|---|---|---|---|---|
+| Charakter | Verspielt, Squircle, federnd | Luftig, Frosted Glass, Mesh | Dunkel, Spotify-artig, Neon-Glow | Warm, Gold, glänzend | Nutzer-Akzent auf neutraler Fläche |
+| Radius LG | 26 px | 24 px | 26 px | 26 px | 26 px |
+| Radius Pill | 999 px | 999 px | 999 px | 999 px | 999 px |
+| Glass-Modus | aus | **an** | aus | aus | aus |
+| Grain | 4 % | 5 % | 6 % | 4 % | 4 % |
+| Glass-Blur | 6 px | **18 px** | 10 px | 8 px | 8 px |
+| Glow-Blur | 26 px | 18 px | **32 px** | 28 px | 26 px |
+| Primärfarbe (Light) | `#7C3AED` | `#2563EB` | `#15803D` | `#B85000` | frei wählbar (Default `#0064EA`) |
+| Primärfarbe (Dark) | `#A78BFA` | `#60A5FA` | `#1ED760` | `#FFCA28` | frei wählbar (Default `#0064EA`) |
+| `onPrimary` (Light/Dark) | `#FFF` / `#1A0F2E` | `#FFF` / `#081833` | `#FFF` / `#04130A` | `#FFF` / `#1A1408` | auto ≥ 4,5:1 (`contrastForeground`) |
+| Font | Chivo | Chivo | Chivo | Chivo | Chivo |
 
 Jeder Design-Wechsel ist **rein in-memory** innerhalb einer Session
 (`ValueNotifier<DesignVariant>` in `SinclearApp`, verwaltet durch `DesignScope`).
 
-**Persistenz:** Die gewählte Variante wird lokal auf dem Endgerät gespeichert
-(`DesignController` + `DesignPreferences` via `shared_preferences`, egal ob
-Android oder Web). Die Auswahl überlebt Logout/Login und App-Neustart und
-bleibt bestehen, bis sie explizit geändert wird. Default ist `Materia Pop`,
-wenn nichts gespeichert ist. Geladen wird in `main.dart`
-(`DesignPreferences.load()`), gespeichert automatisch bei jeder Änderung des
-`DesignController`.
+**Persistenz:** Variante, Theme-Modus (`system`/`light`/`dark`), Grain-Stärke
+(`0..1`) und Custom-Akzentfarbe werden lokal auf dem Endgerät gespeichert
+(`DesignController`, `ThemeModeController`, `GrainController`,
+`CustomAccentController` via `DesignPreferences` / `shared_preferences`, Android
+und Web). Die Auswahl überlebt Logout/Login und App-Neustart. Default ist
+`Materia Pop` mit `DesignTokens.defaultCustomAccent` (`#0064EA`).
 
 **Auswahl in den Einstellungen:** Unter *Einstellungen → Erscheinungsbild*
-kann der Nutzer die Variante über den Katalog-`DesignSegmentedSwitch` wählen;
-die Änderung wird sofort persistiert und wirkt auf die migrierten Screens.
+wählt der Nutzer Variante (`DesignSegmentedSwitch`), Modus (`DesignTabBar`),
+Grain (`DesignSlider`) und ggf. Akzentfarbe (`DesignColorPicker`).
 
 ## Widget-Katalog (Struktur)
 ```
 lib/design/
-  design_variant.dart            # enum + Label/Tagline der 3 Designs
+  design_variant.dart            # enum + Label/ShortLabel/Tagline der 5 Designs
   theme/
-    design_theme.dart            # DesignScope/DesignTheme (InheritedWidget)
-    app_design.dart              # Resolver variant+brightness -> Tokens
+    design_theme.dart            # DesignScope / DesignTheme (InheritedWidget + mediaLoader)
+    app_design.dart              # Resolver variant + brightness (+ customAccent) -> Tokens
+    design_preferences.dart      # Persistenz + Controller (Variant, Grain, ThemeMode, Accent)
   tokens/
-    design_tokens.dart           # abstrakte Basisklasse (alle Werte variabel)
+    design_tokens.dart           # abstrakte Basisklasse (Farben, Radien, Spacing, Motion, Media, Contrast)
     materia_pop_tokens.dart      # Light + Dark
     aurora_glass_tokens.dart     # Light + Dark
     liquid_pulse_tokens.dart     # Light + Dark
+    solstice_tokens.dart         # Light + Dark
+    custom_tokens.dart           # Dynamische Ableitung aus Nutzer-Akzentfarbe (Light + Dark)
   effects/
     grain_painter.dart           # GrainOverlay + Noise-Cache
+    pulse_glow.dart              # DesignPulseGlow (Unread-Rand-Glow)
   widgets/
     foundation/                  # Layer 0: DesignSurface, DesignText, DesignGlass
-    primitives/                  # Layer 1: Button, Card, Chip, TextField,
-                                 #          IconButton, Avatar, Badge, Divider,
-                                 #          PressScale
-    composite/                   # Layer 2: AppBar, SubpageHeader, BottomSheet,
-                                  #          NavItem, SegmentedSwitch, ListTile,
-                                  #          UserCard
+    primitives/                  # Layer 1: PressScale, DesignButton, DesignIconButton,
+                                 #          DesignFab, DesignCard, DesignChip, DesignBadge,
+                                 #          DesignDivider, DesignFieldFrame, DesignTextField,
+                                 #          DesignSwitch, DesignCheckbox, DesignSlider,
+                                 #          DesignSpinner, DesignProgressBar, DesignAvatar,
+                                 #          DesignAdaptiveImage, DesignPulseDot
+    composite/                   # Layer 2: DesignAppBar, DesignSubpageHeader,
+                                 #          showDesignSheet, showDesignDialog, showDesignToast,
+                                 #          DesignRefreshIndicator, DesignMediaViewer,
+                                 #          DesignTabBar, DesignSegmentedSwitch, DesignListTile,
+                                 #          DesignUserCard, DesignPickerField,
+                                 #          DesignDateTimeField, DesignColorPicker,
+                                 #          DesignCardChipGroup, CommentInput, DesignGridCard,
+                                 #          Map-/Chat-/Poll-/Statistik-Composites
 ```
 
-## Token-Spezifikation (Beispiel Materia Pop, Light)
+## Token-Spezifikation (Single Source of Truth)
 Alle Werte sind in `DesignTokens` als benannte Getter definiert und werden
-pro Design/Modus neu belegt. Auszug:
-- Farben: `background`, `surface`, `primary`, `secondary`, `accentA`,
-  `accentB`, `textHigh`, `textLow`, `glow`, `success`, `warning`, `danger`
-- Radien: `sm 14 · md 20 · lg 26 · xl 30 · pill 999` (px)
-- Spacing: `xs 4 · sm 8 · md 12 · lg 16 · xl 24 · xxl 32` (px)
-- Typografie: `display 30/w900 · title 22/w700 · subtitle 18/w700 ·
-  body 15/w400 · label 13/w600` (Chivo)
-- Effekte: `grainOpacity 0.04 · glassBlur 6 · glassOpacity 0.65 · glowBlur 26 · useGlass false`
+pro Design/Modus neu belegt:
+- **Farben:** `background`, `backgroundGradient`, `surface`, `surfaceVariant`,
+  `primary`, `onPrimary`, `secondary`, `onSecondary`, `accentA`, `accentB`,
+  `textHigh`, `textLow`, `border`, `divider`, `glow`, `success`, `warning`,
+  `danger`
+- **Interaktions- & State-Farben:** `focusRing` (Default `primary`),
+  `hoverOverlay`, `disabledBackground` (`surfaceVariant`), `disabledForeground`
+  (`textLow`)
+- **Media-Viewer-Farben:** `mediaBackdrop`, `mediaScrim`, `mediaForeground`,
+  `mediaForegroundMuted`, `mediaForegroundSubtle`
+- **Radien:** `radiusSm` (14–16) · `radiusMd` (20) · `radiusLg` (24–26) ·
+  `radiusXl` (28–30) · `radiusPill` (999)
+- **Spacing:** `spaceXs` 4 · `spaceSm` 8 · `spaceMd` 12 · `spaceLg` 16 ·
+  `spaceXl` 24 · `spaceXxl` 32
+- **Motion / Durations:** `durationFast` (120 ms, Press/Hover/Switch) ·
+  `durationNormal` (200 ms, Übergänge/Dialog/Scroll) · `durationSlow` (320 ms) ·
+  `durationPulse` (1600 ms, PulseDot/PulseGlow)
+- **Typografie:** `display` 30/w900 · `title` 22/w700 · `subtitle` 18/w700 ·
+  `body` 15/w400 · `label` 13/w600 (`Chivo`, Variable Font)
+- **Effekte & Schatten:** `grainOpacity`, `glassBlur`, `glassOpacity`,
+  `glowBlur`, `useGlass`, `surfaceShadow`, `glowShadow`
+
+**No-Go-Beispiele:**
+- ❌ `const SizedBox(height: 12)` → ✅ `SizedBox(height: tokens.spaceMd)`
+- ❌ `const Text('Hallo', style: TextStyle(color: Colors.white))` → ✅ `DesignText('Hallo', color: tokens.onPrimary)`
+- ❌ `Theme.of(context).brightness` → ✅ `DesignTheme.of(context).isDark`
+- ❌ `Duration(milliseconds: 150)` in Widgets → ✅ `tokens.durationFast` / `tokens.durationNormal`
 
 ## Zugriff in Widgets
 ```dart
-final tokens = DesignTheme.of(context);          // aktive DesignTokens
-final variant = DesignScope.variantOf(context);  // aktives Design
-DesignScope.notifierOf(context).value = DesignVariant.auroraGlass; // umschalten
+final tokens = DesignTheme.of(context);            // aktive DesignTokens (ohne Theme.of)
+final maybeTokens = DesignTheme.maybeOf(context);  // null-sicher für isolierte Widgets
+final variant = DesignScope.variantOf(context);    // aktives Design
+DesignScope.notifierOf(context).value = DesignVariant.auroraGlass;
 ```
 
-## Governance & Migrationsregeln
-Ab der Migration der bestehenden Screens gilt zwingend:
+## Governance & Änderungsprozess (Rule Zero)
+> **Rule Zero:** Jede Änderung erfüllt entweder die Regeln dieser Datei und von
+> `AGENTS.md` oder zieht eine bewusste, dokumentierte Spec-Anpassung nach sich
+> – niemals stillschweigende Sonderlocken im Widget-Code.
 
-1. **Ein einziger Katalog** – alle Widgets (grundlegend *und* spezialisiert)
-   leben unter `lib/design/widgets/` und werden von Screens nur zusammengesetzt.
-2. **Vererbung & Hierarchie** – jedes Widget basiert auf einem einheitlichen
-   Grund-Widget des Katalogs (Foundation → Primitive → Composite). Komplexe
-   Widgets werden komponentenartig aus grundlegenderen Katalog-Widgets gebaut.
-3. **Keine lokalen Widgets** – keine ad-hoc Widget-Definitionen mehr in Screens;
-   jede Spezialisierung bekommt ihren Platz im Katalog und wird hier dokumentiert.
-4. **Dokumentation** – jedes neue/überführte Widget ist in dieser Datei und
-   (bei abweichenden Specs) in `doc/migration_plan.md` erfasst.
+1. **Ein einziger Katalog** – alle UI-Bausteine leben unter `lib/design/widgets/`
+   und werden von Screens nur zusammengesetzt.
+2. **Hierarchie & Entkopplung** – `foundation` → `primitives` → `composite`.
+   `lib/design/` importiert **keine** Feature-Modelle und kein `AppScope`
+   (Host-Dienste wie `mediaLoader` werden optional über `DesignScope` injiziert).
+3. **Keine Duplikate** – pro Bedarf genau ein Katalog-Widget (mit klaren
+   Varianten/Modi wie `DesignDivider(axis:)`, `DesignUserCard(compact:)`,
+   `DesignTabBar(scrollable:)`). Ungenutzte Widgets werden gelöscht.
+4. **Pflicht-Checkliste bei neuen/geänderten Tokens oder Widgets:**
+   - Token/Widget sauber in `lib/design/` implementieren (inkl. `dartdoc`,
+     Disabled-/Loading-States, `Semantics`, `PressScale`-Fokus/Hover, Reduced Motion).
+   - Tests in `test/design_tokens_contrast_test.dart` bzw.
+     `test/design_catalog_widgets_test.dart` ergänzen (inkl. Kontrast ≥ 4,5:1
+     und 320-px-/2.0×-TextScaler-Check).
+   - Eintrag im Katalog-Abschnitt dieser `DESIGN.md` im selben Schritt
+     aktualisieren.
 
 ### Spezialisierte Widgets & Feature-Adapter
 Ein *spezialisiertes* Widget, das ein Feature-Modell (z.B. `UserBasePublic`)
@@ -413,23 +502,20 @@ eigenen Zurück-Button/Titel/Aktionen brauchen, nutzen `DesignSubpageHeader`
 AppBars übereinander und falschen Abständen.
 
 ### Konsistenzregel: Eingabefelder
-**Jedes Texteingabefeld** in einem migrierten Screen verwendet `DesignTextField`
-aus dem Katalog. Es gibt keine ad-hoc `TextField`- mit `OutlineInputBorder`-
-oder `InputDecoration`-Kombinationen mehr auf Screen-Ebene.
-- Einfache Felder → `DesignTextField` mit den Katalog-Parametern.
-- Felder mit einer Sichtbarkeitsauswahl (wie `VisibilityBadge`) → `suffix`-
-  Parameter am `DesignTextField`.
-- Zwei zusammengehörige Felder nebeneinander (z.B. Benutzername + Server) →
-  zwei `Expanded(DesignTextField(...))` in einem `Row`.
-- Nur wenn ein `TextField` technisch nicht durch `DesignTextField` abbildbar
-  ist (z.B. ein read-only-Date-Picker-Trigger), darf ein token-gestylter
-  `TextField` mit `Material(type: MaterialType.transparency)`-Wrapper
-  verwendet werden – aber auch nur, bis ein entsprechendes Katalog-Widget
-  (z.B. `DesignPickerField`) existiert.
+**Jedes Eingabe- und Auswahlfeld** nutzt `DesignFieldFrame` indirekt über
+`DesignTextField`, `DesignPickerField` oder `DesignDateTimeField`. Es gibt
+keine ad-hoc `TextField`-/ `OutlineInputBorder`-/`InputDecoration`- oder
+`DropdownButtonFormField`-Kombinationen auf Screen-Ebene.
+- Texteingabe → `DesignTextField` (`label`, `hint`, `errorText`, `enabled`,
+  `readOnly`, `prefixIcon`, `suffix`, `onSubmitted`).
+- Optionsauswahl → `DesignPickerField` (öffnet `showDesignSheet`).
+- Datum / Uhrzeit → `DesignDateTimeField`.
+- Zwei zusammengehörige Felder nebeneinander → zwei `Expanded(...)` in einer
+  `Row` mit `tokens.spaceSm`/`spaceMd`.
 
 Diese Regel stellt sicher, dass **jeder Input denselben Fokus-Glow, dieselbe
-Border, dieselbe Hintergrundfarbe und dieselbe Schrift** aus den aktiven
-Design-Tokens bekommt.
+Border, dieselbe Mindesthöhe (48 px), denselben Fehler-/Disabled-Zustand und
+dieselbe Schrift** aus den aktiven Design-Tokens bekommt.
 
 ### Konsistenzregel: Glas auf Karten
 **Karten sind glas-first.** Feature-Screens setzen `useGlass` nicht selbst;
@@ -448,199 +534,181 @@ nicht mehr als YouTube bzw. Spotify erkennbar wären:
 
 Die Ausnahme gilt **nur innerhalb der Embed-/Thumbnail-Adapter**
 (`youtube_thumbnail.dart`, `youtube_player_embed.dart`,
-`spotify_thumbnail.dart`, `spotify_player_embed.dart`). Brand-Farben dürfen
+`spotify_thumbnail.dart`). Brand-Farben dürfen
 nie als allgemeine UI-Farbe (Buttons, Chips, Status) verwendet werden. Texte
 außerhalb der Brand-Badges bleiben `DesignText`; Tap-Ziele bleiben ≥ 48 px.
 
-### Bereits migrierte Katalog-Widgets
-- **`DesignAvatar`** (`primitives`) – Kreis-Avatar mit Bild oder Initialen.
-  Unterstützt HTTP(S)-, `data:`- und rohe Base64-Bilder (via
-  `resolveImageProvider`) und ist damit vollwertiger Ersatz für das alte
-  `UserAvatar` (core). Baut auf `DesignText` + Token-Palette.
-- **`DesignUserCard`** (`composite`) – Personenzeile, komponiert aus
-  `DesignCard` + `DesignAvatar` + `DesignText` + `DesignBadge`. Modell-frei
-  (`imageUrl`, `name`, `subtitle?`, `isSelf`, `onTap`); Feature-Screens
-  mappen ihr Modell darüber (Adapter: `UserCard`).
-- **`DesignCard`** / **`DesignCard.list`** (`primitives`) – Erhöhte
-  Oberflächen-Karte, glas-first über die aktiven Tokens (siehe
-  [Konsistenzregel: Glas auf Karten](#konsistenzregel-glas-auf-karten)).
-  `DesignCard.list` rendert vertikal gestapelte Kinder mit konsistentem
-  horizontalem Padding (`spaceLg`) und vertikalem Abstand (`spaceMd`).
-  Schatten (`surfaceShadow`) wird **sowohl in Solid- als auch in Glas-Mode**
-  angewendet, sodass alle Designs konsistente Tiefe vermitteln.
-  **`margin`** umgibt die gesamte Karte (inkl. Dekoration/Shadow) mit
-  externem Abstand; Standard ist `EdgeInsets.symmetric(horizontal:
-  tokens.spaceLg)` für einheitlichen Seitenabstand aller Karten.
-  `EdgeInsets.zero` entfernt den Abstand (z.B. wenn der Parent-Container
-  den Abstand steuert, wie bei `ListView`-Padding oder Screen-Padding).
-- **`DesignTextField`** (`primitives`) – Katalog-Textfeld (ersetzt Material
-  `TextField`). Parameter: `hint`, `controller`, `obscure`, `keyboardType`,
-  `textAlign`, `maxLines` (default 1), `minLines`, `textCapitalization`,
-  `maxLength` (blendet den Zähler via `counterText: ''` aus), `prefixIcon`,
-  `suffix` (Widget, z.B. VisibilityBadge).
-  Baut auf Token-Palette + `radiusMd`; Fokus zeigt Primärfarbe und Glow-Schatten.
-- **`DesignChip`** (`primitives`) – Pill-Label für Tags, Kategorien und
-  Status. Optionales `icon` (Emoji) steht vor dem Label, `selected` färbt den
-  Chip in der Primärfarbe, `onTap` macht ihn interaktiv.
-- **`CommentInput`** (`composite`) – Kommentarfeld mit Sende-Button und
-  optionalem Antwort-Abbruch; wird von Forum und Feedback gemeinsam genutzt.
-- **`DesignButton`** (`primitives`) – Katalog-Button mit den Varianten
-  `filled` / `outlined` / `ghost` / `patterned` / `text`. `text` rendert einen
-  reinen Text-Link (transparenter Hintergrund, Primärfarbe). `loading: true`
-  blendet den Button aus und zeigt einen `CircularProgressIndicator` an Stelle
-  des `icon` (kein lokaler Spinner nötig). `fullWidth` spannt den Button über
-  die gesamte Breite.
-- **`DesignFab`** (`primitives`) – Floating Action Button des Design-Systems:
-  gefüllter Primärfarben-Kreis (56 px, Icon 28 px) mit `glowShadow` und
-  `PressScale`-Feedback (Referenz: Explore-Screen). `DesignFabSize.small`
-  (40 px, Icon 20 px) für sekundäre Aktionen, die über dem Haupt-FAB gestapelt
-  werden (z.B. Entwürfe über „Neuer Beitrag"/„Neues Rezept"). `loading: true`
-  ersetzt das Icon durch einen Spinner und sperrt Taps, solange eine Aktion
-  läuft (z.B. „Weiter" im Notification-Setup).
-- **`DesignSlider`** (`primitives`) – Katalog-Slider mit `label`,
-  `valueText`-Readout (deutsch) und gradientfähiger Track. `min`/`max`/
-  `onChanged` steuern den Wert; der Thumb ist ein token-typischer Glow-Kreis.
-  Der Track-Gradient wird vom Aufrufer gesetzt, sodass nicht wählbare
-  Bereiche ausgeblendet werden können (z.B. Near-White/Near-Black bei einer
-  Helligkeitsrampe).
-- **`DesignColorPicker`** (`composite`) – HSL-Farbwähler aus drei
-  `DesignSlider` (Farbton · Sättigung · Helligkeit). Die Helligkeit ist auf
-  `minLightness 0.28 … maxLightness 0.72` begrenzt, damit die gewählte
-  Akzentfarbe nie fast weiß oder fast schwarz und damit unlesbar wird.
-  Farbton und Sättigung sind frei wählbar; gemeldet wird die Farbe live über
-  `onChanged`.
-- **`DesignDateTimeField`** (`composite`) – Read-only Datum- bzw.
-  Datum+Uhrzeit-Trigger im `DesignTextField`-Look (Border, Radius, Fokus-Glow
-  folgen den aktiven Tokens). Öffnet `showDatePicker` und bei `showTime` auch
-  `showTimePicker`; meldet die Wandzeit über `onChanged`. Einsatz in
-  Formularen (z. B. Reise-/Event-Formulare).
-- **`DesignAppBar`** (`composite`) – Globale, nicht-Material AppBar aus
-  `DesignText`. Ist eine `PreferredSizeWidget`, status-bar-sicher und rendert
-  einen transparenten Strip mit `kToolbarHeight` + Status-bar-Inset als Höhe;
-  der parent Screen wickelt die gesamte Seite (AppBar + Body) in ein einziges
-  `DesignSurface`, damit Gradient und Grain unterbrechungsfrei laufen. Wird
-  **nur von der Shell** gerendert, nie innerhalb eines Screens.
-- **`DesignSubpageHeader`** (`composite`) – In-Page-Header, der wie eine
-  AppBar aussieht, aber **keine** ist. Reine Screen-Sektion unterhalb der
-  globalen AppBar, bewusst ohne `SafeArea`/Status-bar-Insets (kein doppelter
-  Abstand). Parameter: `title` (`title`-Style, normal case), `leading`
-  (z.B. Zurück-Button), `actions` (Liste). Einsatz in Sub-Seiten, die einen
-  eigenen Zurück-Button/Titel/Aktionen brauchen.
-- **`DesignTabBar`** (`composite`) – Segmentierte Tab-Leiste im Pill-Stil
-  (z.B. Dashboard | Chat oder Übersicht | Helden | Matches). Genau ein
-  `DesignTabBarItem` (Icon, Label, optionaler Badge-Zähler) ist aktiv; die
-  Einträge teilen sich die volle Breite. `padding` steuert den äußeren
-  Abstand (Default wie im Home-Screen: `spaceMd` oben, `spaceLg` sonst).
-  Für Sortier- oder Mehrfachfilter bleiben `DesignChip`s die richtige Wahl.
-- **`DesignPulseDot`** (`primitives`) – Pulsierender Statuspunkt. Parameter:
-  `size`, `color`, `semanticLabel`. Markiert ungelesene Aktivität (Standard-
-  color `accentA`), dient aber auch als Online-Indikator (`success`, Label
-  „Online"). Respektiert reduzierte Bewegung.
+### Vollständiger Komponenten-Katalog
+
+#### Layer 0 – Foundation (`lib/design/widgets/foundation/`)
+- **`DesignSurface`** – Seitenhintergrund mit `tokens.backgroundGradient` und
+  punktuellem `GrainOverlay` (`withGrain`, `padding`). Wickelt die gesamte Seite
+  (AppBar + Body) nahtlos ein.
+- **`DesignText`** – Einziger Text-Renderer des Systems (`DesignTextStyle`:
+  `display`/`title`/`subtitle`/`body`/`label`, `color`, `maxLines`, `overflow`,
+  `linkify`, `linkColor`, `fontFamily`). Nie rohes `Text()` in Features nutzen.
+- **`DesignGlass`** – Frosted-Glass-Panel (`BackdropFilter` + `ClipRRect`,
+  `radius` oder `borderRadius`, `tint`, `borderColor`). Wird von `DesignCard`
+  und `showDesignSheet` automatisch genutzt, wenn `tokens.useGlass == true`.
+
+#### Layer 1 – Primitives (`lib/design/widgets/primitives/`)
+- **`PressScale`** – Zentrale Interaktions-Basis (`onTap`, `borderRadius`,
+  `semanticLabel`, `semanticButton`, `semanticSelected`, `showHoverOverlay`).
+  Liefert Press-Scale, Hover-Tint, Pointer-Cursor, Tastaturfokus (`Enter`/`Space`),
+  Reduced-Motion-Schutz und `Semantics`. Bei `onTap == null` vollständig
+  inaktiv.
+- **`DesignButton`** – Katalog-Button (`filled`, `outlined`, `ghost`,
+  `patterned`, `text`; `icon`, `loading`, `fullWidth`, `semanticLabel`).
+  Mindesthöhe `44 px`, `loading: true` zeigt `DesignSpinner` und sperrt Taps,
+  Disabled-Zustand nutzt `disabledBackground`/`disabledForeground` mit ≥ 4,5:1
+  Kontrast. Beispiel:
+  ```dart
+  DesignButton(
+    label: 'Speichern',
+    icon: Icons.check_rounded,
+    loading: saving,
+    fullWidth: true,
+    onPressed: saving ? null : onSave,
+  )
+  ```
+- **`DesignIconButton`** – Quadratischer Icon-Button (`44×44 px`, `icon`,
+  `onPressed`, `tinted`, `semanticLabel`, `tooltip`). Pflicht: immer
+  `semanticLabel` oder `tooltip` angeben, damit Icon-Buttons screenreader-lesbar
+  bleiben.
+- **`DesignFab`** – Floating Action Button (`DesignFabSize.regular` 56 px,
+  `DesignFabSize.small` 40 px visuell in `44×44` Hit-Target; `onPressed`
+  nullable, `loading`, `tooltip`, `semanticLabel`).
+- **`DesignCard`** / **`DesignCard.list`** – Erhöhte Oberflächen-Karte,
+  glas-first (`tokens.useGlass`), mit `surfaceShadow`, optionalem `pulseColor`
+  (`DesignPulseGlow`) und `onTap` (`PressScale`). Standard-`margin`:
+  `EdgeInsets.symmetric(horizontal: tokens.spaceLg)` (`EdgeInsets.zero`, wenn
+  der Parent das Padding steuert). `DesignCard.list` trennt Kinder automatisch
+  mit `spaceMd`.
+- **`DesignChip`** – Interaktive oder statische Pill (`label`, Emoji-`icon`,
+  `selected`, `onTap`, `semanticLabel`). Interaktive Chips garantieren ≥ 40 px
+  Höhe. Nicht für Hauptnavigation oder exklusive Seiten-Tabs einsetzen (dafür
+  `DesignTabBar`).
+- **`DesignBadge`** – Kompakte Status-Pill (`label`, optionale `color`).
+  Berechnet Textfarbe automatisch über `DesignTokens.contrastForeground`
+  (≥ 4,5:1). Nicht interaktiv.
+- **`DesignDivider`** – Haarlinie ohne Material-`Divider` (`axis`:
+  `Axis.horizontal` oder `Axis.vertical`, `indent`, `thickness`). Ersetzt
+  sowohl `Divider` als auch `VerticalDivider`.
+- **`DesignFieldFrame`** – Gemeinsamer Feld-Rahmen (48 px Mindesthöhe, `label`,
+  `errorText`, `focused`, `enabled`, `prefixIcon`, `suffix`) als Basis für
+  `DesignTextField`, `DesignPickerField` und `DesignDateTimeField`.
+- **`DesignTextField`** – Katalog-Textfeld auf Basis von `DesignFieldFrame`
+  (`label`, `hint`, `errorText`, `controller`, `focusNode`, `enabled`,
+  `readOnly`, `obscure`, `maxLines`, `minLines`, `maxLength`, `prefixIcon`,
+  `suffix`, `onChanged`, `onSubmitted`, `semanticLabel`).
+- **`DesignSwitch`** – Pill-Toggle-Schalter (`value`, `onChanged` nullable für
+  Disabled, optional `activeColor`, `semanticLabel`), `50×44 px` Touch-Target,
+  `Semantics(toggled:)`, Reduced-Motion-sicher. Ersetzt Material `Switch`.
+- **`DesignCheckbox`** – Abgerundete Checkbox (`value`, `onChanged` nullable,
+  `semanticLabel`), `44×44 px` Touch-Target, `Semantics(checked:)`. Ersetzt
+  Material `Checkbox`.
+- **`DesignSlider`** – Token-Slider (`label`, `value`, `min`, `max`, `divisions`,
+  `valueText`, `gradient`, `onChanged` nullable) mit `44 px` Hit-Höhe,
+  Pfeiltasten-Steuerung und vollständigen `Semantics` (`slider`, `value`,
+  `increasedValue`, `decreasedValue`). Ersetzt Material `Slider`.
+- **`DesignSpinner`** – Eigener Lade-Indikator per `CustomPaint` (`size`,
+  `strokeWidth`, `color`, `semanticLabel`), pausiert bei `disableAnimations`.
+  Ersetzt Material `CircularProgressIndicator`.
+- **`DesignProgressBar`** – Linearer Fortschrittsbalken (determiniert über
+  `value: 0..1` oder indeterminiert über `value: null`; `height`, `color`,
+  `semanticLabel`). Ersetzt Material `LinearProgressIndicator`.
+- **`DesignAvatar`** – Kreis-Avatar mit Bild oder Initialen (`imageUrl`, `name`,
+  `size`, `onLoadFullQuality`, `semanticLabel`). Lädt Vorschau-HD-Bilder über
+  `DesignScope.mediaLoaderOf(context)` (kein `AppScope`-Import in `lib/design/`).
+- **`DesignAdaptiveImage`** – Inhaltsbild mit Low-Data-Vorschau und
+  `44×44`-„HD laden“-Overlay-Button (`source`, `width`, `height`, `fit`,
+  `borderRadius`, `placeholder`, `enableHd`, `onLoadFullQuality`).
+- **`DesignPulseDot`** – Pulsierender Status-/Ungelesen-Punkt (`size`, `color`,
+  `semanticLabel`, nutzt `tokens.durationPulse`, respektiert `disableAnimations`).
+
+#### Layer 2 – Composite (`lib/design/widgets/composite/`)
+- **`DesignAppBar`** – Globale Shell-AppBar (`PreferredSizeWidget`, status-bar-
+  sicher, ellipsized Titel). Nur in der Shell oder shell-losen Top-Level-Screens.
+- **`DesignSubpageHeader`** – In-Page-Header unterhalb der globalen AppBar
+  ohne `SafeArea` (`leading`, `title`, `actions`).
+- **`showDesignSheet`** – Einziger Bottom-Sheet-Host (Glass/Solid je Design,
+  Drag-Handle, `SafeArea(top: false)`, einheitliches Außen-Padding).
+- **`showDesignDialog`** – Design-konformer modaler Dialog auf Basis von
+  `DesignCard` + `DesignButton` (`title`, `message`, `content`, `actions`,
+  `confirmLabel`, `cancelLabel`, `barrierDismissible`). Ersetzt Material
+  `AlertDialog`/`showDialog`.
+- **`showDesignToast`** / **`dismissDesignToast`** – Schwebender Overlay-Toast
+  (`message`, `tone`: `info`/`success`/`warning`/`danger`, `duration`, optional
+  `actionLabel`/`onAction`, `Semantics(liveRegion: true)`). Ersetzt
+  `ScaffoldMessenger`/`SnackBar` in Screens und Features.
+- **`DesignRefreshIndicator`** – Token-gestylter Pull-to-Refresh-Wrapper
+  (`tokens.primary` / `tokens.surface`). Ersetzt direktes `RefreshIndicator`.
+- **`DesignMediaViewer`** – Einheitlicher dunkler Vollbild-Medien-Viewer auf
+  Basis der Media-Overlay-Tokens (`itemCount`, `itemBuilder`, `initialIndex`,
+  `title`, `showCounter`, `actions`, `footerBuilder`). Grundlage für
+  `PhotoViewer`, `ChatImageViewer`, `RecipeImageViewer` und `TicketPreviewPage`.
+- **`DesignTabBar`** – Einheitliche segmentierte Pill-Leiste für Tabs **und**
+  Segment-Umschalter (`items` mit optionalem `icon` und `badgeLabel`, `index`,
+  `onChanged`, `padding`, `scrollable: true` für > 3 Einträge). Ersetzt Material
+  `TabBar` und lokale Segment-Umschalter.
+- **`DesignSegmentedSwitch`** – An `DesignScope` gebundener Design-Varianten-
+  Umschalter (delegiert vollständig an `DesignTabBar`).
+- **`DesignListTile`** – Komponierte Listenzeile (`leading`, `title`, `subtitle`,
+  `trailing`, `onTap`, `padding`, `enabled`, `selected`, `semanticLabel`).
+- **`DesignUserCard`** – Personenzeile aus `DesignCard` + `DesignAvatar` +
+  `DesignText` (`subtitle`) + `DesignBadge` (`Wrap`-overflow-sicher). Mit
+  `compact: true` auch als kompakte Inline-Zeile ohne Karten-Rahmen nutzbar.
+- **`DesignPickerField`** – Read-only-Auswahlfeld auf Basis von
+  `DesignFieldFrame` + `PressScale` + `showDesignSheet`. Ersetzt Material
+  `DropdownButtonFormField`.
+- **`DesignDateTimeField`** – Read-only Datum-/Uhrzeit-Auswahlfeld auf Basis
+  von `DesignFieldFrame` + `PressScale`.
+- **`DesignColorPicker`** – HSL-Farbwähler aus drei `DesignSlider`n
+  (`minLightness 0.28 … maxLightness 0.72`, `DesignColorPicker.hueGradient`).
+- **`DesignCardChipGroup`** – Horizontal scrollbare Karten-Chip-Leiste mit
+  intrinsischer Höhe (overflow-frei bis 2.0× `TextScaler`) und
+  `initialScrollIndex`.
+- **`CommentInput`** – Gemeinsamer Kommentar-Composer auf Basis von
+  `DesignTextField`, `DesignIconButton` und `DesignSpinner` (Forum & Feedback).
+- **`DesignGridCard`** – Kompakte Raster-Karte für Hub- und Dashboard-Kacheln.
+- **`DesignMapCard`** / **`DesignMapMarker`** / **`DesignMapAttribution`** –
+  Karten-Container (`useGlass: false` dokumentierte Sonderfläche), Pin-Marker
+  mit automatischer Kontrast-Icon-Farbe und OSM-Attribution.
+- **Chat-Composites:** `DesignConversationTile`, `DesignMessageBubble` (inkl.
+  `DesignMessageImage`, `DesignReaction`, Gruppen-Ecken, Antwort-Zitat),
+  `DesignChatDateDivider`, `DesignChatFloatingDate`, `DesignChatComposer`.
+- **Umfrage-Composites:** `DesignPollCard`, `DesignQuestionField` (13 Typen),
+  `DesignQuestionEditor`, `DesignAvailabilityMatrix`, `DesignPollResultBar`.
+- **Statistik-, Chart- & Planungs-Composites:** `DesignStatTile`,
+  `DesignMetricBar`, `DesignBarChart`, `DesignLineChart`, `DesignDonutChart`,
+  `DesignActivityHeatmap`, `DesignComparisonTable`, `DesignOutcomeStrip`,
+  `DesignPlanPhaseProgress`.
+
+#### Detail-Spezifikationen spezialisierter Composites
 - **`DesignConversationTile`** (`composite`) – Chat-Listeneintrag aus
   `DesignCard` + `DesignAvatar` + `DesignText` + `DesignBadge`. Zeigt
   Ungelesen-Glow (`pulseColor`), Tippindikator und Presence: bei 1:1 einen
   grünen Online-Punkt auf dem Avatar (`isOnline`, `DesignPulseDot`), bei
-  Gruppen `onlineCount`/`memberCount` als farbigen Punkt mit Zahl
-  (grün = alle online, gelb = teilweise, grau = keiner).
+  Gruppen `onlineCount`/`memberCount` als farbigen Punkt mit Zahl.
 - **`DesignMessageBubble`** (`composite`) – Chat-Sprechblase (eigene rechts,
-  fremde links) aus Token-Palette + `DesignText`. Zeigt optional Absendername
-  (Gruppen), Link-Vorschau, Bearbeitet-Hinweis, Zeitstempel und Lesestatus.
-  **Bild-Anhänge:** modellfreie `DesignMessageImage`-Liste (`source` als
-  Base64 oder `data:`-URI inkl. Low-Data-Vorschau, `width`/`height`) wird über
-  dem Text gerendert: ein Bild in voller Blasenbreite (Seitenverhältnis auf
-  0.8–1.9 geklemmt, max. 320 px hoch), 2–5 als Raster aus 150-px-Kacheln
-  (`Wrap`). `onImageTap(index)` öffnet den Vollbild-Viewer im Feature;
-  `pending` dimmt die Bilder und legt einen Spinner darüber (optimistisch
-  gesendete Nachricht). Bild ohne Bildunterschrift erzeugt keine leere
-  Textzeile; `replyAttachmentCount > 0` zeigt ein Bild-Symbol im Zitat.
-  **Reaktionen:** model-freie `DesignReaction`-Liste (`emoji`, `count`,
-  `selected`) wird als `Wrap` aus `DesignChip` unter der Blase gezeigt,
-  `onReactionTap(emoji)` toggelt die eigene Reaktion, `selected` hebt sie
-  hervor. Feature-Ebene mappt `MessageReaction` → `DesignReaction`.
-  **Antwort-Zitat:** Über dem Text rendert die Blase optional ein antippbares
-  Zitat (`replySenderName`, `replySnippet`, `replyDeleted`) mit Akzentbalken,
-  Absender und max. zwei Zeilen (`onReplyTap` springt zur Originalnachricht).
-  `highlighted` hebt die Blase kurz als Sprungziel hervor (Akzentrahmen).
-  `firstInGroup`/`lastInGroup` (Default je `true`) steuern die Gruppenform:
-  nur die erste Bubble ist oben voll gerundet, nur die letzte unten (inkl.
-  asymmetrischem „Schwanz", Zeitstempel und Lesestatus). Angrenzende Kanten
-  innenliegender Bubbles sind mit `radiusSm / 2` nur leicht gerundet, sodass
-  die Gruppe zusammenhängt.
-- **`DesignChatDateDivider`** (`composite`) – Sanfter Datums-Trenner im
-  Chat-Verlauf. Eine in der Mitte unterbrochene Gradient-Linie (rund 88 % der
-  verfügbaren Breite, außen transparent auslaufend) mit zentriertem
-  Tageslabel (`label`-Style, `textLow`).
-- **`DesignChatFloatingDate`** (`composite`) – Schwebende Datums-Pill am
-  oberen Listenrand: `label` zeigt den Tag der obersten sichtbaren Nachricht,
-  `null` blendet weich aus. Baut auf `DesignCard` (Glass/Solid je Design) und
-  respektiert reduzierte Bewegung; `Semantics` meldet den Tag als Live-Region.
+  fremde links) aus Token-Palette + `DesignText`. Unterstützt Bild-Anhänge
+  (`DesignMessageImage`, `pending` mit `DesignSpinner`), Reaktionen
+  (`DesignReaction`), Antwort-Zitat, `highlighted` und Gruppenform
+  (`firstInGroup`/`lastInGroup`).
+- **`DesignChatDateDivider`** & **`DesignChatFloatingDate`** (`composite`) –
+  Datums-Trenner (ca. 88 % Breite) und schwebende Live-Region-Datums-Pill
+  (`tokens.durationNormal`, respektiert `disableAnimations`).
 - **`DesignChatComposer`** (`composite`) – Eingabefeld mit Edit-, Antwort- und
-  Anhang-Modus. Im Antwort-Modus (`replySenderName`, `replySnippet`,
-  `replyAttachmentCount`, `onCancelReply`) erscheint ein Banner über dem Feld
-  (analog Edit-Banner, beide Modi sind exklusiv; bei reinen Bildnachrichten
-  zeigt das Banner Bild-Symbol und `Bild`/`n Bilder`). `onSend` liefert
-  `Future<bool>`: nur bei Erfolg wird das Feld geleert, bei einem Fehlschlag
-  bleiben Text, Modus und Banner stehen (erneutes Senden möglich). Beim
-  Verlassen des Edit-Modus – Speichern wie Abbrechen – kehrt der vorherige
-  Entwurf ins Feld zurück, damit der bearbeitete Text nicht versehentlich als
-  neue Nachricht gesendet wird. Während des Sendens ersetzt ein Spinner den
-  Senden-Button, die Abbrechen-Buttons der Banner sind sichtbar deaktiviert.
-  **Bild-Anhänge:** `attachments` (model-freie `DesignComposerImage` mit
-  `data:`-URI) erscheinen als 64-px-Vorschau-Leiste über dem Feld, einzeln
-  entfernbar über `onRemoveAttachment(index)`; `onAttach` blendet den
-  Anhang-Button ein (ausgeblendet im Edit-Modus, deaktiviert ab
-  `maxAttachments`). Solange ein Anhang vorliegt – oder `allowEmptySend` gesetzt
-  ist (Bildunterschrift leeren) – darf der Text leer sein.
-- **`DesignPollCard`** (`composite`) – Modell-freier Listeneintrag einer
-  Umfrage aus `DesignCard` + `DesignText` + `DesignBadge`: Typ-Label/Icon,
-  Titel, Ersteller/Frist, Status; `pulseColor` für ungelesene Umfragen und
-  `onTap`. Feature-Adapter: `PollCard` (mappt `Poll`).
-- **`DesignQuestionField`** (`composite`) – rendert genau einen der 13
-  Fragetypen aus einer model-freien `DesignQuestionSpec` (Typ, Titel,
-  Pflicht, `config`, Optionen) mit `value`/`onChanged`. Baut auf
-  `DesignTextField`, `DesignChip`, `DesignSlider` sowie einem internen
-  Datum/Uhrzeit-Trigger im `DesignTextField`-Look auf. Feature-Adapter:
-  `QuestionField` (mappt `PollQuestion` + `PollOption`).
-- **`DesignQuestionEditor`** (`composite`) – Autoren-Pendant zum Feld:
-  bearbeitet `DesignQuestionDraft` (Typ, Titel, Pflicht, typspezifische
-  `config`, Optionsliste, `allowOther`) und meldet Änderungen über
-  `onChanged`.
-- **`DesignAvailabilityMatrix`** (`composite`) – Doodle-artige Matrix
-  (Optionen × Ja/Vielleicht/Nein) aus `DesignCard` + `DesignChip`; im
-  `readOnly`-Modus zeigt sie aggregierte Stimmen, sonst die eigene Auswahl
-  über `onChanged(optionId, value)`.
-- **`DesignPollResultBar`** (`composite`) – Ergebnisbalken aus `DesignCard` +
-  `DesignText` mit Füllbreite aus `percentage`.
-- **`DesignMetricBar`** (`composite`) – modellfreier Anteils-/Fortschrittsbalken
-  (Label, Wert, Füllgrad 0…1) aus Token-Palette; Grundlage für Winrates und
-  Helden-Anteile. Zeigt den Wert zusätzlich als Text und Semantik-Label.
-- **`DesignStatTile`** (`composite`) – kompakte Kennzahl-Karte (Label, Wert,
-  optionales Icon, `emphasis`) aus `DesignCard` + `DesignText`; der Aufrufer
-  steuert das Raster (z. B. zwei Spalten mobil, drei auf Tablets).
-- **`DesignBarChart`** (`composite`) – vertikales Balkendiagramm ohne externe
-  Chart-Dependency. Parameter: `bars` (Liste aus `DesignBar {value, label,
-  semanticLabel, color}`), `height`, `emptyLabel`. Jeder Balken erhält ein
-  vollständiges Semantik-Label; Werte werden nicht nur über Höhe/Farbe
-  transportiert.
-- **`DesignComparisonTable`** (`composite`) – modellfreier Vergleich mehrerer
-  Spalten. `rows` bestehen aus `DesignComparisonRow {label, values,
-  sortValues?, higherIsBetter}`; der eindeutig bessere Wert wird mit einem
-  Pokal-Icon und Primärfarbe markiert, Gleichstände bleiben unmarkiert.
-- **`DesignOutcomeStrip`** (`composite`) – kompakte Ergebnis-Reihe (z. B. die
-  letzten 20 Spiele) aus `DesignOutcomeItem {label, shortLabel?, tone}`. Die
-  Information steht immer als Text („S“/„N“) **und** als Semantik-Label bereit;
-  `DesignOutcomeTone` liefert die zusätzliche Farbcodierung.
-- **`DesignPlanPhaseProgress`** (`composite`) – modellfreie Fortschrittsanzeige
-  der Planungsphasen aus `DesignCard` + `DesignText` + `DesignBadge`. Parameter:
-  `phases` (Liste aus `DesignPlanPhase {label, status}` mit
-  `DesignPlanPhaseStatus` = `pending`/`inProgress`/`completed`/`skipped`).
-  Jede Phase zeigt Icon **und** Status-Text (Status nie allein über Farbe).
-  Feature-Adapter: `PlanTopic`/`topicStatus` → `DesignPlanPhase` in
-  `lib/features/travel/widgets/planning_widgets.dart`.
-
-Der fortschreitende Umstieg Screen für Screen ist in
-[`doc/migration_plan.md`](doc/migration_plan.md) als abhakbare Liste
-(Screens sortiert nach mobiler Menüposition, mit allen Widgets) hinterlegt.
+  Anhang-Modus (`DesignComposerImage`), `DesignSpinner` während des Sendens.
+- **`DesignPollCard`**, **`DesignQuestionField`**, **`DesignQuestionEditor`**,
+  **`DesignAvailabilityMatrix`**, **`DesignPollResultBar`** (`composite`) –
+  Vollständige, modellfreie Umfrage-Komponenten.
+- **`DesignMetricBar`**, **`DesignStatTile`**, **`DesignBarChart`**,
+  **`DesignLineChart`**, **`DesignDonutChart`**, **`DesignActivityHeatmap`**,
+  **`DesignComparisonTable`**, **`DesignOutcomeStrip`**,
+  **`DesignPlanPhaseProgress`** (`composite`) – Eigene Visualisierungs-Widgets
+  ohne externe Chart-Dependencies; Werte werden stets auch als Text und
+  `Semantics`-Label bereitgestellt (Status nie allein über Farbe).
 
 ### Feature-Adapter: Fotos
 
@@ -652,9 +720,9 @@ und hält nur zwei feature-spezifische Adapter:
 - **`PhotoTile`** (`widgets/photo_tile.dart`) — Masonry-Kachel mit
   `cached_network_image` (bereits Projekt-Dependency) und dezenter
   Fotograf-Attribution unten.
-- **`PhotoViewer`** (`widgets/photo_viewer.dart`) — schwarz hinterlegter
-  Vollbild-Viewer (analog zum Story-Viewer) mit Wisch-Navigation,
-  Pinch-Zoom und vollständiger Attribution (Autor + Unsplash-Link).
+- **`PhotoViewer`** (`widgets/photo_viewer.dart`) — dünner Adapter um
+  `DesignMediaViewer` mit Wisch-Navigation, Pinch-Zoom und vollständiger
+  Attribution (Autor + Unsplash-Link).
 
 Das Masonry-Layout kommt ohne zusätzliche Dependency aus: die reine
 Hilfsfunktion `distributeIntoColumns` (`utils/masonry.dart`) verteilt die
@@ -673,8 +741,8 @@ Der Rezepte-Bereich (`lib/features/recipes/`, Routen `/rezepte`,
   Rezept-Listeneintrag für Startseite, Katalog und Entwürfe. Baut auf
   `DesignCard` + `DesignAdaptiveImage` (HTTP/`data:`/Base64) + `DesignText`;
   `onTap` überschreibt die Standard-Navigation (Entwürfe → Bearbeiten).
-- **`RecipeImageViewer`** (`widgets/recipe_detail_widgets.dart`) – schwarzer
-  Vollbild-Viewer mit Pinch-Zoom (analog `PhotoViewer`).
+- **`RecipeImageViewer`** (`widgets/recipe_detail_widgets.dart`) – dünner
+  Adapter um `DesignMediaViewer` mit Pinch-Zoom.
 
 Bewertungen laufen über `RecipeReviewsSection` / `RecipeReviewCard`; das
 Formular ist ein `DesignTextField` in einem `showDesignSheet`.
@@ -701,7 +769,7 @@ Feature-spezifisch bleiben:
 - **`postTypeIcon` / `postTypeLabel`** (`widgets/post_type.dart`) – einzige
   Quelle für Typ-Icon und -Label (Text, Musik, Video, Web).
 - **`MemberSheet`**, **`OgPreviewCard`**, **`YouTubeThumbnail` /
-  `YouTubePlayerEmbed`**, **`SpotifyThumbnail` / `SpotifyPlayerEmbed`** –
+  `YouTubePlayerEmbed`**, **`SpotifyThumbnail`** –
   Medien-Adapter; für die Brand-Farben gilt die dokumentierte
   [Ausnahme](#ausnahme-brand-embeds-youtube--spotify).
 

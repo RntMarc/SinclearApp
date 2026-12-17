@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
@@ -30,7 +32,7 @@ class CategoryPlaceList extends StatelessWidget {
     final tokens = DesignTheme.of(context);
 
     if (loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (error != null) {
@@ -62,7 +64,7 @@ class CategoryPlaceList extends StatelessWidget {
       );
     }
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: onRetry,
       child: GridView.builder(
         controller: scrollController,
@@ -77,7 +79,7 @@ class CategoryPlaceList extends StatelessWidget {
         itemBuilder: (context, index) {
           if (index >= places.length) {
             return Center(
-              child: CircularProgressIndicator(color: tokens.primary),
+              child: DesignSpinner(color: tokens.primary),
             );
           }
           return PlaceCard(place: places[index]);

@@ -6,6 +6,7 @@ import '../../../core/config/osm_config.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_map_attribution.dart';
@@ -311,13 +312,10 @@ class _TransportSheetState extends State<_TransportSheet> {
                 color: tokens.textHigh,
               ),
             ),
-            Material(
-              type: MaterialType.transparency,
-              child: Switch(
-                value: _offersRide,
-                activeThumbColor: tokens.primary,
-                onChanged: (v) => setState(() => _offersRide = v),
-              ),
+            DesignSwitch(
+              value: _offersRide,
+              semanticLabel: 'Mitfahrgelegenheit anbieten',
+              onChanged: (v) => setState(() => _offersRide = v),
             ),
           ],
         ),

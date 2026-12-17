@@ -5,6 +5,8 @@ import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/design_text_field.dart';
 import '../models/weather_models.dart';
 import '../services/weather_service.dart';
 
@@ -92,25 +94,11 @@ class _LocationSearchBodyState extends State<_LocationSearchBody> {
           color: tokens.textHigh,
         ),
         SizedBox(height: tokens.spaceMd),
-        TextField(
+        DesignTextField(
           controller: _controller,
           onChanged: _onChanged,
-          decoration: InputDecoration(
-            hintText: 'Stadt eingeben…',
-            hintStyle: TextStyle(color: tokens.textLow),
-            prefixIcon: Icon(Icons.search_rounded, color: tokens.textLow),
-            filled: true,
-            fillColor: tokens.surfaceVariant.withValues(alpha: 0.5),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(tokens.radiusMd),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: tokens.spaceMd,
-              vertical: tokens.spaceSm,
-            ),
-          ),
-          style: TextStyle(color: tokens.textHigh),
+          hint: 'Stadt eingeben…',
+          prefixIcon: Icons.search_rounded,
           textCapitalization: TextCapitalization.words,
         ),
         SizedBox(height: tokens.spaceMd),
@@ -118,7 +106,7 @@ class _LocationSearchBodyState extends State<_LocationSearchBody> {
           Center(
             child: Padding(
               padding: EdgeInsets.all(tokens.spaceLg),
-              child: CircularProgressIndicator(color: tokens.primary),
+              child: DesignSpinner(color: tokens.primary),
             ),
           )
         else if (_results.isEmpty && _hasSearched)

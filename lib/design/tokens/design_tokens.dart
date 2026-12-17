@@ -1,20 +1,52 @@
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 /// Abstract design tokens for the custom (non-Material) design system.
 ///
 /// Every visual decision in the widget catalog is driven by these values, so
 /// nothing is hard-coded in widgets. Concrete variants ([MateriaPopTokens],
-/// [AuroraGlassTokens], [LiquidPulseTokens]) supply light and dark instances.
+/// [AuroraGlassTokens], [LiquidPulseTokens], [SolsticeTokens], [CustomTokens])
+/// supply light and dark instances.
 ///
 /// The values are intentionally exposed as named getters (variables) so the
 /// whole palette can be retuned from a single place.
 abstract class DesignTokens {
   const DesignTokens(this.brightness);
 
+  /// Default accent color used when [DesignVariant.custom] has no saved choice.
+  static const Color defaultCustomAccent = Color(0xFF0064EA);
+
   /// Whether these tokens describe the dark or light appearance.
   final Brightness brightness;
 
   bool get isDark => brightness == Brightness.dark;
+
+  // ---------------------------------------------------------------------------
+  // Contrast utilities
+  // ---------------------------------------------------------------------------
+
+  /// Contrast ratio between [a] and [b] per WCAG 2.x (1.0 .. 21.0).
+  static double contrastRatio(Color a, Color b) {
+    final l1 = a.computeLuminance();
+    final l2 = b.computeLuminance();
+    final lighter = math.max(l1, l2);
+    final darker = math.min(l1, l2);
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
+  /// Picks a high-contrast foreground color for an arbitrary [background],
+  /// guaranteeing at least 4.5:1 WCAG AA contrast across the entire color space.
+  static Color contrastForeground(Color background) {
+    const dark = Color(0xFF1A1A2E);
+    const pureBlack = Color(0xFF000000);
+    const light = Color(0xFFFFFFFF);
+    final darkRatio = contrastRatio(dark, background);
+    final lightRatio = contrastRatio(light, background);
+    if (darkRatio >= lightRatio) {
+      return darkRatio >= 4.5 ? dark : pureBlack;
+    }
+    return lightRatio >= 4.5 ? light : pureBlack;
+  }
 
   // ---------------------------------------------------------------------------
   // Color primitives (all referenced by variable, never hard-coded elsewhere)
@@ -35,13 +67,13 @@ abstract class DesignTokens {
   /// Primary brand color (buttons, active states).
   Color get primary;
 
-  /// Foreground color that sits on top of [primary].
+  /// Foreground color (text & icons) that sits on top of [primary].
   Color get onPrimary;
 
   /// Secondary brand color.
   Color get secondary;
 
-  /// Foreground color that sits on top of [secondary].
+  /// Foreground color (text & icons) that sits on top of [secondary].
   Color get onSecondary;
 
   /// First accent color (gradients, decorative patterns).
@@ -56,17 +88,29 @@ abstract class DesignTokens {
   /// Low-emphasis / hint text color.
   Color get textLow;
 
-  /// Text color used on filled primary buttons.
-  Color get textOnPrimary;
-
   /// Hairline border color.
   Color get border;
 
   /// Subtle divider color.
   Color get divider;
 
-  /// Glow color used for shadows on the accent elements.
+  /// Glow color used for shadows on accent elements.
   Color get glow;
+
+  /// Focus outline ring color for keyboard navigation.
+  Color get focusRing => primary;
+
+  /// Subtle translucent tint shown on pointer hover.
+  Color get hoverOverlay =>
+      (isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000)).withValues(
+        alpha: isDark ? 0.08 : 0.05,
+      );
+
+  /// Background tint for disabled filled controls.
+  Color get disabledBackground => surfaceVariant;
+
+  /// Foreground color for disabled controls (text & icons).
+  Color get disabledForeground => textLow;
 
   /// Positive semantic color.
   Color get success;
@@ -76,6 +120,25 @@ abstract class DesignTokens {
 
   /// Danger semantic color.
   Color get danger;
+
+  // ---------------------------------------------------------------------------
+  // Dark media-viewer overlay palette (photos, stories, chat images, tickets)
+  // ---------------------------------------------------------------------------
+
+  /// Solid dark backdrop behind fullscreen media.
+  Color get mediaBackdrop => const Color(0xFF000000);
+
+  /// Translucent dark scrim for chrome bars over fullscreen media.
+  Color get mediaScrim => const Color(0xCC000000);
+
+  /// High-contrast foreground (text/icons) over dark media backdrops.
+  Color get mediaForeground => const Color(0xFFFFFFFF);
+
+  /// Muted foreground (secondary metadata) over dark media backdrops.
+  Color get mediaForegroundMuted => const Color(0xB3FFFFFF);
+
+  /// Subtle foreground (progress tracks, hairlines) over dark media backdrops.
+  Color get mediaForegroundSubtle => const Color(0x61FFFFFF);
 
   // ---------------------------------------------------------------------------
   // Radii (corner rounding)
@@ -99,6 +162,22 @@ abstract class DesignTokens {
   double get spaceLg; // 16
   double get spaceXl; // 24
   double get spaceXxl; // 32
+
+  // ---------------------------------------------------------------------------
+  // Motion / animation durations
+  // ---------------------------------------------------------------------------
+
+  /// Fast micro-interactions (press scale, hover transitions).
+  Duration get durationFast => const Duration(milliseconds: 120);
+
+  /// Standard state transitions (switches, tabs, floating headers).
+  Duration get durationNormal => const Duration(milliseconds: 200);
+
+  /// Larger surface transitions (dialogs, sheets).
+  Duration get durationSlow => const Duration(milliseconds: 320);
+
+  /// Ambient repeating pulse cycle (unread dots, pulse glow).
+  Duration get durationPulse => const Duration(milliseconds: 1600);
 
   // ---------------------------------------------------------------------------
   // Effects
@@ -136,6 +215,9 @@ abstract class DesignTokens {
       fontFamily: fontFamily,
       fontSize: size,
       fontWeight: weight,
+      fontVariations: <FontVariation>[
+        FontVariation('wght', weight.value.toDouble()),
+      ],
       color: color,
       height: 1.35,
       decoration: TextDecoration.none,
@@ -148,19 +230,19 @@ abstract class DesignTokens {
 
   /// Soft drop shadow for raised surfaces.
   List<BoxShadow> get surfaceShadow => <BoxShadow>[
-        BoxShadow(
-          color: (isDark ? Colors.black : Colors.black).withValues(alpha: 0.12),
-          blurRadius: 18,
-          offset: const Offset(0, 8),
-        ),
-      ];
+    BoxShadow(
+      color: const Color(0xFF000000).withValues(alpha: isDark ? 0.24 : 0.12),
+      blurRadius: 18,
+      offset: const Offset(0, 8),
+    ),
+  ];
 
   /// Colored glow shadow built around [glow].
   List<BoxShadow> get glowShadow => <BoxShadow>[
-        BoxShadow(
-          color: glow.withValues(alpha: 0.45),
-          blurRadius: glowBlur,
-          offset: const Offset(0, 6),
-        ),
-      ];
+    BoxShadow(
+      color: glow.withValues(alpha: 0.45),
+      blurRadius: glowBlur,
+      offset: const Offset(0, 6),
+    ),
+  ];
 }

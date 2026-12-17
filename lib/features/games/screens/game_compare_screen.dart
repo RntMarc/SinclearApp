@@ -1,6 +1,8 @@
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -232,7 +234,7 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
           Expanded(
             child: _loading
                 ? Center(
-                    child: CircularProgressIndicator(color: tokens.primary),
+                    child: DesignSpinner(color: tokens.primary),
                   )
                 : _error != null
                 ? _errorState(context)
@@ -306,7 +308,7 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
         ? _statCompareItems(left, right)
         : const <Object>[];
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),

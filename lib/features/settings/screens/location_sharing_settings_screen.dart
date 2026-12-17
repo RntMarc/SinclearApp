@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -112,9 +115,7 @@ class _LocationSharingSettingsScreenState
       _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Session konnte nicht beendet werden.')),
-      );
+      showDesignToast(context, 'Session konnte nicht beendet werden.');
     }
   }
 
@@ -133,7 +134,7 @@ class _LocationSharingSettingsScreenState
             title: 'Standort teilen',
           ),
           Expanded(
-            child: RefreshIndicator(
+            child: DesignRefreshIndicator(
               onRefresh: _load,
               child: SingleChildScrollView(
                 padding: EdgeInsets.symmetric(vertical: tokens.spaceMd),
@@ -189,7 +190,7 @@ class _LocationSharingSettingsScreenState
     if (_loading) {
       return Padding(
         padding: EdgeInsets.all(tokens.spaceXl),
-        child: Center(child: CircularProgressIndicator(color: tokens.primary)),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
     if (_error != null) {

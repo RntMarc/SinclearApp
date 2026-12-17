@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:developer' as developer;
 
 import 'package:go_router/go_router.dart';
@@ -161,7 +163,7 @@ class _DeadlockMatchDetailScreenState extends State<DeadlockMatchDetailScreen> {
           Expanded(
             child: _loading
                 ? Center(
-                    child: CircularProgressIndicator(color: tokens.primary),
+                    child: DesignSpinner(color: tokens.primary),
                   )
                 : _error != null
                 ? _errorView(tokens)
@@ -206,7 +208,7 @@ class _DeadlockMatchDetailScreenState extends State<DeadlockMatchDetailScreen> {
     final winnerTeam = detail.winningTeam;
     final teamOrder = winnerTeam == 1 ? const <int>[1, 0] : const <int>[0, 1];
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: EdgeInsets.fromLTRB(

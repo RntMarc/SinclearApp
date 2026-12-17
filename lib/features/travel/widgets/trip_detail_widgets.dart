@@ -1,6 +1,7 @@
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -31,7 +32,7 @@ import '../travel_error_messages.dart';
 import '../widgets/accommodation_picker_sheet.dart';
 import '../widgets/ticket_delete_flow.dart';
 import '../widgets/ticket_preview_page.dart';
-import '../widgets/user_tile.dart';
+import '../../../design/widgets/composite/design_user_card.dart';
 
 /// Overview tab: loads accommodations and participants independently, so a
 /// failure in one only replaces that part with an inline error.
@@ -175,9 +176,10 @@ class TripOverviewSection extends StatelessWidget {
                   ...participants.map(
                     (p) => Padding(
                       padding: EdgeInsets.only(bottom: tokens.spaceSm),
-                      child: UserTile(
-                        displayName: p.displayName,
+                      child: DesignUserCard(
+                        name: p.displayName,
                         imageUrl: p.image,
+                        compact: true,
                       ),
                     ),
                   ),
@@ -242,15 +244,11 @@ class _MyAccommodationTile extends StatelessWidget {
       onChanged?.call();
     } on ApiException catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(travelErrorMessage(e))));
+      showDesignToast(context, travelErrorMessage(e));
     } catch (e, st) {
       developer.log('Failed to assign accommodation', error: e, stackTrace: st);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Aktion fehlgeschlagen.')));
+      showDesignToast(context, 'Aktion fehlgeschlagen.');
     }
   }
 

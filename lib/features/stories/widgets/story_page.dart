@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/date_utils.dart';
-import '../../../core/widgets/design_adaptive_image.dart';
+import '../../../design/widgets/primitives/design_adaptive_image.dart';
 import '../models/stories_models.dart';
 import '../services/stories_service.dart';
 

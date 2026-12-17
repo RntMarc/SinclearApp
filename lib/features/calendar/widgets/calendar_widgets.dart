@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../models/calendar_models.dart';
@@ -154,11 +155,7 @@ class CalendarDesktopLayout extends StatelessWidget {
             ),
           ),
         ),
-        VerticalDivider(
-          width: 1,
-          thickness: 1,
-          color: tokens.border.withValues(alpha: 0.6),
-        ),
+        const DesignDivider(axis: Axis.vertical),
         Expanded(
           child: AgendaList(
             entries: entries,

@@ -1,5 +1,7 @@
 import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,7 +11,7 @@ import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
-import '../../../design/widgets/primitives/design_card_chip_group.dart';
+import '../../../design/widgets/composite/design_card_chip_group.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../models/recipes_models.dart';
 import '../widgets/recipe_card.dart';
@@ -102,7 +104,7 @@ class _RecipeCatalogScreenState extends State<RecipeCatalogScreen> {
             title: 'Alle Rezepte',
           ),
           Expanded(
-            child: RefreshIndicator(
+            child: DesignRefreshIndicator(
               onRefresh: _loadRecipes,
               child: SingleChildScrollView(
                 padding: EdgeInsets.only(bottom: tokens.spaceXxl),
@@ -147,7 +149,7 @@ class _RecipeCatalogScreenState extends State<RecipeCatalogScreen> {
                       Padding(
                         padding: EdgeInsets.all(tokens.spaceLg),
                         child: Center(
-                          child: CircularProgressIndicator(
+                          child: DesignSpinner(
                             color: tokens.primary,
                           ),
                         ),
@@ -197,7 +199,7 @@ class _RecipeCatalogScreenState extends State<RecipeCatalogScreen> {
                             if (_loading)
                               Padding(
                                 padding: EdgeInsets.all(tokens.spaceMd),
-                                child: CircularProgressIndicator(
+                                child: DesignSpinner(
                                   color: tokens.primary,
                                 ),
                               )

@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_toast.dart';
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/config/notification_config.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
+import '../../../design/widgets/primitives/design_checkbox.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
@@ -17,7 +22,6 @@ import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
-import '../../../design/widgets/primitives/press_scale.dart';
 import '../../notifications/models/notification_type_preference.dart';
 import '../../notifications/screens/push_setup_screens.dart';
 import '../../notifications/services/notification_method_coordinator.dart';
@@ -102,9 +106,7 @@ class _NotificationSettingsScreenState
       ], token: await scope.auth.getAccessToken());
       if (!mounted) return;
       setState(() => _preferences = updated);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Einstellung gespeichert')));
+      showDesignToast(context, 'Einstellung gespeichert');
     } catch (e, st) {
       developer.log(
         'Failed to save notification preference',
@@ -112,9 +114,7 @@ class _NotificationSettingsScreenState
         stackTrace: st,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Fehler beim Speichern')));
+      showDesignToast(context, 'Fehler beim Speichern');
     } finally {
       if (mounted) setState(() => _saving.remove(pref.type));
     }
@@ -167,7 +167,7 @@ class _NotificationSettingsScreenState
           Expanded(
             child: _loading
                 ? Center(
-                    child: CircularProgressIndicator(color: tokens.primary),
+                    child: DesignSpinner(color: tokens.primary),
                   )
                 : _error != null
                 ? _errorView(context, tokens)
@@ -310,7 +310,7 @@ class _NotificationSettingsScreenState
             ? SizedBox(
                 width: 24,
                 height: 24,
-                child: CircularProgressIndicator(
+                child: DesignSpinner(
                   strokeWidth: 2,
                   color: tokens.primary,
                 ),
@@ -327,21 +327,15 @@ class _NotificationSettingsScreenState
           ? 'Aus'
           : 'Aktiv',
       trailing: _saving.contains(type)
-          ? SizedBox(
-              width: 24,
-              height: 24,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: tokens.primary,
-              ),
+          ? DesignSpinner(
+              size: 24,
+              strokeWidth: 2,
+              color: tokens.primary,
             )
-          : Material(
-              type: MaterialType.transparency,
-              child: Switch(
-                value: pref.state != NotificationPreferenceState.disabled,
-                onChanged: (v) => _toggleEnabled(pref, v),
-                activeThumbColor: tokens.primary,
-              ),
+          : DesignSwitch(
+              value: pref.state != NotificationPreferenceState.disabled,
+              onChanged: (v) => _toggleEnabled(pref, v),
+              semanticLabel: label,
             ),
       onTap: _saving.contains(type)
           ? null
@@ -423,9 +417,7 @@ class _NotificationSettingsScreenState
   }
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    showDesignToast(context, message);
   }
 }
 
@@ -586,7 +578,7 @@ class _CustomPreferenceSheetState extends State<_CustomPreferenceSheet> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: CircularProgressIndicator(color: tokens.primary),
+          child: DesignSpinner(color: tokens.primary),
         ),
       );
     }
@@ -617,11 +609,11 @@ class _CustomPreferenceSheetState extends State<_CustomPreferenceSheet> {
                 ? DesignAvatar(imageUrl: item.image, name: item.label, size: 32)
                 : Icon(Icons.forum_rounded, color: tokens.textLow),
             title: item.label,
-            trailing: Checkbox(
+            trailing: DesignCheckbox(
               value: excluded,
-              activeColor: tokens.primary,
+              semanticLabel: item.label,
               onChanged: (v) => setState(() {
-                if (v == true) {
+                if (v) {
                   _denylist.add(item.id);
                 } else {
                   _denylist.remove(item.id);
@@ -652,46 +644,20 @@ class _StateSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTheme.of(context);
-
-    const options = [
+    const options = <(NotificationPreferenceState, String)>[
       (NotificationPreferenceState.enabled, 'An'),
       (NotificationPreferenceState.disabled, 'Aus'),
       (NotificationPreferenceState.custom, 'Individuell'),
     ];
+    final activeIndex = options
+        .indexWhere((e) => e.$1 == state)
+        .clamp(0, options.length - 1);
 
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: tokens.surfaceVariant.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(tokens.radiusPill),
-        border: Border.all(color: tokens.border.withValues(alpha: 0.5)),
-      ),
-      child: Row(
-        children: options.map((entry) {
-          final (option, label) = entry;
-          final isActive = option == state;
-          return Expanded(
-            child: PressScale(
-              onTap: () => onChanged(option),
-              child: Container(
-                padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
-                decoration: BoxDecoration(
-                  color: isActive ? tokens.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(tokens.radiusPill),
-                  boxShadow: isActive ? tokens.glowShadow : null,
-                ),
-                alignment: Alignment.center,
-                child: DesignText(
-                  label,
-                  style: DesignTextStyle.label,
-                  color: isActive ? tokens.textOnPrimary : tokens.textLow,
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
+    return DesignTabBar(
+      padding: EdgeInsets.zero,
+      index: activeIndex,
+      onChanged: (i) => onChanged(options[i].$1),
+      items: options.map((e) => DesignTabBarItem(label: e.$2)).toList(),
     );
   }
 }

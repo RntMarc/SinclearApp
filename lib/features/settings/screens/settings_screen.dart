@@ -1,4 +1,7 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +17,8 @@ import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_color_picker.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_segmented_switch.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
+import '../../../design/widgets/primitives/design_slider.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
@@ -90,13 +95,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     if (_loading) {
       return DesignSurface(
-        child: Center(child: CircularProgressIndicator(color: tokens.primary)),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
 
     if (_error != null || _user == null) {
       return DesignSurface(
-        child: RefreshIndicator(
+        child: DesignRefreshIndicator(
           onRefresh: _load,
           child: SingleChildScrollView(
             child: Center(
@@ -124,7 +129,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       body: DesignSurface(
-        child: RefreshIndicator(
+        child: DesignRefreshIndicator(
           onRefresh: _load,
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -465,7 +470,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ? SizedBox(
                                 width: 20,
                                 height: 20,
-                                child: CircularProgressIndicator(
+                                child: DesignSpinner(
                                   strokeWidth: 2,
                                   color: tokens.primary,
                                 ),
@@ -642,13 +647,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await ApiEnvironmentPreference.save(selected);
     if (!mounted) return;
     setState(() => _apiEnvironment = selected);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'API-Instanz geändert – bitte App neu starten, damit sie aktiv wird.',
-        ),
-      ),
-    );
+    showDesignToast(context, 'API-Instanz geändert – bitte App neu starten, damit sie aktiv wird.');
   }
 
   Future<void> _checkForUpdateManually() async {
@@ -760,48 +759,23 @@ class _SectionLabel extends StatelessWidget {
 class _ThemeModeSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTheme.of(context);
     final active = DesignScope.themeModeOf(context);
     final notifier = DesignScope.themeModeNotifierOf(context);
 
-    const modes = [
+    const modes = <(ThemeMode, String)>[
       (ThemeMode.dark, 'Dunkel'),
       (ThemeMode.light, 'Hell'),
       (ThemeMode.system, 'Sync'),
     ];
+    final activeIndex = modes
+        .indexWhere((e) => e.$1 == active)
+        .clamp(0, modes.length - 1);
 
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: tokens.surfaceVariant.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(tokens.radiusPill),
-        border: Border.all(color: tokens.border.withValues(alpha: 0.5)),
-      ),
-      child: Row(
-        children: modes.map((entry) {
-          final (mode, label) = entry;
-          final isActive = mode == active;
-          return Expanded(
-            child: PressScale(
-              onTap: () => notifier.value = mode,
-              child: Container(
-                padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
-                decoration: BoxDecoration(
-                  color: isActive ? tokens.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(tokens.radiusPill),
-                  boxShadow: isActive ? tokens.glowShadow : null,
-                ),
-                alignment: Alignment.center,
-                child: DesignText(
-                  label,
-                  style: DesignTextStyle.label,
-                  color: isActive ? tokens.textOnPrimary : tokens.textLow,
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
+    return DesignTabBar(
+      padding: EdgeInsets.zero,
+      index: activeIndex,
+      onChanged: (i) => notifier.value = modes[i].$1,
+      items: modes.map((e) => DesignTabBarItem(label: e.$2)).toList(),
     );
   }
 }
@@ -810,41 +784,16 @@ class _ThemeModeSelector extends StatelessWidget {
 class _GrainSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTheme.of(context);
     final notifier = DesignScope.grainNotifierOf(context);
     final grainOpacity = DesignScope.grainOpacityOf(context);
 
-    return Row(
-      children: [
-        Icon(
-          Icons.grain_rounded,
-          size: 20,
-          color: grainOpacity > 0 ? tokens.primary : tokens.textLow,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              activeTrackColor: tokens.primary,
-              thumbColor: tokens.primary,
-              overlayColor: tokens.primary.withValues(alpha: 0.15),
-            ),
-            child: Slider(
-              value: grainOpacity,
-              onChanged: (v) => notifier.value = v,
-            ),
-          ),
-        ),
-        const SizedBox(width: 4),
-        SizedBox(
-          width: 36,
-          child: DesignText(
-            grainOpacity > 0 ? '${(grainOpacity * 100).round()}%' : 'Aus',
-            style: DesignTextStyle.label,
-            color: grainOpacity > 0 ? tokens.textHigh : tokens.textLow,
-          ),
-        ),
-      ],
+    return DesignSlider(
+      label: 'Körnung (Grain)',
+      value: grainOpacity,
+      min: 0,
+      max: 1,
+      valueText: grainOpacity > 0 ? '${(grainOpacity * 100).round()}%' : 'Aus',
+      onChanged: (v) => notifier.value = v,
     );
   }
 }
@@ -854,7 +803,7 @@ class _AccentColorPicker extends StatelessWidget {
   const _AccentColorPicker();
 
   static const _presetColors = <Color>[
-    Color(0xFF0064EA), // Blue
+    DesignTokens.defaultCustomAccent, // Blue
     Color(0xFFE53935), // Red
     Color(0xFF43A047), // Green
     Color(0xFF8E24AA), // Purple
@@ -874,29 +823,33 @@ class _AccentColorPicker extends StatelessWidget {
     final notifier = DesignScope.customAccentNotifierOf(context);
     final current = DesignScope.customAccentOf(context);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            ..._presetColors.map((color) {
-              final isSelected = color.toARGB32() == current.toARGB32();
-              return GestureDetector(
-                onTap: () => notifier.value = color,
+    return Wrap(
+      spacing: tokens.spaceSm,
+      runSpacing: tokens.spaceSm,
+      children: <Widget>[
+        ..._presetColors.map((color) {
+          final isSelected = color.toARGB32() == current.toARGB32();
+          final checkColor = DesignTokens.contrastForeground(color);
+          return PressScale(
+            onTap: () => notifier.value = color,
+            borderRadius: BorderRadius.circular(tokens.radiusPill),
+            semanticLabel: 'Akzentfarbe auswählen',
+            semanticSelected: isSelected,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
                 child: Container(
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
                     color: color,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isSelected ? tokens.textHigh : Colors.transparent,
-                      width: 2.5,
-                    ),
+                    border: isSelected
+                        ? Border.all(color: tokens.textHigh, width: 2.5)
+                        : null,
                     boxShadow: isSelected
-                        ? [
+                        ? <BoxShadow>[
                             BoxShadow(
                               color: color.withValues(alpha: 0.5),
                               blurRadius: 8,
@@ -905,14 +858,14 @@ class _AccentColorPicker extends StatelessWidget {
                         : null,
                   ),
                   child: isSelected
-                      ? const Icon(Icons.check, color: Colors.white, size: 18)
+                      ? Icon(Icons.check, color: checkColor, size: 18)
                       : null,
                 ),
-              );
-            }),
-            const _CustomPickerTile(),
-          ],
-        ),
+              ),
+            ),
+          );
+        }),
+        const _CustomPickerTile(),
       ],
     );
   }
@@ -922,46 +875,42 @@ class _AccentColorPicker extends StatelessWidget {
 class _CustomPickerTile extends StatelessWidget {
   const _CustomPickerTile();
 
-  static const _hueGradient = LinearGradient(
-    colors: [
-      Color(0xFFFF0000),
-      Color(0xFFFFFF00),
-      Color(0xFF00FF00),
-      Color(0xFF00FFFF),
-      Color(0xFF0000FF),
-      Color(0xFFFF00FF),
-      Color(0xFFFF0000),
-    ],
-    begin: Alignment.centerLeft,
-    end: Alignment.centerRight,
-  );
-
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final notifier = DesignScope.customAccentNotifierOf(context);
 
-    return GestureDetector(
+    return PressScale(
       onTap: () => showDesignSheet<void>(
         context: context,
         child: _CustomColorSheet(notifier: notifier),
       ),
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: _hueGradient,
-          border: Border.all(
-            color: tokens.textLow.withValues(alpha: 0.4),
-            width: 1.5,
+      borderRadius: BorderRadius.circular(tokens.radiusPill),
+      semanticLabel: 'Eigene Farbe wählen',
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Center(
+          child: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: DesignColorPicker.hueGradient,
+              border: Border.all(
+                color: tokens.textLow.withValues(alpha: 0.4),
+                width: 1.5,
+              ),
+            ),
+            child: Icon(
+              Icons.add_rounded,
+              color: tokens.mediaForeground,
+              size: 20,
+              shadows: <Shadow>[
+                Shadow(color: tokens.mediaScrim, blurRadius: 3),
+              ],
+            ),
           ),
-        ),
-        child: const Icon(
-          Icons.add_rounded,
-          color: Colors.white,
-          size: 20,
-          shadows: [Shadow(color: Colors.black45, blurRadius: 3)],
         ),
       ),
     );
@@ -981,15 +930,15 @@ class _CustomColorSheet extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+      children: <Widget>[
         const DesignText('Eigene Farbe', style: DesignTextStyle.subtitle),
-        const SizedBox(height: 4),
+        SizedBox(height: tokens.spaceXs),
         DesignText(
           'Stelle den Farbton, die Sättigung und die Helligkeit ein.',
           style: DesignTextStyle.body,
           color: tokens.textLow,
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: tokens.spaceLg),
         DesignColorPicker(
           initialColor: notifier.value,
           onChanged: (color) => notifier.value = color,

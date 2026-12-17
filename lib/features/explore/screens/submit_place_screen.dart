@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../../design/widgets/composite/design_toast.dart';
 import 'dart:developer' as developer;
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
@@ -164,40 +165,24 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
       _mapController.move(latLng, 15);
     } on LocationServicesOffException {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Standortdienste sind deaktiviert.'),
-        ),
-      );
+      showDesignToast(context, 'Standortdienste sind deaktiviert.');
     } on LocationPermissionDeniedForeverException {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Standortzugriff wurde dauerhaft verweigert. '
-            'Bitte in den App-Einstellungen aktivieren.',
-          ),
-          action: SnackBarAction(
-            label: 'Einstellungen',
-            onPressed: Geolocator.openAppSettings,
-          ),
-        ),
+      showDesignToast(
+        context,
+        'Standortzugriff wurde dauerhaft verweigert. '
+        'Bitte in den App-Einstellungen aktivieren.',
+        tone: DesignToastTone.warning,
+        actionLabel: 'Einstellungen',
+        onAction: Geolocator.openAppSettings,
       );
     } on LocationPermissionDeniedException {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Standortzugriff wurde verweigert.'),
-        ),
-      );
+      showDesignToast(context, 'Standortzugriff wurde verweigert.');
     } catch (e, st) {
       developer.log('Failed to get location', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Standort konnte nicht ermittelt werden.'),
-        ),
-      );
+      showDesignToast(context, 'Standort konnte nicht ermittelt werden.');
     }
   }
 
@@ -293,15 +278,9 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
       }
 
       debugPrint('[submit] Showing success snackbar');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isEditing
+      showDesignToast(context, _isEditing
                 ? 'Einreichung aktualisiert.'
-                : 'Ort eingereicht. Ein Admin prueft deine Meldung.',
-          ),
-        ),
-      );
+                : 'Ort eingereicht. Ein Admin prueft deine Meldung.');
 
       debugPrint('[submit] Popping route');
       context.pop();

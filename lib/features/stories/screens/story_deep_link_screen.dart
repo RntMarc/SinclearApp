@@ -8,6 +8,10 @@ import '../../../core/image/image_provider_helper.dart';
 import '../models/stories_models.dart';
 import '../services/stories_service.dart';
 import '../widgets/story_page.dart';
+import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/widgets/primitives/design_button.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../widgets/story_viewer.dart';
 
 /// Öffnet den Story-Viewer für eine bestimmte Story-ID, wie sie aus
@@ -200,27 +204,43 @@ class _StoryDeepLinkScreenState extends State<StoryDeepLinkScreen> {
       );
     }
 
+    final tokens = DesignTheme.of(context);
     if (_loading) {
-      return const Scaffold(
-        backgroundColor: Colors.black,
-        body: Center(child: CircularProgressIndicator(color: Colors.white)),
+      return Scaffold(
+        backgroundColor: tokens.mediaBackdrop,
+        body: Center(
+          child: DesignSpinner(color: tokens.mediaForeground),
+        ),
       );
     }
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: tokens.mediaBackdrop,
       body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, color: Colors.white54, size: 48),
-            const SizedBox(height: 16),
-            Text(
-              _error ?? 'Unbekannter Fehler',
-              style: const TextStyle(color: Colors.white70, fontSize: 16),
-            ),
-            const SizedBox(height: 24),
-            TextButton(onPressed: _goHome, child: const Text('Zum Dashboard')),
-          ],
+        child: Padding(
+          padding: EdgeInsets.all(tokens.spaceXl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                Icons.error_outline,
+                color: tokens.mediaForegroundMuted,
+                size: 48,
+              ),
+              SizedBox(height: tokens.spaceLg),
+              DesignText(
+                _error ?? 'Unbekannter Fehler',
+                style: DesignTextStyle.body,
+                color: tokens.mediaForeground,
+                textAlign: TextAlign.center,
+              ),
+              SizedBox(height: tokens.spaceXl),
+              DesignButton(
+                label: 'Zum Dashboard',
+                variant: DesignButtonVariant.outlined,
+                onPressed: _goHome,
+              ),
+            ],
+          ),
         ),
       ),
     );

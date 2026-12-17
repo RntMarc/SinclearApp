@@ -1,4 +1,7 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
 import 'package:latlong2/latlong.dart';
@@ -9,6 +12,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/url_helper.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_map_card.dart';
@@ -155,11 +159,11 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
   Widget _buildBody() {
     final tokens = DesignTheme.of(context);
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (_error != null) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
           child: Center(
@@ -191,7 +195,7 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
 
     final hasCoords = event.latitude != null && event.longitude != null;
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: SingleChildScrollView(
         padding: EdgeInsets.all(tokens.spaceLg),
@@ -591,15 +595,11 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
       if (mounted) await _load();
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(travelErrorMessage(e))));
+      showDesignToast(context, travelErrorMessage(e));
     } catch (e, st) {
       developer.log('Conversion failed', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Aktion fehlgeschlagen.')));
+      showDesignToast(context, 'Aktion fehlgeschlagen.');
     }
   }
 
@@ -700,15 +700,11 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
       }
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(travelErrorMessage(e))));
+      showDesignToast(context, travelErrorMessage(e));
     } catch (e, st) {
       developer.log('Failed to delete event', error: e, stackTrace: st);
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Fehler beim Löschen.')));
+      showDesignToast(context, 'Fehler beim Löschen.');
     }
   }
 
@@ -722,20 +718,18 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
       final showFab = _currentTabIndex == 0 && event.hastickets == '1';
       return Column(
         children: [
-          TabBar(
-            controller: _tabController,
-            indicatorColor: DesignTheme.of(context).primary,
-            labelColor: DesignTheme.of(context).textHigh,
-            unselectedLabelColor: DesignTheme.of(context).textLow,
-            labelStyle: DesignTheme.of(
-              context,
-            ).bodyStyle(DesignTheme.of(context).textHigh),
-            unselectedLabelStyle: DesignTheme.of(
-              context,
-            ).labelStyle(DesignTheme.of(context).textLow),
-            tabs: const [
-              Tab(text: 'Übersicht'),
-              Tab(text: 'Chat'),
+          DesignTabBar(
+            index: _currentTabIndex,
+            onChanged: (i) => _tabController?.animateTo(i),
+            items: const <DesignTabBarItem>[
+              DesignTabBarItem(
+                icon: Icons.info_outline_rounded,
+                label: 'Übersicht',
+              ),
+              DesignTabBarItem(
+                icon: Icons.chat_bubble_outline_rounded,
+                label: 'Chat',
+              ),
             ],
           ),
           Expanded(

@@ -1,6 +1,7 @@
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
@@ -98,7 +99,7 @@ class _PollResultsScreenState extends State<PollResultsScreen> {
 
   Widget _buildBody(DesignTokens tokens) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
     if (_error != null) {
       return Center(

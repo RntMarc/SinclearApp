@@ -1,4 +1,7 @@
 import 'dart:convert';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -95,9 +98,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Stimme konnte nicht abgegeben werden: $e')),
-        );
+        showDesignToast(context, 'Stimme konnte nicht abgegeben werden: $e');
       }
     }
   }
@@ -111,9 +112,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Löschen fehlgeschlagen: $e')));
+        showDesignToast(context, 'Löschen fehlgeschlagen: $e');
       }
     }
   }
@@ -145,9 +144,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       setState(() => _suggestions = [created, ..._suggestions]);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Vorschlag konnte nicht erstellt werden: $e')),
-        );
+        showDesignToast(context, 'Vorschlag konnte nicht erstellt werden: $e');
       }
     } finally {
       if (mounted) setState(() => _creating = false);
@@ -167,14 +164,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       if (!mounted) return;
       _bugText.clear();
       setState(() => _screenshotBytes = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Fehlerbericht gesendet. Danke!')),
-      );
+      showDesignToast(context, 'Fehlerbericht gesendet. Danke!');
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Fehlerbericht fehlgeschlagen: $e')),
-        );
+        showDesignToast(context, 'Fehlerbericht fehlgeschlagen: $e');
       }
     } finally {
       if (mounted) setState(() => _sendingBug = false);
@@ -225,10 +218,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   Widget _buildBody(String currentUserId, bool isAdmin) {
     final tokens = DesignTheme.of(context);
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: DesignSpinner());
     }
     if (_error != null) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
           child: Center(
@@ -260,7 +253,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
     return Stack(
       children: [
-        RefreshIndicator(
+        DesignRefreshIndicator(
           onRefresh: _load,
           child: SingleChildScrollView(
             child: Column(
@@ -450,7 +443,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                     ? SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(
+                        child: DesignSpinner(
                           strokeWidth: 2,
                           color: tokens.primary,
                         ),

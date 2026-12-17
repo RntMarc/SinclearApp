@@ -1,6 +1,9 @@
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -115,9 +118,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
 
   void _showError() {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Spiel konnte nicht gestartet werden.')),
-    );
+    showDesignToast(context, 'Spiel konnte nicht gestartet werden.');
   }
 
   @override
@@ -126,13 +127,13 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
 
     if (_loading) {
       return DesignSurface(
-        child: Center(child: CircularProgressIndicator(color: tokens.primary)),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
 
     if (_error != null) {
       return DesignSurface(
-        child: RefreshIndicator(
+        child: DesignRefreshIndicator(
           onRefresh: _load,
           child: ListView(
             children: <Widget>[
@@ -159,7 +160,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
     }
 
     return DesignSurface(
-      child: RefreshIndicator(
+      child: DesignRefreshIndicator(
         onRefresh: _load,
         child: ListView(
           padding: EdgeInsets.only(bottom: tokens.spaceXl),

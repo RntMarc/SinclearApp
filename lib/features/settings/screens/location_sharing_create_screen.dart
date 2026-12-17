@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
@@ -96,9 +98,7 @@ class _LocationSharingCreateScreenState
     } catch (e) {
       if (!mounted) return;
       setState(() => _creating = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Session konnte nicht erstellt werden.')),
-      );
+      showDesignToast(context, 'Session konnte nicht erstellt werden.');
     }
   }
 
@@ -219,9 +219,7 @@ class _LocationSharingCreateScreenState
   Future<void> _copy(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Kopiert')));
+    showDesignToast(context, 'Kopiert');
   }
 
   @override
@@ -327,7 +325,7 @@ class _LocationSharingCreateScreenState
     if (_loadingContacts) {
       return Padding(
         padding: EdgeInsets.all(tokens.spaceXl),
-        child: Center(child: CircularProgressIndicator(color: tokens.primary)),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
     if (_loadError != null) {

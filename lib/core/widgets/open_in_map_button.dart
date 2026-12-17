@@ -50,7 +50,7 @@ class OpenInMapButton extends StatelessWidget {
                   ),
                   child: Icon(
                     Icons.open_in_new_rounded,
-                    color: tokens.textOnPrimary,
+                    color: tokens.onPrimary,
                     size: 20,
                   ),
                 ),

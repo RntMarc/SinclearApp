@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 
 import '../../../core/widgets/time_zone_picker.dart';
 import '../../../design/theme/design_theme.dart';
@@ -115,9 +116,7 @@ class _TravelTimingFieldsState extends State<TravelTimingFields> {
   void _onEndChanged(DateTime value) {
     final start = _allDay ? _startDate : _startAt;
     if (start != null && value.isBefore(start)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ende darf nicht vor dem Beginn liegen.')),
-      );
+      showDesignToast(context, 'Ende darf nicht vor dem Beginn liegen.');
       return;
     }
     setState(() {

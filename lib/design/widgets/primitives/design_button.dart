@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'dart:math' as math;
+import 'package:flutter/widgets.dart';
 import '../../theme/design_theme.dart';
 import '../foundation/design_text.dart';
+import 'design_spinner.dart';
 import 'press_scale.dart';
 
 /// Draws a repeating wave pattern, used as a decorative texture on the
@@ -21,11 +22,9 @@ class _WavePatternPainter extends CustomPainter {
     const wavelength = 22.0;
     for (var row = 0; row < 3; row++) {
       final baseY = size.height * (0.35 + row * 0.18);
-      final path = Path();
-      path.moveTo(0, baseY);
+      final path = Path()..moveTo(0, baseY);
       for (var x = 0; x <= size.width; x++) {
-        final y = baseY +
-            amplitude * math.sin(x / wavelength * 2 * 3.14159);
+        final y = baseY + amplitude * math.sin(x / wavelength * 2 * math.pi);
         path.lineTo(x.toDouble(), y);
       }
       canvas.drawPath(path, paint);
@@ -33,15 +32,15 @@ class _WavePatternPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _WavePatternPainter old) =>
-      old.color != color;
+  bool shouldRepaint(covariant _WavePatternPainter old) => old.color != color;
 }
 
 /// Visual variants for [DesignButton].
 enum DesignButtonVariant { filled, outlined, ghost, patterned, text }
 
-/// The catalog button. All variants inherit the same shape/layout from this
-/// single widget and only differ in how they read the [DesignTokens].
+/// The catalog button. All variants share shape, minimum touch-target size
+/// (44 px), states (`default`/`hover`/`focus`/`pressed`/`disabled`/`loading`),
+/// and [Semantics] from this single widget.
 class DesignButton extends StatelessWidget {
   const DesignButton({
     required this.label,
@@ -50,6 +49,7 @@ class DesignButton extends StatelessWidget {
     this.icon,
     this.loading = false,
     this.fullWidth = false,
+    this.semanticLabel,
     super.key,
   });
 
@@ -60,47 +60,47 @@ class DesignButton extends StatelessWidget {
   final bool loading;
   final bool fullWidth;
 
+  /// Optional screen-reader label overriding [label].
+  final String? semanticLabel;
+
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final radius = tokens.radiusPill;
+    final radius = BorderRadius.circular(tokens.radiusPill);
     final enabled = onPressed != null && !loading;
+    final foregroundColor = _foregroundColor(tokens, enabled);
 
     final contentPadding = variant == DesignButtonVariant.text
         ? EdgeInsets.symmetric(
-            horizontal: tokens.spaceXs,
-            vertical: tokens.spaceXs,
+            horizontal: tokens.spaceSm,
+            vertical: tokens.spaceSm,
           )
         : EdgeInsets.symmetric(
             horizontal: tokens.spaceLg,
-            vertical: tokens.spaceSm,
+            vertical: tokens.spaceMd,
           );
 
     final hasLeading = loading || icon != null;
 
     Widget buildLeading(Color color) => loading
-        ? SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: color,
-            ),
+        ? DesignSpinner(
+            size: 16,
+            strokeWidth: 2,
+            color: color,
+            semanticLabel: '$label wird geladen',
           )
-        : Icon(icon!, size: 16);
+        : Icon(icon!, size: 16, color: color);
 
-    Widget content = Container(
+    final inner = Padding(
       padding: contentPadding,
-      decoration: _decoration(tokens, enabled),
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           final isCompact =
               constraints.maxWidth.isFinite && constraints.maxWidth < 100;
-          final labelColor = _textColor(tokens);
           final labelWidget = DesignText(
             label,
             style: DesignTextStyle.label,
-            color: labelColor,
+            color: foregroundColor,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           );
@@ -109,7 +109,7 @@ class DesignButton extends StatelessWidget {
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                buildLeading(labelColor),
+                buildLeading(foregroundColor),
                 SizedBox(height: tokens.spaceXs),
                 labelWidget,
               ],
@@ -121,7 +121,7 @@ class DesignButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
               if (hasLeading) ...<Widget>[
-                buildLeading(labelColor),
+                buildLeading(foregroundColor),
                 SizedBox(width: tokens.spaceSm),
               ],
               Flexible(child: labelWidget),
@@ -131,32 +131,40 @@ class DesignButton extends StatelessWidget {
       ),
     );
 
-    if (variant == DesignButtonVariant.patterned) {
-      content = Stack(
-        children: <Widget>[
-          Positioned.fill(
-            child: IgnorePointer(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(radius),
-                child: CustomPaint(
-                  painter: _WavePatternPainter(
-                    tokens.accentA.withValues(alpha: 0.35),
+    Widget surface = Container(
+      constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+      decoration: _decoration(tokens, enabled),
+      alignment: Alignment.center,
+      child: variant == DesignButtonVariant.patterned
+          ? Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ClipRRect(
+                      borderRadius: radius,
+                      child: CustomPaint(
+                        painter: _WavePatternPainter(
+                          (enabled ? tokens.accentA : tokens.border).withValues(
+                            alpha: 0.35,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ),
-          content,
-        ],
-      );
-    }
+                inner,
+              ],
+            )
+          : inner,
+    );
 
     final button = PressScale(
       onTap: enabled ? onPressed : null,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: content,
-      ),
+      borderRadius: radius,
+      semanticLabel: semanticLabel ?? label,
+      semanticButton: true,
+      child: surface,
     );
 
     if (fullWidth) {
@@ -166,50 +174,42 @@ class DesignButton extends StatelessWidget {
   }
 
   BoxDecoration _decoration(DesignTokens tokens, bool enabled) {
-    switch (variant) {
-      case DesignButtonVariant.filled:
-        return BoxDecoration(
-          color: enabled ? tokens.primary : tokens.surfaceVariant,
-          borderRadius: BorderRadius.circular(tokens.radiusPill),
+    final radius = BorderRadius.circular(tokens.radiusPill);
+    return switch (variant) {
+      DesignButtonVariant.filled || DesignButtonVariant.patterned =>
+        BoxDecoration(
+          color: enabled ? tokens.primary : tokens.disabledBackground,
+          borderRadius: radius,
+          border: enabled
+              ? null
+              : Border.all(color: tokens.border.withValues(alpha: 0.6)),
           boxShadow: enabled ? tokens.glowShadow : null,
-        );
-      case DesignButtonVariant.patterned:
-        return BoxDecoration(
-          color: enabled ? tokens.primary : tokens.surfaceVariant,
-          borderRadius: BorderRadius.circular(tokens.radiusPill),
-          boxShadow: enabled ? tokens.glowShadow : null,
-        );
-      case DesignButtonVariant.outlined:
-        return BoxDecoration(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(tokens.radiusPill),
-          border: Border.all(color: tokens.primary, width: 1.5),
-        );
-      case DesignButtonVariant.ghost:
-        return BoxDecoration(
-          color: tokens.surfaceVariant.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(tokens.radiusPill),
-        );
-      case DesignButtonVariant.text:
-        return BoxDecoration(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(tokens.radiusPill),
-        );
-    }
+        ),
+      DesignButtonVariant.outlined => BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(
+          color: enabled ? tokens.primary : tokens.border,
+          width: 1.5,
+        ),
+      ),
+      DesignButtonVariant.ghost => BoxDecoration(
+        color: enabled
+            ? tokens.surfaceVariant.withValues(alpha: 0.6)
+            : tokens.disabledBackground.withValues(alpha: 0.4),
+        borderRadius: radius,
+      ),
+      DesignButtonVariant.text => BoxDecoration(borderRadius: radius),
+    };
   }
 
-  Color _textColor(DesignTokens tokens) {
-    if (!tokens.isDark && variant == DesignButtonVariant.outlined) {
-      return tokens.primary;
-    }
-    switch (variant) {
-      case DesignButtonVariant.filled:
-      case DesignButtonVariant.patterned:
-        return tokens.textOnPrimary;
-      case DesignButtonVariant.outlined:
-      case DesignButtonVariant.ghost:
-      case DesignButtonVariant.text:
-        return tokens.primary;
-    }
+  Color _foregroundColor(DesignTokens tokens, bool enabled) {
+    if (!enabled) return tokens.disabledForeground;
+    return switch (variant) {
+      DesignButtonVariant.filled ||
+      DesignButtonVariant.patterned => tokens.onPrimary,
+      DesignButtonVariant.outlined ||
+      DesignButtonVariant.ghost ||
+      DesignButtonVariant.text => tokens.primary,
+    };
   }
 }

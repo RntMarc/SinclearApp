@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
@@ -62,7 +63,7 @@ class MinecraftSessionsView extends StatelessWidget {
           tokens.spaceLg,
           tokens.spaceLg,
         ),
-        child: Center(child: CircularProgressIndicator(color: tokens.primary)),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
 

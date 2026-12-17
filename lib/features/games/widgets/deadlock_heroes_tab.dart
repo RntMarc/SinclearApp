@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_metric_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -612,13 +613,14 @@ class _DeadlockHeroDetailSheet extends StatelessWidget {
         onOpenMatchDetail != null &&
         match.matchId != null &&
         match.matchId!.isNotEmpty;
-    return InkWell(
+    return PressScale(
       onTap: canOpen
           ? () {
               Navigator.of(context).pop();
               onOpenMatchDetail!(match.matchId!);
             }
           : null,
+      borderRadius: BorderRadius.circular(tokens.radiusMd),
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
         child: Row(

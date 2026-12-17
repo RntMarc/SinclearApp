@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../../../design/widgets/composite/design_toast.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,8 @@ import '../../../core/image/image_compressor.dart';
 import '../../../core/image/image_provider_helper.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
@@ -137,9 +140,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       await AppScope.of(context).user.updateProfile(request);
       if (!mounted) return;
       Navigator.pop(context);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Profil gespeichert')));
+      showDesignToast(context, 'Profil gespeichert');
     } on ApiException catch (e) {
       if (kDebugMode) {
         debugPrint(
@@ -170,15 +171,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _savingSync = false;
       });
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Einstellung gespeichert')));
+      showDesignToast(context, 'Einstellung gespeichert');
     } catch (e) {
       if (!mounted) return;
       setState(() => _savingSync = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Fehler beim Speichern')));
+      showDesignToast(context, 'Fehler beim Speichern');
     }
   }
 
@@ -306,7 +303,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (_loading) {
       return DesignSurface(
         child: Center(
-          child: CircularProgressIndicator(color: tokens.primary),
+          child: DesignSpinner(color: tokens.primary),
         ),
       );
     }
@@ -358,7 +355,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             child: Icon(
                               Icons.camera_alt_rounded,
                               size: 20,
-                              color: tokens.textOnPrimary,
+                              color: tokens.onPrimary,
                             ),
                           ),
                         ),
@@ -387,21 +384,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               ? 'Automatisch bei jedem Login'
                               : 'Deaktiviert',
                           trailing: _savingSync
-                              ? SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: tokens.primary,
-                                  ),
+                              ? DesignSpinner(
+                                  size: 24,
+                                  strokeWidth: 2,
+                                  color: tokens.primary,
                                 )
-                              : Material(
-                                  type: MaterialType.transparency,
-                                  child: Switch(
-                                    value: _syncAvatarFromDiscord,
-                                    onChanged: (v) => _toggleDiscordSync(v),
-                                    activeThumbColor: tokens.primary,
-                                  ),
+                              : DesignSwitch(
+                                  value: _syncAvatarFromDiscord,
+                                  onChanged: (v) => _toggleDiscordSync(v),
+                                  semanticLabel:
+                                      'Discord-Profilbild synchronisieren',
                                 ),
                           onTap: _savingSync
                               ? null

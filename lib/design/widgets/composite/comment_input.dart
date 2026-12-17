@@ -1,7 +1,13 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart' show TextCapitalization;
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:flutter/widgets.dart';
 import '../../theme/design_theme.dart';
 import '../primitives/design_icon_button.dart';
+import '../primitives/design_spinner.dart';
+import '../primitives/design_text_field.dart';
 
+/// Shared comment composer built on [DesignTextField], [DesignIconButton], and
+/// [DesignSpinner] (used by Forum and Feedback).
 class CommentInput extends StatefulWidget {
   final String hintText;
   final bool autofocus;
@@ -30,7 +36,7 @@ class _CommentInputState extends State<CommentInput> {
     super.initState();
     if (widget.autofocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _focusNode.requestFocus();
+        if (mounted) _focusNode.requestFocus();
       });
     }
   }
@@ -59,61 +65,54 @@ class _CommentInputState extends State<CommentInput> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: tokens.surfaceVariant.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(tokens.radiusLg),
-      ),
-      padding: EdgeInsets.all(tokens.spaceMd),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Material(
-              type: MaterialType.transparency,
-              child: TextField(
-                controller: _controller,
-                focusNode: _focusNode,
-                textCapitalization: TextCapitalization.sentences,
-                maxLines: null,
-                style: tokens.bodyStyle(tokens.textHigh),
-                decoration: InputDecoration(
-                  hintText: widget.hintText,
-                  hintStyle: tokens.bodyStyle(tokens.textLow),
-                  border: InputBorder.none,
-                  isCollapsed: true,
-                ),
-                onSubmitted: (_) => _submit(),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: <Widget>[
+        Expanded(
+          child: DesignTextField(
+            controller: _controller,
+            focusNode: _focusNode,
+            hint: widget.hintText,
+            textCapitalization: TextCapitalization.sentences,
+            maxLines: null,
+            enabled: !_submitting,
+            onSubmitted: (_) => _submit(),
+          ),
+        ),
+        if (widget.onCancel != null) ...<Widget>[
+          SizedBox(width: tokens.spaceSm),
+          DesignIconButton(
+            icon: Icons.close_rounded,
+            semanticLabel: 'Antwort abbrechen',
+            onPressed: _submitting
+                ? null
+                : () {
+                    _controller.clear();
+                    widget.onCancel?.call();
+                  },
+          ),
+        ],
+        SizedBox(width: tokens.spaceSm),
+        if (_submitting)
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: DesignSpinner(
+                size: 20,
+                strokeWidth: 2,
+                color: tokens.primary,
               ),
             ),
+          )
+        else
+          DesignIconButton(
+            icon: Icons.send_rounded,
+            tinted: true,
+            semanticLabel: 'Kommentar senden',
+            onPressed: _submit,
           ),
-          if (widget.onCancel != null) ...[
-            SizedBox(width: tokens.spaceSm),
-            DesignIconButton(
-              icon: Icons.close_rounded,
-              onPressed: () {
-                _controller.clear();
-                widget.onCancel?.call();
-              },
-            ),
-          ],
-          SizedBox(width: tokens.spaceSm),
-          _submitting
-              ? SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: tokens.primary,
-                  ),
-                )
-              : DesignIconButton(
-                  icon: Icons.send_rounded,
-                  tinted: true,
-                  onPressed: _submit,
-                ),
-        ],
-      ),
+      ],
     );
   }
 }

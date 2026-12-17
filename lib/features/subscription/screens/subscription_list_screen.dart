@@ -1,4 +1,6 @@
 import 'dart:math';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -62,7 +64,7 @@ class _SubscriptionListScreenState extends State<SubscriptionListScreen> {
 
   Widget _buildBody(DesignTokens tokens) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: DesignSpinner());
     }
 
     if (_error != null) {
@@ -97,7 +99,7 @@ class _SubscriptionListScreenState extends State<SubscriptionListScreen> {
       );
     }
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: LayoutBuilder(
         builder: (context, constraints) {

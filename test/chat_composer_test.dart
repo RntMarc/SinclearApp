@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sinclear_beyond/design/design_variant.dart';
 import 'package:sinclear_beyond/design/theme/design_theme.dart';
 import 'package:sinclear_beyond/design/widgets/composite/design_chat_composer.dart';
+import 'package:sinclear_beyond/design/widgets/primitives/design_spinner.dart';
 
 Widget wrap(Widget child) {
   return DesignScope(
@@ -117,7 +118,7 @@ void main() {
 
     expect(fieldText(tester), 'Bearbeitet');
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(DesignSpinner), findsNothing);
   });
 
   testWidgets('während des Sendens ist ein zweiter Versand gesperrt', (
@@ -144,7 +145,7 @@ void main() {
     expect(calls, 1);
 
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(DesignSpinner), findsOneWidget);
     expect(find.byIcon(Icons.send_rounded), findsNothing);
 
     completer.complete(true);

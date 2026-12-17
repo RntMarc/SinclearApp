@@ -1,5 +1,7 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
@@ -224,7 +226,7 @@ class _EmbeddedForumViewState extends State<EmbeddedForumView> {
     final auth = AppScope.of(context).auth;
 
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (_error != null) {
@@ -255,7 +257,7 @@ class _EmbeddedForumViewState extends State<EmbeddedForumView> {
     return Column(
       children: [
         Expanded(
-          child: RefreshIndicator(
+          child: DesignRefreshIndicator(
             onRefresh: _refresh,
             child: SingleChildScrollView(
               controller: _scrollController,

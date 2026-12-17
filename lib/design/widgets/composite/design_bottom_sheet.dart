@@ -2,39 +2,43 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/design_theme.dart';
 import '../foundation/design_glass.dart';
 
-/// Spacer height used inside the sheet (kept here to avoid a magic number).
-const double _sheetSpacer = 12;
-
 /// Shows a design-conformant modal bottom sheet. The sheet surface uses the
-/// active design's glass or solid treatment.
+/// active design's glass or solid treatment, keeps safe bottom insets, and
+/// renders the standard drag handle and outer padding.
 Future<T?> showDesignSheet<T>({
   required BuildContext context,
   required Widget child,
   bool useGlass = true,
 }) {
   final tokens = DesignTheme.of(context);
-  final sheet = Container(
-    padding: EdgeInsets.fromLTRB(
-      tokens.spaceLg,
-      tokens.spaceMd,
-      tokens.spaceLg,
-      tokens.spaceXl,
-    ),
-    child: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: tokens.textLow.withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(2),
+  final topRadius = BorderRadius.vertical(
+    top: Radius.circular(tokens.radiusXl),
+  );
+  final sheet = SafeArea(
+    top: false,
+    child: Container(
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        tokens.spaceMd,
+        tokens.spaceLg,
+        tokens.spaceXl,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              width: 40,
+              height: tokens.spaceXs,
+              decoration: BoxDecoration(
+                color: tokens.textLow.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(tokens.radiusPill),
+              ),
             ),
-          ),
-          const SizedBox(height: _sheetSpacer),
-          child,
-        ],
+            SizedBox(height: tokens.spaceMd),
+            child,
+          ],
+        ),
       ),
     ),
   );
@@ -45,7 +49,7 @@ Future<T?> showDesignSheet<T>({
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (_) => DesignGlass(
-        radius: tokens.radiusXl,
+        borderRadius: topRadius,
         padding: EdgeInsets.zero,
         child: sheet,
       ),
@@ -58,9 +62,7 @@ Future<T?> showDesignSheet<T>({
     builder: (_) => Container(
       decoration: BoxDecoration(
         color: tokens.surface,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(tokens.radiusXl),
-        ),
+        borderRadius: topRadius,
         boxShadow: tokens.surfaceShadow,
       ),
       child: sheet,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,7 +81,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     return AdminScaffold(
       title: 'Admin',
       fallbackRoute: '/home',
-      child: RefreshIndicator(
+      child: DesignRefreshIndicator(
         onRefresh: _load,
         child: ValueListenableBuilder<AdminWorkCounts?>(
           valueListenable: admin.workCounts,

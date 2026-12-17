@@ -1,5 +1,7 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -10,7 +12,7 @@ import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_fab.dart';
 import '../../../design/widgets/primitives/design_card.dart';
-import '../../../design/widgets/primitives/design_card_chip_group.dart';
+import '../../../design/widgets/composite/design_card_chip_group.dart';
 import '../models/recipes_models.dart';
 import '../widgets/recipe_card.dart';
 
@@ -140,7 +142,7 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
             Padding(
               padding: EdgeInsets.all(DesignTheme.of(context).spaceLg),
               child: Center(
-                child: CircularProgressIndicator(
+                child: DesignSpinner(
                   color: DesignTheme.of(context).primary,
                 ),
               ),
@@ -208,7 +210,7 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
     return DesignSurface(
       child: Stack(
         children: [
-          RefreshIndicator(
+          DesignRefreshIndicator(
             onRefresh: _refresh,
             child: SingleChildScrollView(
               padding: EdgeInsets.only(bottom: tokens.spaceXxl),
@@ -252,7 +254,7 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
                     Padding(
                       padding: EdgeInsets.all(tokens.spaceLg),
                       child: Center(
-                        child: CircularProgressIndicator(color: tokens.primary),
+                        child: DesignSpinner(color: tokens.primary),
                       ),
                     )
                   else if (_recentError != null)
@@ -307,7 +309,7 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
                       Padding(
                         padding: EdgeInsets.all(tokens.spaceLg),
                         child: Center(
-                          child: CircularProgressIndicator(
+                          child: DesignSpinner(
                             color: tokens.primary,
                           ),
                         ),

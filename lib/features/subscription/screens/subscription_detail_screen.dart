@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -100,11 +103,11 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
 
   Widget _buildBody(DesignTokens tokens, Subscription sub) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: DesignSpinner());
     }
 
     if (_error != null) {
-      return RefreshIndicator(
+      return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
           child: Center(
@@ -134,7 +137,7 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
     final period =
         '${_formatDate(sub.billingPeriodStart)} – ${_formatDate(sub.billingPeriodEnd)}';
 
-    return RefreshIndicator(
+    return DesignRefreshIndicator(
       onRefresh: _load,
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
@@ -179,12 +182,7 @@ class _SubscriptionDetailScreenState extends State<SubscriptionDetailScreen> {
                 child: Column(
                   children: [
                     for (int i = 0; i < _participants.length; i++) ...[
-                      if (i > 0)
-                        Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: tokens.border.withValues(alpha: 0.3),
-                        ),
+                      if (i > 0) const DesignDivider(),
                       SubscriptionMemberRow(participant: _participants[i]),
                     ],
                   ],

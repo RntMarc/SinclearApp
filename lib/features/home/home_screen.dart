@@ -1,10 +1,12 @@
 import 'dart:async';
+import '../../design/widgets/composite/design_refresh_indicator.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/di/app_scope.dart';
 import '../../design/theme/design_theme.dart';
+import '../../design/widgets/primitives/design_divider.dart';
 import '../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../design/widgets/composite/design_tab_bar.dart';
 import '../../design/widgets/foundation/design_surface.dart';
@@ -117,7 +119,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTheme.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= _desktopSideBySideWidth;
@@ -129,12 +130,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       controller: AppScope.of(context).dashboard,
                       service: AppScope.of(context).stories,
                     ),
-                    Expanded(
+                    const Expanded(
                       child: Row(
                         children: [
-                          const Expanded(child: DashboardTab()),
-                          VerticalDivider(width: 1, color: tokens.divider),
-                          const Expanded(child: ChatTab()),
+                          Expanded(child: DashboardTab()),
+                          DesignDivider(axis: Axis.vertical),
+                          Expanded(child: ChatTab()),
                         ],
                       ),
                     ),
@@ -231,7 +232,7 @@ class DashboardTab extends StatelessWidget {
                           ? _desktopMaxWidth
                           : double.infinity,
                     ),
-                    child: RefreshIndicator(
+                    child: DesignRefreshIndicator(
                       onRefresh: controller.refreshAll,
                       child: _buildList(
                         context,

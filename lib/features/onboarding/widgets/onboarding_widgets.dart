@@ -232,7 +232,7 @@ class OnboardingProfilePage extends StatelessWidget {
                     child: Icon(
                       Icons.camera_alt_rounded,
                       size: 18,
-                      color: tokens.textOnPrimary,
+                      color: tokens.onPrimary,
                     ),
                   ),
                 ),

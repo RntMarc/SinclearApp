@@ -1,18 +1,18 @@
 import 'dart:typed_data';
-
-import 'package:material_ui/material_ui.dart';
-
-import '../../design/theme/design_theme.dart';
-import '../di/app_scope.dart';
-import '../image/image_provider_helper.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:flutter/widgets.dart';
+import '../../../core/image/image_provider_helper.dart';
+import '../../theme/design_theme.dart';
+import 'design_spinner.dart';
+import 'press_scale.dart';
 
 /// Ein Inhaltsbild, das bei schlechter Verbindung zunächst das von der API
 /// mitgelieferte Vorschaubild zeigt und auf Wunsch die volle Qualität nachlädt.
 ///
 /// Erkennt Vorschau-Quellen (`data:...;preview=1;hash=...;base64,...`) über
 /// [parseImageSource]. Ist [enableHd] aktiv, blendet es einen „HD laden“-Button
-/// ein, der die volle Qualität über `AppScope.media` nachlädt (lokal gecacht)
-/// und weich auf das Original umschaltet.
+/// ein, der die volle Qualität über [onLoadFullQuality] (bzw.
+/// [DesignScope.mediaLoaderOf]) nachlädt und auf das Original umschaltet.
 class DesignAdaptiveImage extends StatefulWidget {
   final String? source;
   final double? width;
@@ -21,6 +21,7 @@ class DesignAdaptiveImage extends StatefulWidget {
   final BorderRadius? borderRadius;
   final Widget? placeholder;
   final bool enableHd;
+  final DesignMediaLoader? onLoadFullQuality;
 
   const DesignAdaptiveImage({
     super.key,
@@ -31,6 +32,7 @@ class DesignAdaptiveImage extends StatefulWidget {
     this.borderRadius,
     this.placeholder,
     this.enableHd = true,
+    this.onLoadFullQuality,
   });
 
   @override
@@ -49,12 +51,12 @@ class _DesignAdaptiveImageState extends State<DesignAdaptiveImage> {
     }
   }
 
-  Future<void> _loadFull() async {
+  Future<void> _loadFull(DesignMediaLoader? loader) async {
     final hash = parseImageSource(widget.source).fullQualityHash;
-    if (hash == null || _loading) return;
+    if (hash == null || _loading || loader == null) return;
     setState(() => _loading = true);
     try {
-      final bytes = await AppScope.of(context).media.loadFullQuality(hash);
+      final bytes = await loader(hash);
       if (!mounted) return;
       setState(() => _fullBytes = bytes);
     } catch (_) {
@@ -68,6 +70,8 @@ class _DesignAdaptiveImageState extends State<DesignAdaptiveImage> {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final parsed = parseImageSource(widget.source);
+    final loader =
+        widget.onLoadFullQuality ?? DesignScope.mediaLoaderOf(context);
     final provider = _fullBytes != null
         ? MemoryImage(_fullBytes!)
         : resolveImageProvider(widget.source);
@@ -94,18 +98,18 @@ class _DesignAdaptiveImageState extends State<DesignAdaptiveImage> {
 
     if (!showHd) return image;
 
-    // `passthrough` gibt dem Bild die Constraints des Aufrufers unverändert
-    // weiter: In einer festen Box (z. B. Story-Vollbild) füllt es sie, bei
-    // losen Constraints (Karten) bleibt seine intrinsische Größe erhalten.
-    // Der Button ist positioniert, damit er keine tight Constraints erbt.
     return Stack(
       fit: StackFit.passthrough,
-      children: [
+      children: <Widget>[
         image,
         Positioned(
-          right: 8,
-          bottom: 8,
-          child: _HdButton(loading: _loading, onTap: _loadFull, tokens: tokens),
+          right: tokens.spaceSm,
+          bottom: tokens.spaceSm,
+          child: _HdButton(
+            loading: _loading,
+            onTap: () => _loadFull(loader),
+            tokens: tokens,
+          ),
         ),
       ],
     );
@@ -125,29 +129,29 @@ class _HdButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Volle Qualität laden',
-      child: GestureDetector(
-        onTap: loading ? null : onTap,
-        child: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.55),
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+    return PressScale(
+      onTap: loading ? null : onTap,
+      borderRadius: BorderRadius.circular(tokens.radiusPill),
+      semanticLabel: 'Volle Qualität laden',
+      semanticButton: true,
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        padding: EdgeInsets.all(tokens.spaceSm),
+        decoration: BoxDecoration(
+          color: tokens.mediaScrim,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: tokens.mediaForeground.withValues(alpha: 0.6),
           ),
-          child: loading
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Icon(Icons.hd_rounded, size: 20, color: Colors.white),
         ),
+        alignment: Alignment.center,
+        child: loading
+            ? DesignSpinner(
+                size: 18,
+                strokeWidth: 2,
+                color: tokens.mediaForeground,
+              )
+            : Icon(Icons.hd_rounded, size: 20, color: tokens.mediaForeground),
       ),
     );
   }

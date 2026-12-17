@@ -1,8 +1,13 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_picker_field.dart';
+import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -93,93 +98,58 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
 
     String? selectedTripId;
 
-    await showModalBottomSheet(
+    await showDesignSheet<void>(
       context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final tokens = DesignTheme.of(context);
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                tokens.spaceLg,
-                tokens.spaceLg,
-                tokens.spaceLg,
-                MediaQuery.of(context).padding.bottom + tokens.spaceLg,
+      child: StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final tokens = DesignTheme.of(sheetContext);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DesignText(
+                'Verbindung speichern',
+                style: DesignTextStyle.subtitle,
+                color: tokens.textHigh,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DesignText(
-                    'Verbindung speichern',
-                    style: DesignTextStyle.subtitle,
-                    color: tokens.textHigh,
-                  ),
-                  SizedBox(height: tokens.spaceMd),
-                  _buildResultSummary(result),
-                  SizedBox(height: tokens.spaceLg),
-                  if (trips.isNotEmpty) ...[
-                    DesignText(
-                      'Reise zuordnen (optional)',
-                      style: DesignTextStyle.body,
-                      color: tokens.textHigh,
+              SizedBox(height: tokens.spaceMd),
+              _buildResultSummary(result),
+              SizedBox(height: tokens.spaceLg),
+              if (trips.isNotEmpty) ...[
+                DesignPickerField(
+                  label: 'Reise zuordnen (optional)',
+                  hint: 'Keine Reise zuordnen',
+                  value: selectedTripId ?? '',
+                  items: [
+                    const DesignPickerItem(value: '', label: 'Keine Reise'),
+                    ...trips.map(
+                      (trip) =>
+                          DesignPickerItem(value: trip.id, label: trip.name),
                     ),
-                    SizedBox(height: tokens.spaceSm),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedTripId,
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(tokens.radiusMd),
-                        ),
-                        hintText: 'Keine Reise zuordnen',
-                      ),
-                      items: [
-                        DropdownMenuItem(
-                          value: null,
-                          child: DesignText(
-                            'Keine Reise',
-                            style: DesignTextStyle.body,
-                            color: tokens.textLow,
-                          ),
-                        ),
-                        ...trips.map(
-                          (trip) => DropdownMenuItem(
-                            value: trip.id,
-                            child: DesignText(
-                              trip.name,
-                              style: DesignTextStyle.body,
-                              color: tokens.textHigh,
-                            ),
-                          ),
-                        ),
-                      ],
-                      onChanged: (v) => setSheetState(() {
-                        selectedTripId = v;
-                      }),
-                    ),
-                    SizedBox(height: tokens.spaceLg),
                   ],
-                  SizedBox(
-                    width: double.infinity,
-                    child: DesignButton(
-                      label: _isSaving ? 'Speichern...' : 'Speichern',
-                      icon: Icons.bookmark_rounded,
-                      onPressed: _isSaving
-                          ? null
-                          : () => _saveFromSheet(
-                              sheetContext,
-                              result,
-                              selectedTripId,
-                            ),
-                    ),
-                  ),
-                ],
+                  onChanged: (v) => setSheetState(() {
+                    selectedTripId = v.isEmpty ? null : v;
+                  }),
+                ),
+                SizedBox(height: tokens.spaceLg),
+              ],
+              DesignButton(
+                label: _isSaving ? 'Speichern...' : 'Speichern',
+                icon: Icons.bookmark_rounded,
+                fullWidth: true,
+                loading: _isSaving,
+                onPressed: _isSaving
+                    ? null
+                    : () => _saveFromSheet(
+                        sheetContext,
+                        result,
+                        selectedTripId,
+                      ),
               ),
-            );
-          },
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -240,9 +210,7 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
 
     if (result.legs.isEmpty) {
       if (!sheetContext.mounted) return;
-      ScaffoldMessenger.of(sheetContext).showSnackBar(
-        const SnackBar(content: Text('Keine Fahrtabschnitte vorhanden')),
-      );
+      showDesignToast(sheetContext, 'Keine Fahrtabschnitte vorhanden');
       setState(() => _isSaving = false);
       return;
     }
@@ -277,9 +245,7 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
     } catch (e, st) {
       developer.log('Save journey failed', error: e, stackTrace: st);
       if (!sheetContext.mounted) return;
-      ScaffoldMessenger.of(
-        sheetContext,
-      ).showSnackBar(SnackBar(content: Text('Fehler beim Speichern: $e')));
+      showDesignToast(sheetContext, 'Fehler beim Speichern: $e');
       setState(() => _isSaving = false);
     }
   }
@@ -309,7 +275,7 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
 
   Widget _buildBody(DesignTokens tokens) {
     if (_loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (_error != null) {
@@ -414,19 +380,10 @@ class _ResultCard extends StatelessWidget {
           if (result.legs.isNotEmpty)
             Wrap(
               spacing: tokens.spaceXs,
+              runSpacing: tokens.spaceXs,
               children: result.legs.map((leg) {
-                return Chip(
-                  avatar: Icon(
-                    ptModeIcon(leg.mode),
-                    size: 16,
-                    color: tokens.primary,
-                  ),
-                  label: Text(
-                    leg.lineName ?? ptModeLabel(leg.mode),
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
+                return DesignChip(
+                  label: leg.lineName ?? ptModeLabel(leg.mode),
                 );
               }).toList(),
             ),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_activity_heatmap.dart';
@@ -72,7 +73,7 @@ class _MinecraftActivityCardState extends State<MinecraftActivityCard> {
                 SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(
+                  child: DesignSpinner(
                     strokeWidth: 2,
                     color: tokens.primary,
                   ),

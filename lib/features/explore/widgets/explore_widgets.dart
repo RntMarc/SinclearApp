@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
@@ -66,7 +67,7 @@ class ExploreSearchResults extends StatelessWidget {
             delegate: SliverChildBuilderDelegate((context, index) {
               if (index >= results.length) {
                 return Center(
-                  child: CircularProgressIndicator(color: tokens.primary),
+                  child: DesignSpinner(color: tokens.primary),
                 );
               }
               return PlaceCard(place: results[index]);
@@ -151,7 +152,7 @@ class ExploreSuggestionsList extends StatelessWidget {
     final tokens = DesignTheme.of(context);
 
     if (loading) {
-      return Center(child: CircularProgressIndicator(color: tokens.primary));
+      return Center(child: DesignSpinner(color: tokens.primary));
     }
 
     if (error != null) {
@@ -225,7 +226,7 @@ class ExploreSuggestionsList extends StatelessWidget {
                   Padding(
                     padding: EdgeInsets.all(tokens.spaceXl),
                     child: Center(
-                      child: CircularProgressIndicator(color: tokens.primary),
+                      child: DesignSpinner(color: tokens.primary),
                     ),
                   )
                 else if (newPlacesError != null)
@@ -309,7 +310,7 @@ class ExploreSuggestionsList extends StatelessWidget {
                     Padding(
                       padding: EdgeInsets.all(tokens.spaceXl),
                       child: Center(
-                        child: CircularProgressIndicator(color: tokens.primary),
+                        child: DesignSpinner(color: tokens.primary),
                       ),
                     )
                   else if (bookmarksError)

@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
@@ -63,9 +66,7 @@ class _LaMetricScreenState extends State<LaMetricScreen> {
   Future<void> _copy(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Kopiert')));
+    showDesignToast(context, 'Kopiert');
   }
 
   Future<void> _createOrReplace() async {
@@ -77,15 +78,11 @@ class _LaMetricScreenState extends State<LaMetricScreen> {
         _token = token;
         _busy = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('LaMetric-Token gespeichert')),
-      );
+      showDesignToast(context, 'LaMetric-Token gespeichert');
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Token konnte nicht gespeichert werden.')),
-      );
+      showDesignToast(context, 'Token konnte nicht gespeichert werden.');
     }
   }
 
@@ -142,9 +139,7 @@ class _LaMetricScreenState extends State<LaMetricScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Token konnte nicht widerrufen werden.')),
-      );
+      showDesignToast(context, 'Token konnte nicht widerrufen werden.');
     }
   }
 
@@ -163,7 +158,7 @@ class _LaMetricScreenState extends State<LaMetricScreen> {
             title: 'LaMetric Time',
           ),
           Expanded(
-            child: RefreshIndicator(
+            child: DesignRefreshIndicator(
               onRefresh: _load,
               child: SingleChildScrollView(
                 padding: EdgeInsets.symmetric(vertical: tokens.spaceMd),
@@ -256,7 +251,7 @@ class _LaMetricScreenState extends State<LaMetricScreen> {
     if (_loading) {
       return Padding(
         padding: EdgeInsets.all(tokens.spaceXl),
-        child: Center(child: CircularProgressIndicator(color: tokens.primary)),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
 

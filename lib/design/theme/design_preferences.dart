@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../design_variant.dart';
+import '../tokens/design_tokens.dart';
 
 /// Persists local device preferences (Android & Web via
 /// `shared_preferences`). These are intentionally not stored in the user
@@ -83,7 +84,7 @@ class DesignPreferences {
   static Future<Color> loadCustomAccent() async {
     final prefs = await SharedPreferences.getInstance();
     final value = prefs.getInt(_customAccentKey);
-    return value != null ? Color(value) : const Color(0xFF0064EA);
+    return value != null ? Color(value) : DesignTokens.defaultCustomAccent;
   }
 
   /// Persists the custom accent color. Errors are swallowed so a failing

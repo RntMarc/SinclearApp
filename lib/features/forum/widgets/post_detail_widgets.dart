@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/utils/date_utils.dart' as app_date;
 import '../../../core/utils/spotify_helper.dart';
@@ -316,7 +317,7 @@ class PostCommentsCard extends StatelessWidget {
             ),
           if (commentsLoading) ...[
             SizedBox(height: tokens.spaceMd),
-            Center(child: CircularProgressIndicator(color: tokens.primary)),
+            Center(child: DesignSpinner(color: tokens.primary)),
           ] else if (comments.isEmpty) ...[
             SizedBox(height: tokens.spaceLg),
             Center(

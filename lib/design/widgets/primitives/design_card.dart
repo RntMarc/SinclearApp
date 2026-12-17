@@ -22,6 +22,7 @@ class DesignCard extends StatelessWidget {
     this.useGlass,
     this.spacing,
     this.pulseColor,
+    this.semanticLabel,
     super.key,
   }) : children = null,
        _isList = false;
@@ -38,6 +39,7 @@ class DesignCard extends StatelessWidget {
     this.onTap,
     this.useGlass,
     this.pulseColor,
+    this.semanticLabel,
     super.key,
   }) : child = null,
        padding = null,
@@ -67,6 +69,9 @@ class DesignCard extends StatelessWidget {
   /// Kante (z. B. zur Kennzeichnung ungelesener Inhalte). Funktioniert in
   /// Solid- und Glass-Modus, da der Glow außen um die Karte liegt.
   final Color? pulseColor;
+
+  /// Optional screen-reader label when the card is tappable.
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -125,7 +130,12 @@ class DesignCard extends StatelessWidget {
     }
 
     if (onTap != null) {
-      result = PressScale(onTap: onTap, child: result);
+      result = PressScale(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(tokens.radiusLg),
+        semanticLabel: semanticLabel,
+        child: result,
+      );
     }
 
     final effectiveMargin =

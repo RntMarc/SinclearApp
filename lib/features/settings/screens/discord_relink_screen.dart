@@ -1,5 +1,7 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/di/app_scope.dart';
@@ -110,9 +112,7 @@ class _DiscordRelinkScreenState extends State<DiscordRelinkScreen> {
       await AppScope.of(context).user.discordRelinkVerify(code);
       if (!mounted) return;
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Discord-Verknüpfung aktualisiert')),
-      );
+      showDesignToast(context, 'Discord-Verknüpfung aktualisiert');
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -137,7 +137,7 @@ class _DiscordRelinkScreenState extends State<DiscordRelinkScreen> {
     if (_loading) {
       return DesignSurface(
         child: Center(
-          child: CircularProgressIndicator(color: tokens.primary),
+          child: DesignSpinner(color: tokens.primary),
         ),
       );
     }
