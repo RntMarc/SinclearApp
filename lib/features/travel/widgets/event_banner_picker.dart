@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'cropper_loader.dart';
+
 /// Ob das Banner-Bild (3.5:1, ≤500KB/2000px) auf dieser Plattform gewählt
 /// werden kann — eine Crop-UI existiert nur auf Android/iOS/Web.
 bool get eventBannerSupported =>
@@ -20,6 +22,9 @@ Future<String?> pickEventBanner(BuildContext context) async {
     maxWidth: 3000,
   );
   if (picked == null) return null;
+  if (kIsWeb) {
+    await ensureCropperLoaded();
+  }
   if (!context.mounted) return null;
 
   final cropped = await ImageCropper().cropImage(
@@ -31,9 +36,15 @@ Future<String?> pickEventBanner(BuildContext context) async {
     uiSettings: [
       if (kIsWeb) WebUiSettings(context: context),
       if (defaultTargetPlatform == TargetPlatform.android)
-        AndroidUiSettings(toolbarTitle: 'Banner zuschneiden', lockAspectRatio: true),
+        AndroidUiSettings(
+          toolbarTitle: 'Banner zuschneiden',
+          lockAspectRatio: true,
+        ),
       if (defaultTargetPlatform == TargetPlatform.iOS)
-        IOSUiSettings(title: 'Banner zuschneiden', aspectRatioLockEnabled: true),
+        IOSUiSettings(
+          title: 'Banner zuschneiden',
+          aspectRatioLockEnabled: true,
+        ),
     ],
   );
   if (cropped == null) return null;

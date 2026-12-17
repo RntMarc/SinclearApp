@@ -117,25 +117,43 @@ Future<void> _bootstrap() async {
   }
 
   await initializeDateFormatting('de');
-  // Nur die öffentliche Client-Konfiguration wird ausgeliefert. Die lokale
-  // `.env` mit Deploy-Zugangsdaten bleibt ausschließlich bei `deploy.py` und
-  // darf niemals als Asset im App- oder Web-Build landen.
-  await dotenv.load(fileName: 'assets/env');
 
-  // `--dart-define=API_BASE_URL=…` hat Vorrang (Preview-Deploy). So lässt sich
-  // eine Umgebung beim Build setzen, ohne Secrets in den Build zu schreiben.
+  // `--dart-define=...` liefert Build-Metadaten ohne zusätzlichen Asset-/HTTP-
+  // Roundtrip beim Web-Kaltstart. Fehlt ein Wert (z. B. `flutter run --debug`),
+  // wird wie gewohnt `assets/env` bzw. `PackageInfo` als Fallback geladen.
   const definedBaseUrl = String.fromEnvironment('API_BASE_URL');
-  final configuredReleaseUrl = dotenv.env['API_BASE_URL'];
+  const definedPreviewUrl = String.fromEnvironment('PREVIEW_API_BASE_URL');
+  const definedAppId = String.fromEnvironment('APP_ID');
+  const definedAppVersion = String.fromEnvironment('APP_VERSION');
+  const definedBuildNumber = String.fromEnvironment('APP_BUILD_NUMBER');
+
+  final needsDotenv =
+      definedBaseUrl.isEmpty ||
+      definedAppId.isEmpty ||
+      (apiEnvironmentSwitchEnabled && definedPreviewUrl.isEmpty);
+  if (needsDotenv) {
+    // Nur die öffentliche Client-Konfiguration wird ausgeliefert. Die lokale
+    // `.env` mit Deploy-Zugangsdaten bleibt ausschließlich bei `deploy.py` und
+    // darf niemals als Asset im App- oder Web-Build landen.
+    await dotenv.load(fileName: 'assets/env');
+  }
+
+  final configuredReleaseUrl = dotenv.isInitialized
+      ? dotenv.env['API_BASE_URL']
+      : null;
   final releaseUrl = definedBaseUrl.isNotEmpty
       ? definedBaseUrl
       : (configuredReleaseUrl != null && configuredReleaseUrl.isNotEmpty
             ? configuredReleaseUrl
             : 'http://localhost:8000/api/v2');
-  final configuredPreviewUrl = dotenv.env['PREVIEW_API_BASE_URL'];
-  final previewUrl =
-      configuredPreviewUrl != null && configuredPreviewUrl.isNotEmpty
-      ? configuredPreviewUrl
-      : releaseUrl;
+  final configuredPreviewUrl = dotenv.isInitialized
+      ? dotenv.env['PREVIEW_API_BASE_URL']
+      : null;
+  final previewUrl = definedPreviewUrl.isNotEmpty
+      ? definedPreviewUrl
+      : (configuredPreviewUrl != null && configuredPreviewUrl.isNotEmpty
+            ? configuredPreviewUrl
+            : releaseUrl);
   final apiEnvironment = apiEnvironmentSwitchEnabled
       ? await ApiEnvironmentPreference.load()
       : ApiEnvironment.release;
@@ -145,17 +163,32 @@ Future<void> _bootstrap() async {
     previewUrl: previewUrl,
     allowSelection: apiEnvironmentSwitchEnabled,
   );
-  final configuredAppId = dotenv.env['APP_ID'];
-  final appId = configuredAppId != null && configuredAppId.isNotEmpty
-      ? configuredAppId
-      : 'de.example.beyond';
+  final configuredAppId = dotenv.isInitialized ? dotenv.env['APP_ID'] : null;
+  final appId = definedAppId.isNotEmpty
+      ? definedAppId
+      : (configuredAppId != null && configuredAppId.isNotEmpty
+            ? configuredAppId
+            : 'de.example.beyond');
   final apiUri = Uri.tryParse(baseUrl);
   final appBaseUrl = apiUri != null
       ? '${apiUri.scheme}://${apiUri.host}'
       : 'http://localhost:8000';
 
-  final packageInfo = await PackageInfo.fromPlatform();
-  OsmConfig.init(appId: appId, version: 'v${packageInfo.version}');
+  final String appVersion;
+  final String appBuildNumber;
+  if (definedAppVersion.isNotEmpty && definedBuildNumber.isNotEmpty) {
+    appVersion = definedAppVersion;
+    appBuildNumber = definedBuildNumber;
+  } else {
+    final packageInfo = await PackageInfo.fromPlatform();
+    appVersion = definedAppVersion.isNotEmpty
+        ? definedAppVersion
+        : packageInfo.version;
+    appBuildNumber = definedBuildNumber.isNotEmpty
+        ? definedBuildNumber
+        : packageInfo.buildNumber;
+  }
+  OsmConfig.init(appId: appId, version: 'v$appVersion');
 
   final prefs = await SharedPreferences.getInstance();
   await prefs.setString('api_base_url', baseUrl);
@@ -170,7 +203,7 @@ Future<void> _bootstrap() async {
   final api = ApiClient(baseUrl: baseUrl, networkQuality: networkQuality);
   final storage = TokenStorage();
   final auth = AuthService(api: api, storage: storage);
-  await auth.init();
+  await auth.init(deferNetworkVerification: kIsWeb);
   final adminSession = AdminSessionService(api: api, auth: auth);
   final admin = AdminService(api: api, auth: auth);
   final announcements = AnnouncementService(api: api, auth: auth);
@@ -178,7 +211,8 @@ Future<void> _bootstrap() async {
   // Lädt volle Bildqualität für Vorschaubild-Hashes nach (lokal gecacht).
   final media = MediaService(api: api, auth: auth);
 
-  // Nach auth.init(): Zeitzonen-Datenbank laden und Geraetezeitzone lesen.
+  // Zeitzonen-Datenbank + gecachte Präferenz laden; API-Sync läuft auf Web
+  // nicht-blockierend im Hintergrund.
   final timeZones = TimeZoneService();
   await timeZones.init();
 
@@ -187,7 +221,7 @@ Future<void> _bootstrap() async {
   final planning = TravelPlanningService(api: api, auth: auth);
   final publicTransport = PublicTransportService(api: api, auth: auth);
   final user = UserService(api: api, auth: auth);
-  if (auth.isLoggedIn) {
+  Future<void> syncTimezonePreference() async {
     try {
       final userPrefs = await user.getPreferences();
       timeZones.setPreference(userPrefs.timezone);
@@ -198,6 +232,14 @@ Future<void> _bootstrap() async {
         stackTrace: st,
         name: 'bootstrap',
       );
+    }
+  }
+
+  if (auth.isLoggedIn) {
+    if (kIsWeb) {
+      unawaited(syncTimezonePreference());
+    } else {
+      await syncTimezonePreference();
     }
   }
   final calendar = CalendarService(api: api, auth: auth, timeZones: timeZones);
@@ -249,18 +291,22 @@ Future<void> _bootstrap() async {
   );
   final webPush = WebPushService(api: api);
   final androidUpdate = AndroidUpdateService(baseUrl: baseUrl);
-  final webUpdate = WebUpdateService(
-    currentBuildNumber: packageInfo.buildNumber,
-  );
+  final webUpdate = WebUpdateService(currentBuildNumber: appBuildNumber);
   if (kIsWeb) {
-    webUpdate.init();
+    unawaited(webUpdate.init());
   }
 
-  final initialNotificationMethod = await NotificationPreference.load();
-  final initialMapApp = await MapAppPreference.load();
-  final initialMinecraftLanguage = await MinecraftLanguagePreference.load();
-  final initialMinecraftHiddenAdvancements =
-      await MinecraftHiddenAdvancementsPreference.load();
+  final (
+    initialNotificationMethod,
+    initialMapApp,
+    initialMinecraftLanguage,
+    initialMinecraftHiddenAdvancements,
+  ) = await (
+    NotificationPreference.load(),
+    MapAppPreference.load(),
+    MinecraftLanguagePreference.load(),
+    MinecraftHiddenAdvancementsPreference.load(),
+  ).wait;
 
   if (!kIsWeb) {
     // Handler VOR der Router-Erstellung registrieren: Ein Cold-Start-Tap
@@ -376,14 +422,23 @@ Future<void> _bootstrap() async {
     );
   }
 
-  final initialDesign = await DesignPreferences.load();
-  final initialGrainOpacity = await DesignPreferences.loadGrainOpacity();
-  final initialThemeMode = await DesignPreferences.loadThemeMode();
-  final initialCustomAccent = await DesignPreferences.loadCustomAccent();
-
   final dashboardLayoutStore = SharedPreferencesDashboardLayoutStore();
+  final (
+    initialDesign,
+    initialGrainOpacity,
+    initialThemeMode,
+    initialCustomAccent,
+    initialDashboardLayout,
+  ) = await (
+    DesignPreferences.load(),
+    DesignPreferences.loadGrainOpacity(),
+    DesignPreferences.loadThemeMode(),
+    DesignPreferences.loadCustomAccent(),
+    dashboardLayoutStore.load(),
+  ).wait;
+
   final dashboardController = DashboardController(
-    initialLayout: await dashboardLayoutStore.load(),
+    initialLayout: initialDashboardLayout,
     store: dashboardLayoutStore,
     cache: DashboardCache(),
   );

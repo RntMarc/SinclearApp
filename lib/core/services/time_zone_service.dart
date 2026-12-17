@@ -17,6 +17,12 @@ class TimeZoneService {
   /// (Widget-Synchronisation) in `shared_preferences` abgelegt wird.
   static const String storedTimezoneKey = 'beyond.timezone';
 
+  /// Key, unter dem die explizite Nutzerpräferenz (`UserPreferences.timezone`)
+  /// lokal gecacht wird, damit der App-Start nicht auf `/user/preferences`
+  /// warten muss.
+  static const String storedPreferenceTimezoneKey =
+      'beyond.preference_timezone';
+
   String _device = fallback;
   String _preference = '';
   bool _initialized = false;
@@ -27,10 +33,20 @@ class TimeZoneService {
   /// Effektive Zeitzone fuer neue Eintraege und Anzeigen ohne Eintragszeitzone.
   String get effective => _preference.isNotEmpty ? _preference : _device;
 
-  /// Laedt die Zeitzonen-Datenbank und liest die Geraetezeitzone.
+  /// Laedt die Zeitzonen-Datenbank, liest eine gecachte Nutzerpraeferenz vor
+  /// und ermittelt die Geraetezeitzone.
   Future<void> init() async {
     tzdata.initializeTimeZones();
     _initialized = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cachedPref = prefs.getString(storedPreferenceTimezoneKey);
+      if (cachedPref != null && cachedPref.trim().isNotEmpty) {
+        _preference = normalize(cachedPref);
+      }
+    } catch (_) {
+      // Kein lokaler Cache verfuegbar (z. B. isolierter Test).
+    }
     try {
       final info = await FlutterTimezone.getLocalTimezone();
       _device = normalize(info.identifier);
@@ -49,12 +65,18 @@ class TimeZoneService {
     unawaited(_persist());
   }
 
-  /// Persistiert die effektive Zeitzone, damit das Hintergrund-Polling
-  /// (ohne [TimeZoneService]) „heute" in der richtigen Zeitzone ermittelt.
+  /// Persistiert die effektive Zeitzone sowie die explizite Nutzerpraeferenz,
+  /// damit Hintergrund-Polling und Kaltstarts ohne Netzwerk-Wartezeit sofort
+  /// die richtige Zeitzone kennen.
   Future<void> _persist() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(storedTimezoneKey, effective);
+      if (_preference.isNotEmpty) {
+        await prefs.setString(storedPreferenceTimezoneKey, _preference);
+      } else {
+        await prefs.remove(storedPreferenceTimezoneKey);
+      }
     } catch (_) {
       // Persistenz ist ein Nice-to-have; das Polling faellt auf UTC zurueck.
     }

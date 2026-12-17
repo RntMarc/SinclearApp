@@ -1,3 +1,6 @@
+AddType application/wasm .wasm
+AddType application/javascript .mjs
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
@@ -11,10 +14,32 @@
     RewriteRule ^ /index.html [L]
 </IfModule>
 
+<IfModule mod_brotli.c>
+    AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/xml text/css application/javascript text/javascript application/json application/manifest+json application/wasm font/ttf font/otf image/svg+xml application/octet-stream
+</IfModule>
+<IfModule mod_deflate.c>
+    <IfModule !mod_brotli.c>
+        AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/javascript text/javascript application/json application/manifest+json application/wasm font/ttf font/otf image/svg+xml application/octet-stream
+    </IfModule>
+</IfModule>
+
 <IfModule mod_headers.c>
-    <FilesMatch "\.(js|json|css|wasm)$">
-        Header set Cache-Control "no-cache, must-revalidate"
-        Header set Pragma "no-cache"
-        Header set Expires "0"
+    # 1. Ungehashte Einstiegspunkte & Metadaten (index.html, version.json, sw.js,
+    #    manifest.json): immer per ETag/If-None-Match revalidieren (304 in ~20ms
+    #    bei unveraendertem Stand, sofort 200 OK nach neuem Deploy).
+    <FilesMatch "\.(html|js|mjs|json|webmanifest)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+
+    # 2. Ungehashte statische PWA-Icons & Favicons moderat cachen (1 Tag).
+    <FilesMatch "\.(png|jpg|jpeg|gif|ico|svg|webp)$">
+        Header set Cache-Control "public, max-age=86400"
+    </FilesMatch>
+
+    # 3. Content-gehashte Build-Artefakte (--web-content-hash: *.<8-hex-hash>.*
+    #    sowie dateiendungslose Assets wie env.<8-hex-hash>): 1 Jahr immutable.
+    #    Ueberschreibt Regel 1 & 2 fuer alle gehashten Dateien.
+    <FilesMatch "\.[0-9a-f]{8}(\.[A-Za-z0-9_]+)*$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
     </FilesMatch>
 </IfModule>

@@ -1,16 +1,13 @@
 <!DOCTYPE html>
-<html>
+<html lang="de">
 <head>
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Sinclear Beyond – Gemeinsam sind wir Sinclear.">
-
-  <!-- Prevent browser caching of index.html -->
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
+  <meta name="beyond-self-hosted-engine" content="false">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -20,25 +17,132 @@
 
   <!-- Favicon -->
   <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <link rel="icon" type="image/png" sizes="192x192" href="/pwa-icons/icon-192x192.png"/>
-  <link rel="icon" type="image/png" sizes="512x512" href="/pwa-icons/icon-512x512.png"/>
+  <link rel="icon" type="image/png" sizes="192x192" href="/pwa-icons/icon-192x192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/pwa-icons/icon-512x512.png">
 
   <title>Sinclear Beyond</title>
   <link rel="manifest" href="/manifest.json">
 
-  <!-- Bild-Zuschnitt für Event-Banner (image_cropper/cropperjs). -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.css" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
+  <style>
+    :root {
+      --beyond-bg: #011219;
+      --beyond-accent: #0064EA;
+      --beyond-track: rgba(255, 255, 255, 0.12);
+    }
+    @media (prefers-color-scheme: light) {
+      :root:not([data-theme="dark"]) {
+        --beyond-bg: #F6F8FC;
+        --beyond-track: rgba(1, 18, 25, 0.10);
+      }
+    }
+    :root[data-theme="light"] {
+      --beyond-bg: #F6F8FC;
+      --beyond-track: rgba(1, 18, 25, 0.10);
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--beyond-bg);
+      overflow: hidden;
+    }
+    #beyond-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      background-color: var(--beyond-bg);
+      transition: opacity 180ms ease-out;
+      pointer-events: none;
+    }
+    #beyond-splash.beyond-splash--hide {
+      opacity: 0;
+    }
+    .beyond-splash__logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+    }
+    .beyond-splash__bar {
+      width: 96px;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--beyond-track);
+      overflow: hidden;
+      position: relative;
+    }
+    .beyond-splash__bar::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      border-radius: 999px;
+      background: var(--beyond-accent);
+      animation: beyond-slide 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    @keyframes beyond-slide {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(230%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #beyond-splash { transition: none; }
+      .beyond-splash__bar::after {
+        width: 100%;
+        animation: none;
+        opacity: 0.65;
+      }
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        const raw = localStorage.getItem('flutter.beyond.theme_mode');
+        if (raw === '"dark"') document.documentElement.dataset.theme = 'dark';
+        else if (raw === '"light"') document.documentElement.dataset.theme = 'light';
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body>
+  <div id="beyond-splash" aria-hidden="true">
+    <img class="beyond-splash__logo" src="/pwa-icons/icon-192x192.png" alt="">
+    <div class="beyond-splash__bar"></div>
+  </div>
 
   <script>
+    (function () {
+      function dismissSplash() {
+        const el = document.getElementById('beyond-splash');
+        if (!el || el.dataset.dismissed === '1') return;
+        el.dataset.dismissed = '1';
+        el.classList.add('beyond-splash--hide');
+        setTimeout(function () { el.remove(); }, 200);
+      }
+      window.addEventListener('flutter-first-frame', dismissSplash, { once: true });
+    })();
+
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () {
+      window.addEventListener('load', async function () {
+        try {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          for (const reg of registrations) {
+            const worker = reg.active || reg.waiting || reg.installing;
+            if (worker && worker.scriptURL.includes('flutter_service_worker.js')) {
+              await reg.unregister();
+            }
+          }
+        } catch (_) {}
         navigator.serviceWorker.register('/sw.js');
       });
     }
   </script>
-</head>
-<body>
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    {{flutter_bootstrap_js}}
+  </script>
 </body>
 </html>

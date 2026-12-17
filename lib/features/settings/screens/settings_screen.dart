@@ -69,7 +69,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         unawaited(scope.admin.refreshWorkCountsSilently());
       }
       final user = await scope.user.getMe();
-      final packageInfo = await PackageInfo.fromPlatform();
+      const definedVer = String.fromEnvironment('APP_VERSION');
+      const definedBuild = String.fromEnvironment('APP_BUILD_NUMBER');
+      final packageInfo = definedVer.isNotEmpty && definedBuild.isNotEmpty
+          ? PackageInfo(
+              appName: 'sinclear_beyond',
+              packageName: 'sinclear_beyond',
+              version: definedVer,
+              buildNumber: definedBuild,
+            )
+          : await PackageInfo.fromPlatform();
       final apiEnvironment = await ApiEnvironmentPreference.load();
       if (!mounted) return;
       setState(() {
@@ -132,12 +141,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: DesignRefreshIndicator(
           onRefresh: _load,
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              0,
-              tokens.spaceSm,
-              0,
-              tokens.spaceXl,
-            ),
+            padding: EdgeInsets.fromLTRB(0, tokens.spaceSm, 0, tokens.spaceXl),
             child: Column(
               children: [
                 // Profile header
@@ -652,7 +656,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await ApiEnvironmentPreference.save(selected);
     if (!mounted) return;
     setState(() => _apiEnvironment = selected);
-    showDesignToast(context, 'API-Instanz geändert – bitte App neu starten, damit sie aktiv wird.');
+    showDesignToast(
+      context,
+      'API-Instanz geändert – bitte App neu starten, damit sie aktiv wird.',
+    );
   }
 
   Future<void> _checkForUpdateManually() async {

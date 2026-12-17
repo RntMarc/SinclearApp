@@ -17,6 +17,7 @@ class TokenStorage {
   static const _accessExpiryKey = 'access_token_expires_at';
   static const _refreshLockKey = 'token_refresh_lock_until';
   static const _sessionVersionKey = 'auth_session_version';
+  static const _onboardingCompletedKey = 'onboarding_completed';
 
   SharedPreferences? _prefs;
 
@@ -100,11 +101,22 @@ class TokenStorage {
     await prefs.setInt(_sessionVersionKey, current + 1);
   }
 
+  Future<bool?> getOnboardingCompleted() async {
+    final prefs = await _instance;
+    return prefs.getBool(_onboardingCompletedKey);
+  }
+
+  Future<void> saveOnboardingCompleted(bool completed) async {
+    final prefs = await _instance;
+    await prefs.setBool(_onboardingCompletedKey, completed);
+  }
+
   Future<void> clearTokens() async {
     final prefs = await _instance;
     await prefs.remove(_refreshTokenKey);
     await prefs.remove(_refreshExpiresAtKey);
     await prefs.remove(_accessTokenKey);
     await prefs.remove(_accessExpiryKey);
+    await prefs.remove(_onboardingCompletedKey);
   }
 }

@@ -1,5 +1,6 @@
 // ignore_for_file: prefer_initializing_formals
 
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
@@ -25,40 +26,62 @@ class AuthService extends ChangeNotifier {
     : _api = api,
       _storage = storage;
 
-  Future<void> init() async {
-    final hasRefresh = (await _storage.getRefreshToken()) != null;
+  Future<void> init({bool deferNetworkVerification = false}) async {
+    final refreshToken = await _storage.getRefreshToken();
+    final hasRefresh = refreshToken != null;
     if (kDebugMode) {
       developer.log('init: hasRefreshToken=$hasRefresh', name: 'auth');
     }
     _loggedIn = hasRefresh;
     if (_loggedIn) {
-      try {
-        await getAccessToken();
-        if (kDebugMode) {
-          developer.log('init: pre-fetch access token succeeded', name: 'auth');
-        }
-        await _fetchOnboardingStatus();
-      } on ApiException catch (e) {
-        if (e.statusCode == 401) {
-          _loggedIn = false;
-          if (kDebugMode) {
-            developer.log('init: pre-fetch 401 -> loggedOut', name: 'auth');
-          }
-        } else {
-          if (kDebugMode) {
-            developer.log(
-              'init: pre-fetch ApiException: ${e.errorCode} ${e.statusCode}',
-              name: 'auth',
-            );
-          }
-        }
-      } catch (e, s) {
-        if (kDebugMode) {
-          developer.log('init: pre-fetch error: $e\n$s', name: 'auth');
-        }
+      _accessToken = await _storage.getAccessToken();
+      _accessTokenExpiry = await _storage.getAccessTokenExpiry();
+      final cachedOnboarding = await _storage.getOnboardingCompleted();
+      _onboardingCompleted = cachedOnboarding ?? true;
+
+      if (deferNetworkVerification) {
+        notifyListeners();
+        unawaited(_verifySession(cachedOnboarding: cachedOnboarding));
+        return;
       }
+      await _verifySession(cachedOnboarding: cachedOnboarding);
     }
     notifyListeners();
+  }
+
+  Future<void> _verifySession({required bool? cachedOnboarding}) async {
+    try {
+      await getAccessToken();
+      if (kDebugMode) {
+        developer.log('init: pre-fetch access token succeeded', name: 'auth');
+      }
+      if (cachedOnboarding != true) {
+        final previous = _onboardingCompleted;
+        await _fetchOnboardingStatus();
+        if (_onboardingCompleted != previous) {
+          notifyListeners();
+        }
+      }
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) {
+        _loggedIn = false;
+        _accessToken = null;
+        _accessTokenExpiry = 0;
+        notifyListeners();
+        if (kDebugMode) {
+          developer.log('init: pre-fetch 401 -> loggedOut', name: 'auth');
+        }
+      } else if (kDebugMode) {
+        developer.log(
+          'init: pre-fetch ApiException: ${e.errorCode} ${e.statusCode}',
+          name: 'auth',
+        );
+      }
+    } catch (e, s) {
+      if (kDebugMode) {
+        developer.log('init: pre-fetch error: $e\n$s', name: 'auth');
+      }
+    }
   }
 
   Map<String, dynamic>? get userFromToken {
@@ -87,7 +110,8 @@ class AuthService extends ChangeNotifier {
 
   Future<String> getAccessToken() async {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    if (_accessToken != null && now < _accessTokenExpiry - tokenClockSkewSeconds) {
+    if (_accessToken != null &&
+        now < _accessTokenExpiry - tokenClockSkewSeconds) {
       if (kDebugMode) {
         developer.log(
           'getAccessToken: returning cached token (expires in ${_accessTokenExpiry - now}s)',
@@ -125,13 +149,19 @@ class AuthService extends ChangeNotifier {
 
   Future<String> _doRefresh() async {
     if (kDebugMode) {
-      developer.log('_doRefresh: delegating to refreshAccessToken', name: 'auth');
+      developer.log(
+        '_doRefresh: delegating to refreshAccessToken',
+        name: 'auth',
+      );
     }
     try {
       final token = await refreshAccessToken(_api, _storage);
       if (token == null) {
         if (kDebugMode) {
-          developer.log('_doRefresh: no refresh token in storage', name: 'auth');
+          developer.log(
+            '_doRefresh: no refresh token in storage',
+            name: 'auth',
+          );
         }
         throw const ApiException(errorCode: 'not_logged_in', statusCode: 401);
       }
@@ -185,6 +215,7 @@ class AuthService extends ChangeNotifier {
       final data = await _api.get('/user/me', token: await getAccessToken());
       _onboardingCompleted =
           (data['data']['onboardingCompleted'] as bool?) ?? true;
+      await _storage.saveOnboardingCompleted(_onboardingCompleted);
     } catch (e) {
       _onboardingCompleted = true;
     }
@@ -196,6 +227,7 @@ class AuthService extends ChangeNotifier {
       token: await getAccessToken(),
     );
     _onboardingCompleted = true;
+    await _storage.saveOnboardingCompleted(true);
     notifyListeners();
   }
 
@@ -252,7 +284,8 @@ class AuthService extends ChangeNotifier {
         );
       }
     } catch (e) {
-      if (kDebugMode) developer.log('logout: server call failed: $e', name: 'auth');
+      if (kDebugMode)
+        developer.log('logout: server call failed: $e', name: 'auth');
     }
     _accessToken = null;
     _accessTokenExpiry = 0;

@@ -4,21 +4,22 @@ Sinclear Build & Deploy Tool
 
 Automatisiert den gesamten Deployment-Prozess:
   1. Optional:  Minecraft-Advancements aus offiziellen Java-Daten aktualisieren
-  2. Build  (flutter clean → pub get → build web → build apk)
-  3. Post-Process  (Build-Ausgabe in versionierte Verzeichnisstruktur)
-  4. FTP-Upload  (Web + APK)
+  2. Build  (flutter clean → pub get → build web (--wasm --web-content-hash) → build apk)
+  3. Post-Process  (Inhalts-gehashte Web-Struktur + /canvaskit/{engineRevision}/)
+  4. FTP-Upload  (Additiv: Engine + Hashes zuerst, index.html atomar zuletzt + APK)
   5. app_version.json aktualisieren
   6. Optional:  flutter run --debug starten
 
-Versionierte Verzeichnisstruktur:
+Content-gehashte Web-Verzeichnisstruktur:
   /
-  ├── index.html          (mit <base href="/{version}/">)
-  ├── version.json        (immer fresh, kein Cache)
-  ├── .htaccess
-  └── {version}/
-      ├── main.dart.js
-      ├── flutter_bootstrap.js
-      └── ...
+  ├── index.html                    (no-cache, inline Bootstrap, <base href="/">)
+  ├── version.json                  (no-cache)
+  ├── sw.js                         (no-cache, Web Push)
+  ├── manifest.json                 (no-cache)
+  ├── .htaccess                     (zweistufiges Caching + Brotli/Deflate)
+  ├── main.dart.<hash>.wasm/.mjs/.js (1 Jahr immutable)
+  ├── assets/**.<hash>.*            (1 Jahr immutable, unveraenderte Assets bleiben im Cache)
+  └── canvaskit/{engineRevision}/   (1 Jahr immutable, versionsuebergreifend geteilt)
 
 Usage:
   python deploy.py            # Vollautomatischer Durchlauf (fragt Ziel)
@@ -92,8 +93,8 @@ DRY_RUN = '--dry-run' in sys.argv
 def print_header():
     print()
     print(f'  {BL}{"=" * 50}{R}')
-    print(f'  {BL}   Sinclear Build & Deploy Tool   v2.0{R}')
-    print(f'  {BL}   (versionierte Web-Deployment){R}')
+    print(f'  {BL}   Sinclear Build & Deploy Tool   v3.0{R}')
+    print(f'  {BL}   (Content-Hash & Wasm Web-Deployment){R}')
     print(f'  {BL}{"=" * 50}{R}')
     if DRY_RUN:
         print(f'  {Y}   ⚠  DRY RUN – keine Änderungen{R}')
@@ -406,23 +407,24 @@ def ftp_list(ftp, path):
     return dirs, files
 
 
+CONTENT_HASH_PATTERN = re.compile(r'\.[0-9a-f]{8}(?:\.[A-Za-z0-9_]+)*$')
+ENGINE_REV_DIR_PATTERN = re.compile(r'^[0-9a-f]{7,64}$')
+ATOMIC_SWITCH_FILES = (
+    '.htaccess',
+    'sw.js',
+    'manifest.json',
+    'version.json',
+    'index.html',
+)
+
+
 def ftp_clean_versioned_dirs(
     ftp,
-    keep_recent=10,
+    keep_recent=0,
     min_age_days=30,
-    skip=frozenset({'api', 'downloads'}),
+    skip=frozenset({'api', 'downloads', 'assets', 'canvaskit', 'pwa-icons'}),
 ):
-    """Löscht nur alte und nicht mehr referenzierte Web-Versionen.
-
-    Versionierte Web-Ordner bleiben absichtlich länger auf dem Server, weil
-    Browser-Caches, Service-Worker und laufende Sessions noch Assets aus dem
-    beim Laden aktiven Versionsordner anfordern können. Neben den neuesten
-    `keep_recent` Releases werden deshalb auch alle Versionen behalten, deren
-    FTP-Änderungsdatum jünger als `min_age_days` Tage ist.
-
-    Verzeichnisse in `skip`, zum Beispiel `api` und `downloads`, werden nie
-    gelöscht.
-    """
+    """Löscht veraltete, nicht mehr referenzierte Legacy-Versionsordner (0.x.y/)."""
     if ftp is None:
         return
 
@@ -438,7 +440,7 @@ def ftp_clean_versioned_dirs(
         m = version_pattern.match(d)
         if m:
             parts = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
-            modified_at = _ftp_dir_modified_at(ftp, d)
+            modified_at = _ftp_entry_modified_at(ftp, '.', d)
             versions.append((parts, d, modified_at))
 
     # Sortiere absteigend (neueste zuerst).
@@ -457,22 +459,108 @@ def ftp_clean_versioned_dirs(
             print(f'    ↪  {name}/ behalten (jünger als {min_age_days} Tage)')
             continue
 
-        print(f'    🗑  {name}/ (älter als {min_age_days} Tage)')
+        print(f'    🗑  {name}/ (Legacy-Version älter als {min_age_days} Tage)')
         _ftp_rmtree(ftp, name)
 
 
-def _ftp_dir_modified_at(ftp, dirname):
-    """Liefert das Änderungsdatum eines FTP-Verzeichnisses als UTC-Zeit."""
+def _ftp_list_modified_map(ftp, parent_dir='.'):
+    """Liefert {name: datetime_utc} via FTP MLSD für ein Verzeichnis."""
+    result = {}
     try:
-        for name, facts in ftp.mlsd('.', facts=['modify']):
-            if name == dirname and facts.get('modify'):
-                return datetime.strptime(
-                    facts['modify'],
-                    '%Y%m%d%H%M%S',
-                ).replace(tzinfo=timezone.utc)
-    except (AttributeError, ftplib.error_perm, ValueError):
-        return None
-    return None
+        for name, facts in ftp.mlsd(parent_dir, facts=['modify']):
+            if name in ('.', '..'):
+                continue
+            mod = facts.get('modify')
+            if mod:
+                try:
+                    result[name] = datetime.strptime(
+                        mod, '%Y%m%d%H%M%S'
+                    ).replace(tzinfo=timezone.utc)
+                except ValueError:
+                    pass
+    except (AttributeError, ftplib.error_perm, OSError):
+        pass
+    return result
+
+
+def _ftp_entry_modified_at(ftp, parent_dir, entry_name):
+    """Liefert das Änderungsdatum eines FTP-Eintrags als UTC-Zeit."""
+    return _ftp_list_modified_map(ftp, parent_dir).get(entry_name)
+
+
+def _collect_local_rel_files(base_dir):
+    """Liefert die Menge aller relativen Dateipfade (POSIX) unter base_dir."""
+    if not base_dir.is_dir():
+        return set()
+    return {
+        p.relative_to(base_dir).as_posix()
+        for p in base_dir.rglob('*')
+        if p.is_file()
+    }
+
+
+def ftp_clean_stale_hashed_files(
+    ftp,
+    active_rel_files,
+    active_engine_revision,
+    min_age_days=30,
+):
+    """Entfernt nicht mehr aktive Content-Hash-Dateien und alte Engine-Ordner,
+    sobald sie älter als `min_age_days` Tage sind (Schutz für offene Tabs).
+    """
+    if ftp is None:
+        return
+
+    cutoff = datetime.now(timezone.utc) - timedelta(days=min_age_days)
+
+    def _clean_hashed_in_dir(remote_dir):
+        try:
+            dirs, files = ftp_list(ftp, remote_dir)
+        except ftplib.error_perm:
+            return
+        mod_map = _ftp_list_modified_map(ftp, remote_dir)
+        for fname in files:
+            if not CONTENT_HASH_PATTERN.search(fname):
+                continue
+            rel = fname if remote_dir in ('', '.') else f'{remote_dir}/{fname}'
+            if rel in active_rel_files:
+                continue
+            modified_at = mod_map.get(fname)
+            if modified_at is None or modified_at > cutoff:
+                continue
+            try:
+                ftp.delete(rel)
+                print(f'    🗑  {rel} (alter Hash > {min_age_days} Tage)')
+            except ftplib.error_perm:
+                pass
+
+        if remote_dir not in ('', '.'):
+            for sub in dirs:
+                _clean_hashed_in_dir(f'{remote_dir}/{sub}')
+
+    _clean_hashed_in_dir('.')
+    _clean_hashed_in_dir('assets')
+
+    # Alte /canvaskit/<engineRevision>/-Verzeichnisse bereinigen.
+    try:
+        ck_dirs, _ = ftp_list(ftp, 'canvaskit')
+    except ftplib.error_perm:
+        ck_dirs = []
+    ck_mod_map = _ftp_list_modified_map(ftp, 'canvaskit')
+    for rev_dir in ck_dirs:
+        if rev_dir == active_engine_revision:
+            continue
+        if not ENGINE_REV_DIR_PATTERN.match(rev_dir):
+            continue
+        modified_at = ck_mod_map.get(rev_dir)
+        if modified_at is None or modified_at > cutoff:
+            continue
+        print(f'    🗑  canvaskit/{rev_dir}/ (alte Engine > {min_age_days} Tage)')
+        _ftp_rmtree(ftp, f'canvaskit/{rev_dir}')
+        try:
+            ftp.rmd(f'canvaskit/{rev_dir}')
+        except ftplib.error_perm:
+            pass
 
 
 def _ftp_collect_root_version_references(ftp):
@@ -536,12 +624,24 @@ def ftp_clean_root_files(ftp):
             print(f'    {Y}⚠  {f} konnte nicht gelöscht werden: {e}{R}')
 
 
-def ftp_upload_dir(ftp, local, remote):
-    """Lädt ein lokales Verzeichnis rekursiv auf den FTP-Server hoch."""
+def ftp_upload_dir(ftp, local, remote, skip_existing_hashed=False):
+    """Lädt ein lokales Verzeichnis rekursiv auf den FTP-Server hoch.
+
+    Bei `skip_existing_hashed=True` werden Content-Hash-Dateien übersprungen,
+    die mit identischem Hash-Dateinamen bereits auf dem Server liegen.
+    """
     if ftp is None:
         return
 
-    for entry in os.scandir(local):
+    existing_files = set()
+    if skip_existing_hashed:
+        try:
+            _, files = ftp_list(ftp, remote or '.')
+            existing_files = set(files)
+        except ftplib.error_perm:
+            existing_files = set()
+
+    for entry in sorted(os.scandir(local), key=lambda e: e.name):
         rpath = f'{remote}/{entry.name}' if remote and remote != '.' else entry.name
 
         if entry.is_dir():
@@ -550,30 +650,55 @@ def ftp_upload_dir(ftp, local, remote):
                 print(f'    📁  {rpath}/')
             except ftplib.error_perm:
                 pass
-            ftp_upload_dir(ftp, entry.path, rpath)
+            ftp_upload_dir(
+                ftp,
+                entry.path,
+                rpath,
+                skip_existing_hashed=skip_existing_hashed,
+            )
         else:
+            if (
+                skip_existing_hashed
+                and entry.name in existing_files
+                and CONTENT_HASH_PATTERN.search(entry.name)
+            ):
+                continue
             print(f'    📄  {rpath}')
             with open(entry.path, 'rb') as fh:
                 ftp.storbinary(f'STOR {rpath}', fh)
 
 
-def collect_required_web_files(version):
-    """Liefert Dateien, die nach dem versionierten Upload existieren müssen."""
-    versioned = DIST / version
-    required = [
-        f'{version}/flutter_bootstrap.js',
-        f'{version}/version.json',
-    ]
+def extract_engine_revision(build_web_dir=None):
+    """Liest die Flutter `engineRevision` aus `index.html` oder `flutter_bootstrap.js`."""
+    web_dir = build_web_dir or BUILD_WEB
+    for candidate in (web_dir / 'index.html', web_dir / 'flutter_bootstrap.js'):
+        if not candidate.is_file():
+            continue
+        text = candidate.read_text(encoding='utf-8', errors='ignore')
+        match = re.search(r'"engineRevision"\s*:\s*"([0-9a-f]{7,64})"', text)
+        if match:
+            return match.group(1)
+    return None
 
-    if versioned.is_dir():
-        js_files = sorted(
-            path.relative_to(DIST).as_posix()
-            for path in versioned.rglob('*.js')
+
+def collect_required_web_files(engine_revision, dist_dir=None):
+    """Liefert Dateien, die VOR dem atomaren index.html-Switch auf dem Server
+    existieren müssen (gehashte Einstiegspunkte + aktive Engine).
+    """
+    target_dist = dist_dir or DIST
+    required = []
+    if engine_revision:
+        required.append(f'canvaskit/{engine_revision}/canvaskit.js')
+
+    if target_dist.is_dir():
+        entrypoints = sorted(
+            path.relative_to(target_dist).as_posix()
+            for path in target_dist.iterdir()
             if path.is_file()
+            and path.name.startswith('main.dart.')
+            and path.suffix in ('.js', '.wasm', '.mjs')
         )
-        for path in js_files:
-            if path not in required:
-                required.append(path)
+        required.extend(entrypoints)
 
     return required
 
@@ -634,101 +759,112 @@ def ftp_mkdir(ftp, path):
 # ══════════════════════════════════════════════════════════════════════════
 
 def post_process_web(version, version_code):
-    """Erstellt die versionierte Verzeichnisstruktur aus build/web/."""
+    """Erstellt die Content-gehashte Dist-Struktur aus build/web/ und liefert
+    die erkannte `engineRevision` zurück.
+    """
+    if DRY_RUN:
+        return 'dry-run-engine-revision'
+
     if not BUILD_WEB.is_dir():
         fail(f'Build-Verzeichnis nicht gefunden: {BUILD_WEB}\n'
              f'  Der Web-Build war vermutlich nicht erfolgreich.')
     if not (BUILD_WEB / 'version.json').exists():
-        fail(f'build/web/version.json nicht gefunden.')
-
-    # Dist vorbereiten
-    if DIST.exists() and not DRY_RUN:
-        shutil.rmtree(DIST)
-    if not DRY_RUN:
-        DIST.mkdir(parents=True, exist_ok=True)
-
-    # Build-Inhalte in versioniertes Verzeichnis verschieben
-    # manifest.json und pwa-icons/ werden separat ins Root kopiert (für PWA)
-    versioned = DIST / version
-    if not DRY_RUN:
-        shutil.copytree(
-            BUILD_WEB,
-            versioned,
-            ignore=shutil.ignore_patterns('manifest.json', 'pwa-icons'),
-        )
-
-    # .htaccess für versionierte Assets
-    htaccess_versioned = ROOT / 'web' / '.htaccess.versioned'
-    if htaccess_versioned.exists() and not DRY_RUN:
-        shutil.copy2(htaccess_versioned, versioned / '.htaccess')
-
-    # index.html aus dem Flutter-Build übernehmen und anpassen
+        fail('build/web/version.json nicht gefunden.')
     source_index_html = BUILD_WEB / 'index.html'
-    index_html = DIST / 'index.html'
     if not source_index_html.exists():
         fail(f'build/web/index.html nicht gefunden: {source_index_html}')
 
-    if not DRY_RUN:
-        shutil.copy2(source_index_html, index_html)
-        index_content = index_html.read_text(encoding='utf-8')
+    engine_revision = extract_engine_revision(BUILD_WEB)
+    if not engine_revision:
+        fail('Konnte engineRevision nicht aus build/web/index.html lesen.')
 
-        # 1. <base href> anpassen
-        if '<base href=' not in index_content:
-            fail('Kein <base href= in build/web/index.html gefunden.')
+    if DIST.exists():
+        shutil.rmtree(DIST)
+    DIST.mkdir(parents=True, exist_ok=True)
 
-        base_href_pattern = re.compile(
-            r'<base href="(?:\$FLUTTER_BASE_HREF|/(?:[^"]*/)?)">'
-        )
-        updated_content, replacements = base_href_pattern.subn(
-            f'<base href="/{version}/">',
-            index_content,
-            count=1,
-        )
-        if replacements == 0:
-            fail(
-                'Kein unterstützter <base href= in build/web/index.html gefunden.'
+    # 1. Alle Build-Dateien (außer canvaskit/, Debug-Symbolen und dem
+    #    abgekündigten Flutter-SW/externen Bootstrap) flach nach dist/ kopieren.
+    ignored_root_names = {
+        'canvaskit',
+        'flutter_service_worker.js',
+        'flutter_bootstrap.js',
+        'flutter.js',
+        'flutter.js.map',
+        'precache_manifest.json',
+    }
+    for item in BUILD_WEB.iterdir():
+        if item.name in ignored_root_names or item.name.endswith('.symbols'):
+            continue
+        target = DIST / item.name
+        if item.is_dir():
+            shutil.copytree(
+                item,
+                target,
+                ignore=shutil.ignore_patterns('*.symbols'),
             )
+        else:
+            shutil.copy2(item, target)
 
-        # 2. Service Worker Registrierung anpassen (absoluter Pfad + Version-Busting)
-        # /sw.js bleibt der Web-Push-Service-Worker (VAPID); er muss im Root
-        # liegen, damit er den vollen Scope behält, und wird bei jedem Update
-        # über den Query-Parameter neu geladen.
-        sw_pattern = re.compile(
-            r"navigator\.serviceWorker\.register\(['\"][^'\"]+['\"]\)"
-        )
-        full_ver = f"{version}+{version_code}"
-        updated_content = sw_pattern.sub(
-            f"navigator.serviceWorker.register('/sw.js?v={full_ver}')",
-            updated_content
-        )
+    # 2. CanvasKit / Skwasm versionsübergreifend unter canvaskit/{engineRevision}/
+    #    ablegen (ohne *.symbols Debug-Dateien, spart ~6,4 MB).
+    source_canvaskit = BUILD_WEB / 'canvaskit'
+    if not source_canvaskit.is_dir():
+        fail(f'build/web/canvaskit nicht gefunden: {source_canvaskit}')
+    target_canvaskit = DIST / 'canvaskit' / engine_revision
+    shutil.copytree(
+        source_canvaskit,
+        target_canvaskit,
+        ignore=shutil.ignore_patterns('*.symbols'),
+    )
+    htaccess_immutable = ROOT / 'web' / '.htaccess.versioned'
+    if htaccess_immutable.exists():
+        shutil.copy2(htaccess_immutable, DIST / 'canvaskit' / '.htaccess')
 
-        index_html.write_text(updated_content, encoding='utf-8')
+    # 3. Root-.htaccess kopieren.
+    htaccess_root = ROOT / 'web' / '.htaccess'
+    if htaccess_root.exists():
+        shutil.copy2(htaccess_root, DIST / '.htaccess')
 
-    # Root-Dateien kopieren
-    if not DRY_RUN:
-        # version.json
-        shutil.copy2(BUILD_WEB / 'version.json', DIST / 'version.json')
-        # sw.js (muss im Root liegen für vollen Scope)
-        sw_file = BUILD_WEB / 'sw.js'
-        if sw_file.exists():
-            shutil.copy2(sw_file, DIST / 'sw.js')
-        # .htaccess
-        htaccess_root = ROOT / 'web' / '.htaccess'
-        if htaccess_root.exists():
-            shutil.copy2(htaccess_root, DIST / '.htaccess')
+    # 4. index.html finalisieren:
+    #    - Prüfen, dass {{flutter_bootstrap_js}} inline aufgelöst wurde
+    #    - <base href="/"> sicherstellen
+    #    - Self-Hosted-Engine unter /canvaskit/{engineRevision}/ aktivieren
+    #    - /sw.js mit Versions-Query für sofortige Web-Push-SW-Updates versehen
+    index_html = DIST / 'index.html'
+    index_content = index_html.read_text(encoding='utf-8')
+    if '{{flutter_bootstrap_js}}' in index_content:
+        fail('{{flutter_bootstrap_js}} wurde beim Web-Build nicht ersetzt.')
 
-        # manifest.json ins Root kopieren (für PWA, unabhängig von Version)
-        manifest_file = BUILD_WEB / 'manifest.json'
-        if manifest_file.exists():
-            shutil.copy2(manifest_file, DIST / 'manifest.json')
+    base_href_pattern = re.compile(
+        r'<base href="(?:\$FLUTTER_BASE_HREF|/(?:[^"]*/)?)">'
+    )
+    updated_content, replacements = base_href_pattern.subn(
+        '<base href="/">',
+        index_content,
+        count=1,
+    )
+    if replacements == 0:
+        fail('Kein unterstützter <base href= in build/web/index.html gefunden.')
 
-        # pwa-icons/ ins Root kopieren (für PWA-Manifest mit absoluten Pfaden)
-        icons_dir = BUILD_WEB / 'pwa-icons'
-        if icons_dir.exists() and icons_dir.is_dir():
-            root_icons = DIST / 'pwa-icons'
-            if root_icons.exists():
-                shutil.rmtree(root_icons)
-            shutil.copytree(icons_dir, root_icons)
+    updated_content, meta_repl = re.subn(
+        r'<meta\s+name="beyond-self-hosted-engine"\s+content="false"\s*/?>',
+        '<meta name="beyond-self-hosted-engine" content="true">',
+        updated_content,
+        count=1,
+    )
+    if meta_repl == 0:
+        fail('Meta-Tag beyond-self-hosted-engine fehlt in web/index.html.')
+
+    sw_pattern = re.compile(
+        r"navigator\.serviceWorker\.register\(['\"][^'\"]+['\"]\)"
+    )
+    full_ver = f'{version}+{version_code}'
+    updated_content = sw_pattern.sub(
+        f"navigator.serviceWorker.register('/sw.js?v={full_ver}')",
+        updated_content,
+    )
+    index_html.write_text(updated_content, encoding='utf-8')
+    return engine_revision
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -790,13 +926,20 @@ def main():
         print(f'    {GR}Minecraft-Advancements übersprungen{R}')
 
     # ── 5. Build ──────────────────────────────────────────────────────
-    # Im Preview-Deploy wird die Preview-API zur Build-Zeit eingebacken,
-    # damit Web- und APK-Build ohne Änderung der `.env` auf die Preview-
-    # Instanz zeigen. Der Release-Deploy bleibt unverändert.
+    # Öffentliche Build-Metadaten (API_BASE_URL, APP_ID, APP_VERSION,
+    # APP_BUILD_NUMBER) werden zur Build-Zeit eingebacken, sodass beim
+    # Web-Kaltstart keine zusätzlichen HTTP-Fetches auf `assets/env` oder
+    # `version.json` vor `runApp()` blockieren.
     step('🔨  Build')
-    dart_define = (
-        f' --dart-define=API_BASE_URL={api_base_url}' if is_preview else ''
+    common_defines = (
+        f' --dart-define=API_BASE_URL={shlex.quote(api_base_url)}'
+        f' --dart-define=APP_VERSION={shlex.quote(version)}'
+        f' --dart-define=APP_BUILD_NUMBER={shlex.quote(str(version_code))}'
     )
+    if env.get('APP_ID'):
+        common_defines += (
+            f' --dart-define=APP_ID={shlex.quote(env["APP_ID"])}'
+        )
     # Firebase-Werte kommen aus der lokalen .env und landen nur im APK-Build.
     # Dieselben Werte schreiben wir in google-services.json, damit das native
     # SDK (FirebaseInstallations/FCM) den rotierten Key ebenfalls nutzt.
@@ -808,19 +951,21 @@ def main():
     )
     run_cmd('flutter clean')
     run_cmd('flutter pub get')
-    run_cmd(f'flutter build web --release{dart_define}')
-    run_cmd(f'flutter build apk --release{dart_define}{firebase_defines}')
+    run_cmd(
+        f'flutter build web --release --wasm --web-content-hash{common_defines}'
+    )
+    run_cmd(f'flutter build apk --release{common_defines}{firebase_defines}')
 
-    if not BUILD_APK.is_file():
+    if not DRY_RUN and not BUILD_APK.is_file():
         fail(f'APK nicht gefunden: {BUILD_APK}\n'
              f'  Der APK-Build war vermutlich nicht erfolgreich.')
 
     # ── 6. Post-Processing ────────────────────────────────────────────
-    step('📁  Post-Processing (versionierte Struktur)')
-    post_process_web(version, version_code)
+    step('📁  Post-Processing (Content-Hash & Engine-Caching)')
+    engine_revision = post_process_web(version, version_code)
 
     if DIST.is_dir():
-        versioned = DIST / version
+        print(f'    Engine-Rev:  {engine_revision}')
         print(f'    Dist-Inhalt:')
         for item in sorted(DIST.iterdir()):
             if item.is_dir():
@@ -828,7 +973,7 @@ def main():
                 print(f'    {G}📁  {item.name}/  ({count} Dateien){R}')
             else:
                 print(f'    {G}📄  {item.name}{R}')
-    ok(f'Versioniertes Build erstellt: {version}')
+    ok(f'Content-gehashtes Web-Build erstellt: {version}')
 
     # ── 7. FTP-Deployment ─────────────────────────────────────────────
     step('🌐  FTP-Deployment')
@@ -842,15 +987,15 @@ def main():
 
     if DRY_RUN:
         print(f'    {GR}→ Verbinde zu {env["FTP_HOST"]} …{R}')
-        print(f'    {GR}→ Lade zuerst dist/{version}/ vollständig hoch{R}')
-        print(f'    {GR}→ Verifiziere Web-Dateien im Ordner {version}/{R}')
-        print(f'    {GR}→ Ersetze danach index.html, version.json, '
-              f'.htaccess, manifest.json und pwa-icons/{R}')
+        print(f'    {GR}→ Prüfe /canvaskit/<engineRev>/ (Upload nur bei neuem SDK){R}')
+        print(f'    {GR}→ Lade neue Content-Hash-Dateien additiv hoch '
+              f'(unveränderte Hashes werden übersprungen){R}')
+        print(f'    {GR}→ Verifiziere gehashte Einstiegspunkte auf dem Server{R}')
+        print(f'    {GR}→ Atomarer Switch zum Schluss: .htaccess, sw.js, '
+              f'manifest.json, version.json, index.html{R}')
         print(f'    {GR}→ Lade {apk_name} → {remote_root}/downloads/ hoch{R}')
         print(f'    {GR}→ Schreibe api/app_version.json erst nach Web + APK{R}')
-        print(f'    {GR}→ Verifiziere api/app_version.json auf dem Server{R}')
-        print(f'    {GR}→ Lösche alte versionierte Verzeichnisse '
-              f'ganz zum Schluss{R}')
+        print(f'    {GR}→ Bereinige verwaiste Hashes/Versionen (> 30 Tage){R}')
         print(json.dumps(vj_data, indent=4, ensure_ascii=False))
         ok('Dry-Run erfolgreich')
     else:
@@ -863,51 +1008,89 @@ def main():
                  f'  Stelle sicher, dass der Server TLS unterstützt.')
         ok(f'Verbunden mit {env["FTP_HOST"]}')
 
-        # 6a. Erst den neuen versionierten Web-Ordner vollständig hochladen.
-        print(f'    {GR}Versionierten Web-Build hochladen …{R}')
-        ftp_mkdir(ftp, version)
-        ftp_upload_dir(ftp, str(DIST / version), version)
+        # 7a. Flutter-Engine (/canvaskit/<engineRevision>/) nur hochladen, wenn
+        # diese SDK-Revision noch nicht auf dem Server liegt (spart ~20 MB).
+        ftp_mkdir(ftp, 'canvaskit')
+        ck_htaccess = DIST / 'canvaskit' / '.htaccess'
+        if ck_htaccess.is_file():
+            ftp_upload_file(ftp, str(ck_htaccess), 'canvaskit/.htaccess')
+        remote_ck_probe = f'canvaskit/{engine_revision}/canvaskit.js'
+        if ftp_file_exists(ftp, remote_ck_probe):
+            print(
+                f'    {GR}↪  canvaskit/{engine_revision}/ bereits auf Server '
+                f'(Upload übersprungen){R}'
+            )
+        else:
+            print(f'    {GR}Neue Engine canvaskit/{engine_revision}/ hochladen …{R}')
+            ftp_mkdir(ftp, f'canvaskit/{engine_revision}')
+            ftp_upload_dir(
+                ftp,
+                str(DIST / 'canvaskit' / engine_revision),
+                f'canvaskit/{engine_revision}',
+            )
 
-        # 6b. Erst nach erfolgreicher Prüfung zeigt index.html auf den
-        # neuen Build.
-        print(f'    {GR}Versionierten Web-Build verifizieren …{R}')
-        ftp_verify_files(ftp, collect_required_web_files(version))
+        # 7b. Alle gehashten Einstiegspunkte, Assets und statischen Icons
+        # additiv VOR dem index.html-Switch hochladen. Bereits vorhandene
+        # Content-Hash-Dateien werden übersprungen.
+        print(f'    {GR}Content-gehashte Web-Artefakte hochladen …{R}')
+        _, existing_root_files = ftp_list(ftp, '.')
+        existing_root_set = set(existing_root_files)
+        atomic_set = set(ATOMIC_SWITCH_FILES)
 
-        # 6c. Root-Dateien gezielt ersetzen, ohne den alten Web-Einstieg
-        # vorher zu löschen.
-        print(f'    {GR}Root-Dateien ersetzen …{R}')
-        for root_file in ('index.html', 'version.json', '.htaccess',
-                          'sw.js', 'manifest.json'):
+        for entry in sorted(DIST.iterdir(), key=lambda p: p.name):
+            if entry.name == 'canvaskit' or entry.name in atomic_set:
+                continue
+            if entry.is_dir():
+                ftp_mkdir(ftp, entry.name)
+                ftp_upload_dir(
+                    ftp,
+                    str(entry),
+                    entry.name,
+                    skip_existing_hashed=True,
+                )
+            else:
+                if (
+                    entry.name in existing_root_set
+                    and CONTENT_HASH_PATTERN.search(entry.name)
+                ):
+                    continue
+                ftp_upload_file(ftp, str(entry), entry.name)
+
+        # 7c. Erst nach erfolgreicher Verifikation aller neuen Einstiegspunkte
+        # und der Engine darf index.html umgeschaltet werden.
+        print(f'    {GR}Gehashte Einstiegspunkte verifizieren …{R}')
+        ftp_verify_files(ftp, collect_required_web_files(engine_revision))
+
+        # 7d. Atomarer Switchover: index.html (mit eingebettetem Bootstrap)
+        # wird als allerletzte Web-Datei ersetzt.
+        print(f'    {GR}Root-Einstiegspunkte atomar aktualisieren …{R}')
+        for root_file in ATOMIC_SWITCH_FILES:
             local_file = DIST / root_file
-            if local_file.exists():
+            if local_file.is_file():
                 ftp_upload_file(ftp, str(local_file), root_file)
+        ftp_verify_files(ftp, ['index.html', 'version.json'])
 
-        # pwa-icons/ ins Root hochladen (für PWA-Manifest)
-        icons_dir = DIST / 'pwa-icons'
-        if icons_dir.exists() and icons_dir.is_dir():
-            print(f'    {GR}PWA-Icons-Verzeichnis hochladen …{R}')
-            ftp_mkdir(ftp, 'pwa-icons')
-            ftp_upload_dir(ftp, str(icons_dir), 'pwa-icons')
-
-        # 6d. APK hochladen.
+        # 7e. APK hochladen.
         print(f'    {GR}APK hochladen …{R}')
         ftp_mkdir(ftp, 'downloads')
         ftp_upload_file(ftp, str(BUILD_APK), f'downloads/{apk_name}',
                         label=f'downloads/{apk_name}')
 
-        # 6e. app_version.json erst schreiben, wenn Web und APK
-        # erfolgreich sind. Die Datei speist die Update-Prüfung der
-        # Android-App (GET /api/v2/app/version) und muss bei jedem Deploy
-        # den gerade veröffentlichten Stand tragen. Sie wird ausschließlich
-        # von deploy.py geschrieben; das API-Repo trackt und verändert die
-        # Datei nie (nur der Server liest sie nach dem Deploy).
+        # 7f. app_version.json erst schreiben, wenn Web und APK erfolgreich sind.
         print(f'    {GR}app_version.json aktualisieren …{R}')
         ftp_mkdir(ftp, 'api')
         ftp_write_json(ftp, 'api/app_version.json', vj_data)
         ftp_verify_files(ftp, ['api/app_version.json'])
 
-        # 6f. Alte versionierte Verzeichnisse ganz zum Schluss bereinigen.
-        print(f'    {GR}Alte versionierte Verzeichnisse bereinigen …{R}')
+        # 7g. Verwaiste alte Hashes, Engine-Revisionen und Legacy-Ordner
+        # (> 30 Tage alt) ganz zum Schluss bereinigen.
+        print(f'    {GR}Veraltete Artefakte (> 30 Tage) bereinigen …{R}')
+        active_rel_files = _collect_local_rel_files(DIST)
+        ftp_clean_stale_hashed_files(
+            ftp,
+            active_rel_files=active_rel_files,
+            active_engine_revision=engine_revision,
+        )
         ftp_clean_versioned_dirs(ftp)
 
         ftp.quit()
@@ -928,7 +1111,7 @@ def main():
     print(f'    API:       {C}{api_base_url}{R}')
     print(f'    Remote:    {C}{remote_root}{R}')
     print(f'    Web:       {C}https://{host}/{R}')
-    print(f'    Version:   {C}/{version}/{R}')
+    print(f'    Engine:    {C}/canvaskit/{engine_revision}/{R}')
     print(f'    APK:       {C}https://{host}/downloads/{apk_name}{R}')
     print(f'    Version:   {version}  (Code {version_code})')
     if changelog:
