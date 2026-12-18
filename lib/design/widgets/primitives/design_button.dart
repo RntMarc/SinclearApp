@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import '../../theme/design_theme.dart';
 import '../foundation/design_text.dart';
@@ -91,44 +92,24 @@ class DesignButton extends StatelessWidget {
           )
         : Icon(icon!, size: 16, color: color);
 
+    final labelWidget = DesignText(
+      label,
+      style: DesignTextStyle.label,
+      color: foregroundColor,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+
     final inner = Padding(
       padding: contentPadding,
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final isCompact =
-              constraints.maxWidth.isFinite && constraints.maxWidth < 100;
-          final labelWidget = DesignText(
-            label,
-            style: DesignTextStyle.label,
-            color: foregroundColor,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          );
-
-          if (isCompact && hasLeading) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                buildLeading(foregroundColor),
-                SizedBox(height: tokens.spaceXs),
-                labelWidget,
-              ],
-            );
-          }
-
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              if (hasLeading) ...<Widget>[
-                buildLeading(foregroundColor),
-                SizedBox(width: tokens.spaceSm),
-              ],
-              Flexible(child: labelWidget),
-            ],
-          );
-        },
-      ),
+      child: hasLeading
+          ? _AdaptiveButtonContent(
+              leading: buildLeading(foregroundColor),
+              label: labelWidget,
+              horizontalGap: tokens.spaceSm,
+              verticalGap: tokens.spaceXs,
+            )
+          : labelWidget,
     );
 
     Widget surface = Container(
@@ -176,15 +157,15 @@ class DesignButton extends StatelessWidget {
   BoxDecoration _decoration(DesignTokens tokens, bool enabled) {
     final radius = BorderRadius.circular(tokens.radiusPill);
     return switch (variant) {
-      DesignButtonVariant.filled || DesignButtonVariant.patterned =>
-        BoxDecoration(
-          color: enabled ? tokens.primary : tokens.disabledBackground,
-          borderRadius: radius,
-          border: enabled
-              ? null
-              : Border.all(color: tokens.border.withValues(alpha: 0.6)),
-          boxShadow: enabled ? tokens.glowShadow : null,
-        ),
+      DesignButtonVariant.filled ||
+      DesignButtonVariant.patterned => BoxDecoration(
+        color: enabled ? tokens.primary : tokens.disabledBackground,
+        borderRadius: radius,
+        border: enabled
+            ? null
+            : Border.all(color: tokens.border.withValues(alpha: 0.6)),
+        boxShadow: enabled ? tokens.glowShadow : null,
+      ),
       DesignButtonVariant.outlined => BoxDecoration(
         borderRadius: radius,
         border: Border.all(
@@ -211,5 +192,196 @@ class DesignButton extends StatelessWidget {
       DesignButtonVariant.ghost ||
       DesignButtonVariant.text => tokens.primary,
     };
+  }
+}
+
+/// Lays out a button's leading icon/spinner and label horizontally when there
+/// is at least [compactBreakpoint] px of width, or stacked vertically when
+/// narrower — while implementing intrinsic dimension calculations so
+/// [DesignButton] works safely inside [IntrinsicHeight] / [IntrinsicWidth].
+class _AdaptiveButtonContent extends MultiChildRenderObjectWidget {
+  _AdaptiveButtonContent({
+    required Widget leading,
+    required Widget label,
+    required this.horizontalGap,
+    required this.verticalGap,
+  }) : super(children: <Widget>[leading, label]);
+
+  final double horizontalGap;
+  final double verticalGap;
+
+  @override
+  _RenderAdaptiveButtonContent createRenderObject(BuildContext context) {
+    return _RenderAdaptiveButtonContent(horizontalGap, verticalGap);
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderAdaptiveButtonContent renderObject,
+  ) {
+    renderObject
+      ..horizontalGap = horizontalGap
+      ..verticalGap = verticalGap;
+  }
+}
+
+class _AdaptiveButtonParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderAdaptiveButtonContent extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _AdaptiveButtonParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _AdaptiveButtonParentData> {
+  _RenderAdaptiveButtonContent(this._horizontalGap, this._verticalGap);
+
+  static const double compactBreakpoint = 100.0;
+
+  double _horizontalGap;
+  set horizontalGap(double value) {
+    if (_horizontalGap == value) return;
+    _horizontalGap = value;
+    markNeedsLayout();
+  }
+
+  double _verticalGap;
+  set verticalGap(double value) {
+    if (_verticalGap == value) return;
+    _verticalGap = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _AdaptiveButtonParentData) {
+      child.parentData = _AdaptiveButtonParentData();
+    }
+  }
+
+  bool _isCompact(double maxWidth) =>
+      maxWidth.isFinite && maxWidth < compactBreakpoint;
+
+  @override
+  double computeMinIntrinsicWidth(double height) {
+    final leading = firstChild;
+    final label = leading == null ? null : childAfter(leading);
+    if (leading == null || label == null) return 0;
+    return leading.getMinIntrinsicWidth(height) +
+        _horizontalGap +
+        label.getMinIntrinsicWidth(height);
+  }
+
+  @override
+  double computeMaxIntrinsicWidth(double height) {
+    final leading = firstChild;
+    final label = leading == null ? null : childAfter(leading);
+    if (leading == null || label == null) return 0;
+    return leading.getMaxIntrinsicWidth(height) +
+        _horizontalGap +
+        label.getMaxIntrinsicWidth(height);
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) {
+    final leading = firstChild;
+    final label = leading == null ? null : childAfter(leading);
+    if (leading == null || label == null) return 0;
+    if (_isCompact(width)) {
+      return leading.getMinIntrinsicHeight(width) +
+          _verticalGap +
+          label.getMinIntrinsicHeight(width);
+    }
+    final leadingWidth = leading.getMaxIntrinsicWidth(double.infinity);
+    final labelWidth = width.isFinite
+        ? math.max(0.0, width - leadingWidth - _horizontalGap)
+        : double.infinity;
+    return math.max(
+      leading.getMinIntrinsicHeight(leadingWidth),
+      label.getMinIntrinsicHeight(labelWidth),
+    );
+  }
+
+  @override
+  double computeMaxIntrinsicHeight(double width) {
+    final leading = firstChild;
+    final label = leading == null ? null : childAfter(leading);
+    if (leading == null || label == null) return 0;
+    if (_isCompact(width)) {
+      return leading.getMaxIntrinsicHeight(width) +
+          _verticalGap +
+          label.getMaxIntrinsicHeight(width);
+    }
+    final leadingWidth = leading.getMaxIntrinsicWidth(double.infinity);
+    final labelWidth = width.isFinite
+        ? math.max(0.0, width - leadingWidth - _horizontalGap)
+        : double.infinity;
+    return math.max(
+      leading.getMaxIntrinsicHeight(leadingWidth),
+      label.getMaxIntrinsicHeight(labelWidth),
+    );
+  }
+
+  @override
+  void performLayout() {
+    final leading = firstChild;
+    final label = leading == null ? null : childAfter(leading);
+    if (leading == null || label == null) {
+      size = constraints.smallest;
+      return;
+    }
+
+    final leadingData = leading.parentData! as _AdaptiveButtonParentData;
+    final labelData = label.parentData! as _AdaptiveButtonParentData;
+    final loose = constraints.loosen();
+
+    if (_isCompact(constraints.maxWidth)) {
+      leading.layout(loose, parentUsesSize: true);
+      label.layout(loose, parentUsesSize: true);
+      final width = math.max(leading.size.width, label.size.width);
+      final height = leading.size.height + _verticalGap + label.size.height;
+      size = constraints.constrain(Size(width, height));
+      leadingData.offset = Offset((size.width - leading.size.width) / 2, 0);
+      labelData.offset = Offset(
+        (size.width - label.size.width) / 2,
+        leading.size.height + _verticalGap,
+      );
+      return;
+    }
+
+    leading.layout(loose, parentUsesSize: true);
+    final remainingWidth = constraints.maxWidth.isFinite
+        ? math.max(
+            0.0,
+            constraints.maxWidth - leading.size.width - _horizontalGap,
+          )
+        : double.infinity;
+    label.layout(
+      BoxConstraints(
+        maxWidth: remainingWidth,
+        maxHeight: constraints.maxHeight,
+      ),
+      parentUsesSize: true,
+    );
+    final width = leading.size.width + _horizontalGap + label.size.width;
+    final height = math.max(leading.size.height, label.size.height);
+    size = constraints.constrain(Size(width, height));
+    final startX = (size.width - width) / 2;
+    leadingData.offset = Offset(
+      startX,
+      (size.height - leading.size.height) / 2,
+    );
+    labelData.offset = Offset(
+      startX + leading.size.width + _horizontalGap,
+      (size.height - label.size.height) / 2,
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    defaultPaint(context, offset);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    return defaultHitTestChildren(result, position: position);
   }
 }

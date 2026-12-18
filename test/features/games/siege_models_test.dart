@@ -5,6 +5,7 @@ import 'package:sinclear_beyond/core/network/api_client.dart';
 import 'package:sinclear_beyond/design/design_variant.dart';
 import 'package:sinclear_beyond/design/theme/design_theme.dart';
 import 'package:sinclear_beyond/design/widgets/foundation/design_surface.dart';
+import 'package:sinclear_beyond/design/widgets/primitives/design_button.dart';
 import 'package:sinclear_beyond/design/widgets/primitives/design_card.dart';
 import 'package:sinclear_beyond/features/games/models/game_models.dart';
 import 'package:sinclear_beyond/features/games/utils/game_account.dart';
@@ -227,10 +228,29 @@ void main() {
           home: DesignSurface(
             child: ListView(
               children: <Widget>[
-                DesignCard(
-                  onTap: () {},
-                  child: const StatsCcAttribution(
-                    profileUrl: 'https://stats.cc/siege/Nordwind/123',
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Expanded(
+                        child: DesignCard(
+                          onTap: () {},
+                          child: const StatsCcAttribution(
+                            profileUrl: 'https://stats.cc/siege/Nordwind/123',
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: DesignCard(
+                          child: DesignButton(
+                            label: 'Rainbow Six Siege verknüpfen',
+                            icon: Icons.add_link_rounded,
+                            fullWidth: true,
+                            onPressed: () {},
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 SiegeOverviewTab(

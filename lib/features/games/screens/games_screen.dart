@@ -166,20 +166,38 @@ class _GamesScreenState extends State<GamesScreen> {
                 if (wide)
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-                    child: IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          for (
-                            var index = 0;
-                            index < cards.length;
-                            index++
-                          ) ...[
-                            if (index > 0) SizedBox(width: tokens.spaceMd),
-                            Expanded(child: cards[index]),
-                          ],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        for (
+                          var start = 0,
+                              columns = constraints.maxWidth >= 1080 ? 3 : 2;
+                          start < cards.length;
+                          start += columns
+                        ) ...<Widget>[
+                          if (start > 0) SizedBox(height: tokens.spaceMd),
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                for (
+                                  var offset = 0;
+                                  offset < columns;
+                                  offset++
+                                ) ...<Widget>[
+                                  if (offset > 0)
+                                    SizedBox(width: tokens.spaceMd),
+                                  Expanded(
+                                    child: start + offset < cards.length
+                                        ? cards[start + offset]
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
                         ],
-                      ),
+                      ],
                     ),
                   )
                 else
