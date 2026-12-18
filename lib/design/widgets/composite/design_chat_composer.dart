@@ -195,6 +195,21 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
     }
   }
 
+  void _insertNewline() {
+    final value = _controller.value;
+    final selection = value.selection;
+    final text = value.text;
+    final start = selection.isValid ? selection.start : text.length;
+    final end = selection.isValid ? selection.end : text.length;
+    final updated = text.replaceRange(start, end, '\n');
+    if (updated.length > _maxLength) return;
+    _controller.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: start + 1),
+    );
+    widget.onTyping?.call();
+  }
+
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
     if (key != LogicalKeyboardKey.enter &&
@@ -203,8 +218,11 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
     }
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final keyboard = HardwareKeyboard.instance;
-    if (keyboard.isShiftPressed ||
-        keyboard.isControlPressed ||
+    if (keyboard.isShiftPressed) {
+      if (event is KeyDownEvent) _insertNewline();
+      return KeyEventResult.handled;
+    }
+    if (keyboard.isControlPressed ||
         keyboard.isAltPressed ||
         keyboard.isMetaPressed) {
       return KeyEventResult.ignored;

@@ -302,7 +302,9 @@ void main() {
     expect(sent, ['Hallo']);
   });
 
-  testWidgets('Shift+Enter sendet nicht', (tester) async {
+  testWidgets('Shift+Enter fügt einen Zeilenumbruch ein und sendet nicht', (
+    tester,
+  ) async {
     var calls = 0;
     await tester.pumpWidget(
       wrap(
@@ -322,7 +324,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(calls, 0);
-    expect(fieldText(tester), 'Zeile');
+    expect(fieldText(tester), 'Zeile\n');
   });
 
   testWidgets('Enter sendet nicht während IME-Komposition', (tester) async {
