@@ -109,7 +109,7 @@ class _SiegeScreenState extends State<SiegeScreen> {
     super.didChangeDependencies();
     if (!_hasLoaded) {
       _hasLoaded = true;
-      unawaited(_loadAll());
+      unawaited(Future<void>.microtask(_loadAll));
     }
   }
 
@@ -117,7 +117,11 @@ class _SiegeScreenState extends State<SiegeScreen> {
   void didUpdateWidget(covariant SiegeScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.userId != widget.userId) {
-      unawaited(_loadAll(reloadCommunity: _communityPlayers.isEmpty));
+      unawaited(
+        Future<void>.microtask(
+          () => _loadAll(reloadCommunity: _communityPlayers.isEmpty),
+        ),
+      );
     }
     if (oldWidget.tab != widget.tab && _scrollController.hasClients) {
       _scrollController.jumpTo(0);
@@ -131,6 +135,7 @@ class _SiegeScreenState extends State<SiegeScreen> {
   }
 
   Future<void> _loadAll({bool reloadCommunity = true}) async {
+    if (!mounted) return;
     final generation = ++_loadGeneration;
     setState(() {
       _loading = true;

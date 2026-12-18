@@ -8,6 +8,8 @@ import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
+import '../../../design/widgets/primitives/design_progress_bar.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/game_models.dart';
 import '../utils/game_format.dart';
 
@@ -288,14 +290,10 @@ class _SiegeRankCard extends StatelessWidget {
           ),
           if (progress != null) ...<Widget>[
             SizedBox(height: tokens.spaceMd),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(tokens.radiusSm),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 6,
-                backgroundColor: tokens.surfaceVariant,
-                valueColor: AlwaysStoppedAnimation<Color>(tierColor),
-              ),
+            DesignProgressBar(
+              value: progress,
+              color: tierColor,
+              semanticLabel: 'Rang-Fortschritt',
             ),
             SizedBox(height: tokens.spaceXs),
             DesignText(
@@ -1090,8 +1088,9 @@ class _RankingRow extends StatelessWidget {
       _RankingSort.matches => '${formatInt(siege.overall.matches)} Matches',
     };
 
-    return InkWell(
+    return PressScale(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(tokens.radiusMd),
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
         child: Row(

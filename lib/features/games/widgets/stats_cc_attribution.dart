@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/url_helper.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 
 /// Pflicht-Attribution für Daten der stats.cc API (Sandbox, Free, Hobby, Pro).
 ///
@@ -26,9 +27,10 @@ class StatsCcAttribution extends StatelessWidget {
         ? profileUrl!
         : _baseUrl;
 
-    return InkWell(
+    return PressScale(
       onTap: () => launchExternalUrl(target),
       borderRadius: BorderRadius.circular(tokens.radiusSm),
+      semanticLabel: 'Powered by stats.cc',
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: tokens.spaceXs, vertical: 2),
         child: Row(

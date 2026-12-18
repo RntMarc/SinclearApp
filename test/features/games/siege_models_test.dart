@@ -1,8 +1,16 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sinclear_beyond/core/network/api_client.dart';
+import 'package:sinclear_beyond/design/design_variant.dart';
+import 'package:sinclear_beyond/design/theme/design_theme.dart';
+import 'package:sinclear_beyond/design/widgets/foundation/design_surface.dart';
+import 'package:sinclear_beyond/design/widgets/primitives/design_card.dart';
 import 'package:sinclear_beyond/features/games/models/game_models.dart';
 import 'package:sinclear_beyond/features/games/utils/game_account.dart';
 import 'package:sinclear_beyond/features/games/utils/game_error_messages.dart';
+import 'package:sinclear_beyond/features/games/widgets/siege_tabs.dart';
+import 'package:sinclear_beyond/features/games/widgets/stats_cc_attribution.dart';
 
 void main() {
   group('normalizeGameAccountId (siege)', () {
@@ -148,5 +156,121 @@ void main() {
       );
       expect(gameErrorMessage(err, game: 'siege'), contains('Sandbox'));
     });
+  });
+
+  testWidgets('Siege widgets render cleanly with active semantics', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final stats = SiegeStats.fromJson(<String, dynamic>{
+      'accountId': 'f67508fb-fd32-414e-8c8c-e1dff7b2eb92',
+      'username': 'Nordwind',
+      'level': 312,
+      'headshotRate': 0.581,
+      'profileUrl':
+          'https://stats.cc/siege/Nordwind/f67508fb-fd32-414e-8c8c-e1dff7b2eb92',
+      'rank': <String, dynamic>{
+        'rankName': 'Gold II',
+        'tierColor': '#ffe14c',
+        'rankPoints': 2850,
+        'minPoints': 2800,
+        'maxPoints': 2900,
+      },
+      'overall': <String, dynamic>{
+        'matches': 20,
+        'wins': 12,
+        'losses': 8,
+        'winRate': 0.6,
+        'kd': 1.2,
+      },
+      'operators': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'operatorSlug': 'ram',
+          'operatorName': 'Ram',
+          'side': 'attacker',
+          'roundsPlayed': 40,
+          'wins': 24,
+          'losses': 16,
+          'winRate': 0.6,
+          'kd': 1.25,
+        },
+      ],
+      'maps': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'mapSlug': 'club-house',
+          'mapName': 'Clubhouse',
+          'matchesPlayed': 10,
+          'wins': 6,
+          'losses': 4,
+          'winRate': 0.6,
+        },
+      ],
+      'matchHistory': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'matchId': '66ed352f-47e3-4eb5-958a-f45640a1a928',
+          'mapName': 'Clubhouse',
+          'outcome': 'win',
+          'teamScore': 4,
+          'enemyScore': 2,
+          'kills': 8,
+          'deaths': 4,
+          'assists': 2,
+          'rankPointsDelta': 28,
+        },
+      ],
+    });
+
+    await tester.pumpWidget(
+      DesignScope(
+        variant: ValueNotifier<DesignVariant>(DesignVariant.auroraGlass),
+        child: MaterialApp(
+          home: DesignSurface(
+            child: ListView(
+              children: <Widget>[
+                DesignCard(
+                  onTap: () {},
+                  child: const StatsCcAttribution(
+                    profileUrl: 'https://stats.cc/siege/Nordwind/123',
+                  ),
+                ),
+                SiegeOverviewTab(
+                  stats: stats,
+                  onOpenOperators: () {},
+                  onOpenMaps: () {},
+                  onOpenMatches: () {},
+                ),
+                SiegeRankingsTab(
+                  players: <GamePlayer>[
+                    GamePlayer(
+                      userId: 'u-1',
+                      displayName: 'Nordwind',
+                      stats: GameStatsResponse(
+                        game: 'siege',
+                        userId: 'u-1',
+                        accountId: 'a-1',
+                        siege: stats,
+                      ),
+                    ),
+                  ],
+                  onTapPlayer: (_) {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    addTearDown(gesture.removePointer);
+    await gesture.moveTo(tester.getCenter(find.text('Powered by stats.cc')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Powered by stats.cc'), findsOneWidget);
+    expect(find.text('Gold II'), findsOneWidget);
+
+    handle.dispose();
   });
 }

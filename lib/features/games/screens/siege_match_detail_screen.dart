@@ -17,6 +17,7 @@ import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/game_models.dart';
 import '../utils/game_error_messages.dart';
 import '../utils/game_format.dart';
@@ -271,8 +272,9 @@ class _PlayerScoreRow extends StatelessWidget {
     final beyond = player.beyondUser;
     final rankColor = parseSiegeHexColor(player.tierColor) ?? tokens.textLow;
 
-    return InkWell(
+    return PressScale(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(tokens.radiusMd),
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
         child: Row(
