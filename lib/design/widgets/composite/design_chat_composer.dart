@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/image/image_provider_helper.dart';
@@ -194,6 +195,28 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
     }
   }
 
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    final key = event.logicalKey;
+    if (key != LogicalKeyboardKey.enter &&
+        key != LogicalKeyboardKey.numpadEnter) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isShiftPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    final composing = _controller.value.composing;
+    if (composing.isValid && !composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent) _send();
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
@@ -265,6 +288,7 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
                             ? 0.4
                             : 1,
                         child: DesignIconButton(
+                          size: _composerButtonSize,
                           icon: Icons.add_photo_alternate_rounded,
                           onPressed:
                               _busy ||
@@ -276,32 +300,61 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
                       ),
                     ),
                   Expanded(
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: TextField(
-                        controller: _controller,
-                        focusNode: _focusNode,
-                        textCapitalization: TextCapitalization.sentences,
-                        maxLines: null,
-                        maxLength: _maxLength,
-                        style: tokens.bodyStyle(tokens.textHigh),
-                        decoration: InputDecoration(
-                          hintText: widget.hintText,
-                          hintStyle: tokens.bodyStyle(tokens.textLow),
-                          border: InputBorder.none,
-                          isCollapsed: true,
-                          counterText: '',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      excludeFromSemantics: true,
+                      onTap: _focusNode.requestFocus,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: _composerMinHeight,
                         ),
-                        onChanged: (_) => widget.onTyping?.call(),
-                        onSubmitted: (_) => _send(),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Focus(
+                              canRequestFocus: false,
+                              skipTraversal: true,
+                              includeSemantics: false,
+                              onKeyEvent: _handleKeyEvent,
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: TextField(
+                                  controller: _controller,
+                                  focusNode: _focusNode,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  textInputAction: TextInputAction.send,
+                                  maxLines: null,
+                                  maxLength: _maxLength,
+                                  style: tokens.bodyStyle(tokens.textHigh),
+                                  decoration: InputDecoration(
+                                    hintText: widget.hintText,
+                                    hintStyle: tokens.bodyStyle(tokens.textLow),
+                                    border: InputBorder.none,
+                                    isCollapsed: true,
+                                    counterText: '',
+                                  ),
+                                  onChanged: (_) => widget.onTyping?.call(),
+                                  onEditingComplete: () {
+                                    // Fokus behalten, damit die Tastatur beim
+                                    // Senden offen bleibt.
+                                  },
+                                  onSubmitted: (_) => _send(),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                   SizedBox(width: tokens.spaceSm),
                   if (_busy)
                     SizedBox(
-                      width: 44,
-                      height: 44,
+                      width: _composerMinHeight,
+                      height: _composerMinHeight,
                       child: Center(
                         child: DesignSpinner(
                           size: 20,
@@ -312,6 +365,7 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
                     )
                   else
                     DesignIconButton(
+                      size: _composerButtonSize,
                       icon: _isEditing
                           ? Icons.check_rounded
                           : Icons.send_rounded,
@@ -333,6 +387,12 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
 
 /// Kantenlänge der Anhang-Vorschau im Composer.
 const double _attachmentSize = 64;
+
+/// Visuelle Kantenlänge der Composer-Buttons; das Touch-Ziel bleibt 44×44.
+const double _composerButtonSize = 40;
+
+/// Mindesthöhe der Eingabezeile und Touch-Ziel der Composer-Buttons.
+const double _composerMinHeight = 44;
 
 /// Einzelne Vorschau eines noch nicht gesendeten Bildes mit Entfernen-Badge.
 class _AttachmentThumb extends StatelessWidget {

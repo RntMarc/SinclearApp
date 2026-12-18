@@ -734,6 +734,9 @@ außerhalb der Brand-Badges bleiben `DesignText`; Tap-Ziele bleiben ≥ 48 px.
   (`tokens.durationNormal`, respektiert `disableAnimations`).
 - **`DesignChatComposer`** (`composite`) – Eingabefeld mit Edit-, Antwort- und
   Anhang-Modus (`DesignComposerImage`), `DesignSpinner` während des Sendens.
+  Enter sendet, `Shift+Enter` fügt einen Zeilenumbruch ein; einzeiliger Text
+  ist vertikal zentriert, mehrzeiliger Text wächst mit und ist oben
+  ausgerichtet. Die Buttons sind visuell 40 px groß bei 44×44-Touchziel.
 - **`DesignPollCard`**, **`DesignQuestionField`**, **`DesignQuestionEditor`**,
   **`DesignAvailabilityMatrix`**, **`DesignPollResultBar`** (`composite`) –
   Vollständige, modellfreie Umfrage-Komponenten.

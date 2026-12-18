@@ -10,14 +10,20 @@ class DesignIconButton extends StatelessWidget {
     required this.icon,
     this.onPressed,
     this.tinted = false,
+    this.size = 44,
     this.semanticLabel,
     this.tooltip,
     super.key,
-  });
+  }) : assert(size > 0);
 
   final IconData icon;
   final VoidCallback? onPressed;
   final bool tinted;
+
+  /// Visuelle Kantenlänge des Buttons.
+  ///
+  /// Das Touch-Ziel bleibt mindestens 44×44 logische Pixel.
+  final double size;
 
   /// Accessibility label for screen readers. Falls back to [tooltip].
   final String? semanticLabel;
@@ -40,17 +46,25 @@ class DesignIconButton extends StatelessWidget {
         ? tokens.onPrimary
         : tokens.textHigh;
     final radius = BorderRadius.circular(tokens.radiusMd);
+    final hitSize = size < 44 ? 44.0 : size;
+    final iconSize = size < 44 ? 18.0 : 20.0;
 
     Widget button = PressScale(
       onTap: onPressed,
       borderRadius: radius,
       semanticLabel: semanticLabel ?? tooltip,
       semanticButton: true,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(color: bg, borderRadius: radius),
-        child: Icon(icon, color: fg, size: 20),
+      child: SizedBox(
+        width: hitSize,
+        height: hitSize,
+        child: Center(
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(color: bg, borderRadius: radius),
+            child: Icon(icon, color: fg, size: iconSize),
+          ),
+        ),
       ),
     );
 

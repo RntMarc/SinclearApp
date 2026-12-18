@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sinclear_beyond/design/design_variant.dart';
@@ -259,4 +260,154 @@ void main() {
       expect(sent, ['']);
     },
   );
+
+  testWidgets('Enter sendet die Nachricht und leert das Feld', (tester) async {
+    final sent = <String>[];
+    await tester.pumpWidget(
+      wrap(
+        DesignChatComposer(
+          onSend: (text) async {
+            sent.add(text);
+            return true;
+          },
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'Hallo');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(sent, ['Hallo']);
+    expect(fieldText(tester), '');
+  });
+
+  testWidgets('Numpad-Enter sendet ebenfalls', (tester) async {
+    final sent = <String>[];
+    await tester.pumpWidget(
+      wrap(
+        DesignChatComposer(
+          onSend: (text) async {
+            sent.add(text);
+            return true;
+          },
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'Hallo');
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+    await tester.pumpAndSettle();
+
+    expect(sent, ['Hallo']);
+  });
+
+  testWidgets('Shift+Enter sendet nicht', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      wrap(
+        DesignChatComposer(
+          onSend: (_) async {
+            calls++;
+            return true;
+          },
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'Zeile');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+
+    expect(calls, 0);
+    expect(fieldText(tester), 'Zeile');
+  });
+
+  testWidgets('Enter sendet nicht während IME-Komposition', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      wrap(
+        DesignChatComposer(
+          onSend: (_) async {
+            calls++;
+            return true;
+          },
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'Hallo');
+    final controller = tester
+        .widget<TextField>(find.byType(TextField))
+        .controller!;
+    controller.value = const TextEditingValue(
+      text: 'Hallo',
+      selection: TextSelection.collapsed(offset: 5),
+      composing: TextRange(start: 0, end: 5),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(calls, 0);
+    expect(controller.text, 'Hallo');
+  });
+
+  testWidgets('Senden-Aktion der Tastatur sendet und hält den Fokus', (
+    tester,
+  ) async {
+    final sent = <String>[];
+    await tester.pumpWidget(
+      wrap(
+        DesignChatComposer(
+          onSend: (text) async {
+            sent.add(text);
+            return true;
+          },
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'Hallo');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+
+    expect(sent, ['Hallo']);
+    expect(fieldText(tester), '');
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('einzeiliger Text ist vertikal zentriert', (tester) async {
+    await tester.pumpWidget(
+      wrap(DesignChatComposer(onSend: (_) async => true)),
+    );
+    await tester.enterText(find.byType(TextField), 'Hallo');
+    await tester.pump();
+
+    final textCenter = tester.getCenter(find.byType(TextField)).dy;
+    final sendCenter = tester.getCenter(find.byIcon(Icons.send_rounded)).dy;
+    expect(textCenter, closeTo(sendCenter, 0.01));
+  });
+
+  testWidgets('mehrzeiliger Text wächst ohne Zentrierung', (tester) async {
+    await tester.pumpWidget(
+      wrap(DesignChatComposer(onSend: (_) async => true)),
+    );
+    await tester.enterText(
+      find.byType(TextField),
+      List.filled(120, 'Wort').join(' '),
+    );
+    await tester.pump();
+
+    final field = find.byType(TextField);
+    expect(tester.getSize(field).height, greaterThan(44));
+    expect(
+      tester.getTopLeft(field).dy,
+      lessThan(tester.getTopLeft(find.byIcon(Icons.send_rounded)).dy),
+    );
+  });
 }
