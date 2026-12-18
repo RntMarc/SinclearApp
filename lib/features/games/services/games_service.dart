@@ -117,6 +117,19 @@ class GamesService {
     );
   }
 
+  /// Detaillierte Match-Daten (Scoreboard, Runden, Operator-Picks) eines
+  /// Rainbow Six Siege Matches (`GET /games/siege/matches/{matchId}`).
+  Future<SiegeMatchDetail> siegeMatchDetail(String matchId) async {
+    final data = await _api.get(
+      '/games/siege/matches/$matchId',
+      token: await _token(),
+    );
+    final payload = data['data'];
+    return SiegeMatchDetail.fromJson(
+      payload is Map<String, dynamic> ? payload : const <String, dynamic>{},
+    );
+  }
+
   /// Aggregierte Übersicht aller getrackten Minecraft-Spieler.
   ///
   /// Ohne [serverId] über alle Server; mit [serverId] nur dieser Server.

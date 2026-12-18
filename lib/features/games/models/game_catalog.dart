@@ -36,6 +36,11 @@ const List<GameDefinition> gameCatalog = <GameDefinition>[
     icon: Icons.view_in_ar_rounded,
     logoAsset: 'assets/games/minecraft.png',
   ),
+  GameDefinition(
+    slug: 'siege',
+    name: 'Rainbow Six Siege',
+    icon: Icons.gps_fixed_rounded,
+  ),
 ];
 
 /// Liefert die Definition zu einem Spiel-Slug, falls unterstützt.

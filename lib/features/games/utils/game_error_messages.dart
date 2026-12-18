@@ -9,19 +9,29 @@ String gameErrorMessage(Object error, {String? game}) {
   if (error is! ApiException) {
     return 'Die Anfrage ist fehlgeschlagen. Bitte versuche es erneut.';
   }
-  final isMinecraft = game == 'minecraft';
   return switch (error.errorCode) {
-    'invalid_account_id' =>
-      isMinecraft
-          ? 'Bitte gib eine gültige Minecraft-UUID oder einen Spielernamen '
-                '(3–16 Zeichen) ein.'
-          : 'Die Steam-ID ist ungültig. Erlaubt sind SteamID3 (max. 10 Ziffern) '
-                'oder SteamID64.',
-    'account_not_found' =>
-      isMinecraft
-          ? 'Zu dieser UUID bzw. diesem Spielernamen wurde kein Minecraft-Account '
-                'gefunden.'
-          : 'Zu dieser Steam-ID wurde kein Profil gefunden.',
+    'invalid_account_id' => switch (game) {
+      'minecraft' =>
+        'Bitte gib eine gültige Minecraft-UUID oder einen Spielernamen '
+            '(3–16 Zeichen) ein.',
+      'siege' =>
+        'Bitte gib einen gültigen PC-Ubisoft-Benutzernamen (2–32 Zeichen) '
+            'oder eine Profil-UUID ein.',
+      _ =>
+        'Die Steam-ID ist ungültig. Erlaubt sind SteamID3 (max. 10 Ziffern) '
+            'oder SteamID64.',
+    },
+    'account_not_found' => switch (game) {
+      'minecraft' =>
+        'Zu dieser UUID bzw. diesem Spielernamen wurde kein Minecraft-Account '
+            'gefunden.',
+      'siege' =>
+        'Zu diesem Ubisoft-Namen bzw. dieser Profil-UUID wurde kein PC-Profil '
+            'gefunden.',
+      _ => 'Zu dieser Steam-ID wurde kein Profil gefunden.',
+    },
+    'profile_not_allowed' =>
+      'Dieses Profil ist in der aktuellen stats.cc-Sandbox nicht freigeschaltet.',
     'account_already_linked' =>
       'Dieser Account ist bereits mit einem anderen Nutzer verknüpft.',
     'game_api_unavailable' =>

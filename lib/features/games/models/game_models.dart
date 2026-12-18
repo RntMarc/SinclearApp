@@ -1,5 +1,9 @@
 import 'dart:math' as math;
 
+import 'siege_models.dart';
+
+export 'siege_models.dart';
+
 /// Ein mit dem Beyond-Konto verknüpfter Spiele-Account.
 ///
 /// Die API speichert nur Profil-/Identitätsdaten; die Statistiken kommen aus
@@ -53,6 +57,7 @@ class GameStatsResponse {
     required this.accountId,
     this.stats,
     this.minecraft,
+    this.siege,
     this.lastRefreshedAt,
     this.nextRefreshAt,
   });
@@ -67,11 +72,14 @@ class GameStatsResponse {
   /// Minecraft-Statistiken; nur gesetzt, wenn [game] `minecraft` ist.
   final MinecraftStats? minecraft;
 
+  /// Rainbow Six Siege Statistiken; nur gesetzt, wenn [game] `siege` ist.
+  final SiegeStats? siege;
+
   final String? lastRefreshedAt;
   final String? nextRefreshAt;
 
   /// Ob für das Spiel Statistiken vorliegen (unabhängig vom Spieltyp).
-  bool get hasStats => stats != null || minecraft != null;
+  bool get hasStats => stats != null || minecraft != null || siege != null;
 
   factory GameStatsResponse.fromJson(Map<String, dynamic> json) {
     final game = json['game'] as String? ?? '';
@@ -86,6 +94,9 @@ class GameStatsResponse {
           : null,
       minecraft: game == 'minecraft' && statsMap != null
           ? MinecraftStats.fromJson(statsMap)
+          : null,
+      siege: game == 'siege' && statsMap != null
+          ? SiegeStats.fromJson(statsMap)
           : null,
       lastRefreshedAt: json['lastRefreshedAt'] as String?,
       nextRefreshAt: json['nextRefreshAt'] as String?,
@@ -1254,6 +1265,8 @@ class GamePlayer {
   DeadlockRank? get rank => stats?.stats?.rank;
 
   MinecraftStats? get minecraft => stats?.minecraft;
+
+  SiegeStats? get siege => stats?.siege;
 
   GameSummary get summary => stats?.stats == null
       ? GameSummary.empty

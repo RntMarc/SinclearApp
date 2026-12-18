@@ -163,9 +163,7 @@ class _GamePlayerPickerSheetState extends State<_GamePlayerPickerSheet> {
           if (_loading)
             Padding(
               padding: EdgeInsets.all(tokens.spaceXl),
-              child: Center(
-                child: DesignSpinner(color: tokens.primary),
-              ),
+              child: Center(child: DesignSpinner(color: tokens.primary)),
             )
           else if (_error != null)
             Column(
@@ -228,6 +226,17 @@ class _GamePlayerPickerSheetState extends State<_GamePlayerPickerSheet> {
         '$sourceCount ${sourceCount == 1 ? 'Welt' : 'Welten'}',
       ];
       return parts.join(' · ');
+    }
+    final siege = player.siege;
+    if (siege != null) {
+      final parts = <String>[
+        if (siege.rank != null) siege.rank!.rankName,
+        if (siege.overall.matches > 0)
+          '${formatDecimal(siege.overall.kd, digits: 2)} K/D',
+        if (siege.overall.matches > 0)
+          '${formatPercent(siege.overall.winRate)} WR',
+      ];
+      return parts.isEmpty ? 'Noch keine Daten' : parts.join(' · ');
     }
     final summary = player.summary;
     final rank = player.rank?.label;

@@ -17,6 +17,7 @@ import '../models/game_models.dart';
 import '../utils/game_error_messages.dart';
 import '../utils/game_format.dart';
 import '../widgets/game_logo.dart';
+import '../widgets/stats_cc_attribution.dart';
 
 /// Übersicht der unterstützten Spiele mit den eigenen Statistiken.
 class GamesScreen extends StatefulWidget {
@@ -295,7 +296,9 @@ class _GameOverviewCard extends StatelessWidget {
     final tokens = DesignTheme.of(context);
     final linked = account != null;
     final isMinecraft = game.slug == 'minecraft';
+    final isSiege = game.slug == 'siege';
     final minecraft = stats?.minecraft;
+    final siege = stats?.siege;
     final summary = stats?.stats == null
         ? null
         : GameSummary.fromStats(stats!.stats!);
@@ -305,9 +308,15 @@ class _GameOverviewCard extends StatelessWidget {
               ? (minecraft?.playerName ??
                     account!.displayName ??
                     'Noch keine Statistiken')
+              : isSiege
+              ? (siege?.rank != null
+                    ? '${siege!.rank!.rankName} · ${formatInt(siege.rank!.rankPoints)} RP'
+                    : (siege?.username ??
+                          account!.displayName ??
+                          'Noch keine Rangdaten'))
               : (rank?.label ?? 'Noch keine Rangdaten'))
         : 'Nicht verknüpft';
-    final metrics = _metrics(summary, minecraft, isMinecraft);
+    final metrics = _metrics(summary, minecraft, siege, isMinecraft, isSiege);
     final hasMetrics = linked && metrics.isNotEmpty;
     final freshness = hasMetrics ? _freshnessLine() : null;
 
@@ -358,12 +367,23 @@ class _GameOverviewCard extends StatelessWidget {
           if (hasMetrics) ...<Widget>[
             SizedBox(height: tokens.spaceLg),
             _MetricStrip(metrics: metrics),
-            if (freshness != null) ...<Widget>[
+            if (freshness != null || isSiege) ...<Widget>[
               SizedBox(height: tokens.spaceSm),
-              DesignText(
-                freshness,
-                style: DesignTextStyle.label,
-                color: tokens.textLow,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: tokens.spaceSm,
+                runSpacing: tokens.spaceXs,
+                children: <Widget>[
+                  if (freshness != null)
+                    DesignText(
+                      freshness,
+                      style: DesignTextStyle.label,
+                      color: tokens.textLow,
+                    ),
+                  if (isSiege)
+                    StatsCcAttribution(profileUrl: siege?.profileUrl),
+                ],
               ),
             ],
           ] else if (linked && stats?.hasStats != true) ...<Widget>[
@@ -393,7 +413,9 @@ class _GameOverviewCard extends StatelessWidget {
   List<({String label, String value})> _metrics(
     GameSummary? summary,
     MinecraftStats? minecraft,
+    SiegeStats? siege,
     bool isMinecraft,
+    bool isSiege,
   ) {
     if (account == null) return const <({String label, String value})>[];
     if (isMinecraft) {
@@ -405,6 +427,14 @@ class _GameOverviewCard extends StatelessWidget {
         ),
         (label: 'Tode', value: formatInt(minecraft.deaths)),
         (label: 'Mobs', value: formatInt(minecraft.mobKills)),
+      ];
+    }
+    if (isSiege) {
+      if (siege == null) return const <({String label, String value})>[];
+      return <({String label, String value})>[
+        (label: 'Spiele', value: formatInt(siege.overall.matches)),
+        (label: 'Winrate', value: formatPercent(siege.overall.winRate)),
+        (label: 'K/D', value: formatDecimal(siege.overall.kd, digits: 2)),
       ];
     }
     if (summary == null) return const <({String label, String value})>[];
@@ -421,6 +451,7 @@ class _GameOverviewCard extends StatelessWidget {
   String? _freshnessLine() {
     final lastSynced =
         stats?.minecraft?.syncedAt ??
+        stats?.siege?.syncedAt ??
         stats?.lastRefreshedAt ??
         account?.lastSyncedAt;
     if (lastSynced == null) return null;

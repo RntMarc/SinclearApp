@@ -87,6 +87,8 @@ import '../features/games/screens/games_screen.dart';
 import '../features/games/screens/game_stats_screen.dart';
 import '../features/games/screens/deadlock_match_detail_screen.dart';
 import '../features/games/screens/deadlock_screen.dart';
+import '../features/games/screens/siege_match_detail_screen.dart';
+import '../features/games/screens/siege_screen.dart';
 import '../features/games/screens/game_compare_screen.dart';
 import '../features/games/screens/minecraft_screen.dart';
 import '../features/games/screens/manage_games_screen.dart';
@@ -410,6 +412,19 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
                           .map((id) => id.trim())
                           .where((id) => id.isNotEmpty)
                           .toList(),
+                    ),
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: 'siege',
+                builder: (context, state) =>
+                    SiegeScreen.fromQuery(state.uri.queryParameters),
+                routes: [
+                  GoRoute(
+                    path: 'match/:matchId',
+                    builder: (context, state) => SiegeMatchDetailScreen(
+                      matchId: state.pathParameters['matchId']!,
                     ),
                   ),
                 ],
