@@ -7,6 +7,7 @@ import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_metric_bar.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
@@ -205,20 +206,17 @@ class _DeadlockHeroesTabState extends State<DeadlockHeroesTab> {
             ],
           ),
           SizedBox(height: tokens.spaceSm),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            child: Row(
-              children: <Widget>[
-                for (var i = 0; i < _DeadlockHeroSort.values.length; i++) ...[
-                  if (i > 0) SizedBox(width: tokens.spaceXs),
-                  DesignChip(
-                    label: _DeadlockHeroSort.values[i].label,
-                    selected: _sort == _DeadlockHeroSort.values[i],
-                    onTap: () =>
-                        setState(() => _sort = _DeadlockHeroSort.values[i]),
-                  ),
-                ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DesignTabBar(
+              size: DesignTabBarSize.compact,
+              scrollable: true,
+              index: _DeadlockHeroSort.values.indexOf(_sort),
+              onChanged: (index) =>
+                  setState(() => _sort = _DeadlockHeroSort.values[index]),
+              items: <DesignTabBarItem>[
+                for (final sort in _DeadlockHeroSort.values)
+                  DesignTabBarItem(label: sort.label),
               ],
             ),
           ),
@@ -741,17 +739,19 @@ class _DeadlockCommunityHeroesTabState
             onChanged: (value) => setState(() => _query = value),
           ),
           SizedBox(height: tokens.spaceSm),
-          Wrap(
-            spacing: tokens.spaceXs,
-            runSpacing: tokens.spaceXs,
-            children: <Widget>[
-              for (final sort in _CommunityHeroSort.values)
-                DesignChip(
-                  label: sort.label,
-                  selected: _sort == sort,
-                  onTap: () => setState(() => _sort = sort),
-                ),
-            ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DesignTabBar(
+              size: DesignTabBarSize.compact,
+              scrollable: true,
+              index: _CommunityHeroSort.values.indexOf(_sort),
+              onChanged: (index) =>
+                  setState(() => _sort = _CommunityHeroSort.values[index]),
+              items: <DesignTabBarItem>[
+                for (final sort in _CommunityHeroSort.values)
+                  DesignTabBarItem(label: sort.label),
+              ],
+            ),
           ),
           SizedBox(height: tokens.spaceMd),
           if (list.isEmpty)

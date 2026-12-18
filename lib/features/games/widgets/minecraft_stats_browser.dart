@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
 import '../models/game_models.dart';
 import '../utils/game_format.dart';
@@ -14,9 +14,9 @@ import 'minecraft_sort_chips.dart';
 /// Durchsuch-, filter- und sortierbarer Statistik-Browser für Minecraft
 /// (funktioniert sowohl in Spieler- als auch in Server-Gesamt-Sicht).
 ///
-/// Gliedert `minecraft:custom` nach Themen/Einheiten (Zeit, Bewegung, Kampf,
-/// Interaktion & Welt, Sonstiges) und bietet kontextuelle Filter für Mobs
-/// (Verhalten) und Blöcke (Gruppen) sowie externe Icons.
+/// Baut als Sliver-Gruppe ([SliverMainAxisGroup] + [SliverList.builder]),
+/// sodass lange Listen mit 1.000+ Einträgen vollständig lazy gerendert werden
+/// (ohne `shrinkWrap: true`).
 class MinecraftStatsBrowser extends StatefulWidget {
   const MinecraftStatsBrowser({required this.data, super.key});
 
@@ -66,7 +66,7 @@ class _MinecraftStatsBrowserState extends State<MinecraftStatsBrowser> {
         _categoryFilter == 'minecraft:killed_by';
     final isBlockCategory = _categoryFilter == 'minecraft:mined';
 
-    return Column(
+    final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Padding(
@@ -91,32 +91,28 @@ class _MinecraftStatsBrowserState extends State<MinecraftStatsBrowser> {
               tokens.spaceLg,
               tokens.spaceSm,
             ),
-            child: Wrap(
-              spacing: tokens.spaceXs,
-              runSpacing: tokens.spaceXs,
-              children: <Widget>[
-                DesignChip(
-                  label: 'Alle Kategorien',
-                  selected: _categoryFilter == null,
-                  onTap: () => setState(() {
-                    _categoryFilter = null;
-                    _customGroupFilter = null;
-                    _mobFilter = null;
-                    _blockFilter = null;
-                  }),
-                ),
-                for (final category in availableCategories)
-                  DesignChip(
-                    label: minecraftCategoryLabel(category),
-                    selected: _categoryFilter == category,
-                    onTap: () => setState(() {
-                      _categoryFilter = category;
-                      _customGroupFilter = null;
-                      _mobFilter = null;
-                      _blockFilter = null;
-                    }),
-                  ),
-              ],
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: DesignTabBar(
+                size: DesignTabBarSize.compact,
+                scrollable: true,
+                index: _categoryFilter == null
+                    ? 0
+                    : availableCategories.indexOf(_categoryFilter!) + 1,
+                onChanged: (index) => setState(() {
+                  _categoryFilter = index == 0
+                      ? null
+                      : availableCategories[index - 1];
+                  _customGroupFilter = null;
+                  _mobFilter = null;
+                  _blockFilter = null;
+                }),
+                items: <DesignTabBarItem>[
+                  const DesignTabBarItem(label: 'Alle Kategorien'),
+                  for (final category in availableCategories)
+                    DesignTabBarItem(label: minecraftCategoryLabel(category)),
+                ],
+              ),
             ),
           ),
         ],
@@ -128,22 +124,28 @@ class _MinecraftStatsBrowserState extends State<MinecraftStatsBrowser> {
               tokens.spaceLg,
               tokens.spaceSm,
             ),
-            child: Wrap(
-              spacing: tokens.spaceXs,
-              runSpacing: tokens.spaceXs,
-              children: <Widget>[
-                DesignChip(
-                  label: 'Alle Themen',
-                  selected: _customGroupFilter == null,
-                  onTap: () => setState(() => _customGroupFilter = null),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: DesignTabBar(
+                size: DesignTabBarSize.compact,
+                scrollable: true,
+                index: _customGroupFilter == null
+                    ? 0
+                    : MinecraftCustomStatGroup.values.indexOf(
+                            _customGroupFilter!,
+                          ) +
+                          1,
+                onChanged: (index) => setState(
+                  () => _customGroupFilter = index == 0
+                      ? null
+                      : MinecraftCustomStatGroup.values[index - 1],
                 ),
-                for (final group in MinecraftCustomStatGroup.values)
-                  DesignChip(
-                    label: group.label,
-                    selected: _customGroupFilter == group,
-                    onTap: () => setState(() => _customGroupFilter = group),
-                  ),
-              ],
+                items: <DesignTabBarItem>[
+                  const DesignTabBarItem(label: 'Alle Themen'),
+                  for (final group in MinecraftCustomStatGroup.values)
+                    DesignTabBarItem(label: group.label),
+                ],
+              ),
             ),
           ),
         if (isMobCategory)
@@ -154,22 +156,25 @@ class _MinecraftStatsBrowserState extends State<MinecraftStatsBrowser> {
               tokens.spaceLg,
               tokens.spaceSm,
             ),
-            child: Wrap(
-              spacing: tokens.spaceXs,
-              runSpacing: tokens.spaceXs,
-              children: <Widget>[
-                DesignChip(
-                  label: 'Alle Mobs',
-                  selected: _mobFilter == null,
-                  onTap: () => setState(() => _mobFilter = null),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: DesignTabBar(
+                size: DesignTabBarSize.compact,
+                scrollable: true,
+                index: _mobFilter == null
+                    ? 0
+                    : MinecraftMobCategory.values.indexOf(_mobFilter!) + 1,
+                onChanged: (index) => setState(
+                  () => _mobFilter = index == 0
+                      ? null
+                      : MinecraftMobCategory.values[index - 1],
                 ),
-                for (final category in MinecraftMobCategory.values)
-                  DesignChip(
-                    label: category.label,
-                    selected: _mobFilter == category,
-                    onTap: () => setState(() => _mobFilter = category),
-                  ),
-              ],
+                items: <DesignTabBarItem>[
+                  const DesignTabBarItem(label: 'Alle Mobs'),
+                  for (final category in MinecraftMobCategory.values)
+                    DesignTabBarItem(label: category.label),
+                ],
+              ),
             ),
           ),
         if (isBlockCategory)
@@ -180,22 +185,25 @@ class _MinecraftStatsBrowserState extends State<MinecraftStatsBrowser> {
               tokens.spaceLg,
               tokens.spaceSm,
             ),
-            child: Wrap(
-              spacing: tokens.spaceXs,
-              runSpacing: tokens.spaceXs,
-              children: <Widget>[
-                DesignChip(
-                  label: 'Alle Blöcke',
-                  selected: _blockFilter == null,
-                  onTap: () => setState(() => _blockFilter = null),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: DesignTabBar(
+                size: DesignTabBarSize.compact,
+                scrollable: true,
+                index: _blockFilter == null
+                    ? 0
+                    : MinecraftBlockCategory.values.indexOf(_blockFilter!) + 1,
+                onChanged: (index) => setState(
+                  () => _blockFilter = index == 0
+                      ? null
+                      : MinecraftBlockCategory.values[index - 1],
                 ),
-                for (final category in MinecraftBlockCategory.values)
-                  DesignChip(
-                    label: category.label,
-                    selected: _blockFilter == category,
-                    onTap: () => setState(() => _blockFilter = category),
-                  ),
-              ],
+                items: <DesignTabBarItem>[
+                  const DesignTabBarItem(label: 'Alle Blöcke'),
+                  for (final category in MinecraftBlockCategory.values)
+                    DesignTabBarItem(label: category.label),
+                ],
+              ),
             ),
           ),
         Padding(
@@ -210,81 +218,89 @@ class _MinecraftStatsBrowserState extends State<MinecraftStatsBrowser> {
             onChanged: (sort) => setState(() => _sort = sort),
           ),
         ),
+      ],
+    );
+
+    return SliverMainAxisGroup(
+      slivers: <Widget>[
+        SliverToBoxAdapter(child: controls),
         if (items.isEmpty)
-          Padding(
-            padding: EdgeInsets.all(tokens.spaceLg),
-            child: DesignText(
-              'Keine Statistik passt zu Suche und Filter.',
-              style: DesignTextStyle.body,
-              color: tokens.textLow,
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(tokens.spaceLg),
+              child: DesignText(
+                'Keine Statistik passt zu Suche und Filter.',
+                style: DesignTextStyle.body,
+                color: tokens.textLow,
+              ),
             ),
           )
         else
-          ListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
+          SliverPadding(
             padding: EdgeInsets.only(bottom: tokens.spaceXl),
-            itemCount: items.length,
-            itemBuilder: (context, index) {
-              final item = items[index];
-              if (item is String) {
+            sliver: SliverList.builder(
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final item = items[index];
+                if (item is String) {
+                  return Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spaceLg,
+                      index == 0 ? tokens.spaceSm : tokens.spaceLg,
+                      tokens.spaceLg,
+                      tokens.spaceXs,
+                    ),
+                    child: DesignText(item, style: DesignTextStyle.subtitle),
+                  );
+                }
+                final entry = item as MinecraftStatEntry;
+                final sublabel = _rowSublabel(entry);
                 return Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    tokens.spaceLg,
-                    index == 0 ? tokens.spaceSm : tokens.spaceLg,
-                    tokens.spaceLg,
-                    tokens.spaceXs,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: tokens.spaceLg,
+                    vertical: tokens.spaceXs,
                   ),
-                  child: DesignText(item, style: DesignTextStyle.subtitle),
-                );
-              }
-              final entry = item as MinecraftStatEntry;
-              final sublabel = _rowSublabel(entry);
-              return Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.spaceLg,
-                  vertical: tokens.spaceXs,
-                ),
-                child: Row(
-                  children: <Widget>[
-                    MinecraftIcon(
-                      minecraftId: entry.stat,
-                      category: entry.category,
-                      fallbackIcon: _fallbackIcon(entry.category),
-                      size: 18,
-                    ),
-                    SizedBox(width: tokens.spaceSm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          DesignText(
-                            minecraftStatLabel(entry.stat),
-                            style: DesignTextStyle.body,
-                          ),
-                          if (sublabel != null)
+                  child: Row(
+                    children: <Widget>[
+                      MinecraftIcon(
+                        minecraftId: entry.stat,
+                        category: entry.category,
+                        fallbackIcon: _fallbackIcon(entry.category),
+                        size: 18,
+                      ),
+                      SizedBox(width: tokens.spaceSm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
                             DesignText(
-                              sublabel,
-                              style: DesignTextStyle.label,
-                              color: tokens.textLow,
+                              minecraftStatLabel(entry.stat),
+                              style: DesignTextStyle.body,
                             ),
-                        ],
+                            if (sublabel != null)
+                              DesignText(
+                                sublabel,
+                                style: DesignTextStyle.label,
+                                color: tokens.textLow,
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                    SizedBox(width: tokens.spaceSm),
-                    DesignText(
-                      formatMinecraftStatValue(
-                        entry.category,
-                        entry.stat,
-                        entry.value,
+                      SizedBox(width: tokens.spaceSm),
+                      DesignText(
+                        formatMinecraftStatValue(
+                          entry.category,
+                          entry.stat,
+                          entry.value,
+                        ),
+                        style: DesignTextStyle.body,
+                        color: tokens.textHigh,
                       ),
-                      style: DesignTextStyle.body,
-                      color: tokens.textHigh,
-                    ),
-                  ],
-                ),
-              );
-            },
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
       ],
     );

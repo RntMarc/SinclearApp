@@ -72,6 +72,8 @@ BUILD_WEB = ROOT / 'build' / 'web'
 BUILD_APK = ROOT / 'build' / 'app' / 'outputs' / 'flutter-apk' / 'app-release.apk'
 DIST = ROOT / 'dist'
 MINECRAFT_ADVANCEMENTS_SCRIPT = ROOT / 'tool' / 'minecraft_advancements.py'
+MINECRAFT_ASSETS_SCRIPT = ROOT / 'tool' / 'minecraft_assets.py'
+MINECRAFT_ASSETS_BUILD_DIR = ROOT / '.minecraft-assets'
 
 # ── ANSI-Farben ────────────────────────────────────────────────────────────
 R = '\033[0m'
@@ -251,17 +253,20 @@ def prompt_environment():
         print(f'  {Y}⚠  Bitte 1 (RELEASE) oder 2 (PREVIEW) eingeben.{R}')
 
 
-def prompt_update_minecraft_advancements():
-    """Fragt, ob die gebündelten Minecraft-Advancement-Texte aktualisiert werden."""
-    print(f'  {B}Minecraft-Advancements vor dem Build aktualisieren?{R}')
+def prompt_update_minecraft_assets():
+    """Fragt, ob Minecraft-Advancements und Icon-Atlanten aus client.jar
+    aktualisiert werden sollen.
+    """
+    print(f'  {B}Minecraft-Assets (Advancements & Icon-Atlanten) vor dem Build aktualisieren?{R}')
     print(
-        f'    {GR}Lädt die offiziellen Java-Sprachdaten von Mojang (~42 MB) '
-        f'und aktualisiert die gebündelten Assets.{R}'
+        f'    {GR}Lädt einmalig die offizielle Java client.jar von Mojang (~42 MB), '
+        f'aktualisiert die gebündelten Advancement-Texte und erzeugt die '
+        f'Sprite-Atlanten (Blöcke, Items & Mob-Köpfe) für api/public/minecraft-assets/.{R}'
     )
     while True:
         try:
             answer = input(
-                f'  {B}Minecraft-Advancements aktualisieren?{R} '
+                f'  {B}Minecraft-Assets aktualisieren?{R} '
                 f'[{B}j{R}/N]: '
             ).strip().lower()
         except (EOFError, KeyboardInterrupt):
@@ -274,13 +279,71 @@ def prompt_update_minecraft_advancements():
         print(f'  {Y}⚠  Bitte j oder N eingeben.{R}')
 
 
-def update_minecraft_advancements():
-    """Führt das Upgrade-/Prüfskript für die Advancement-Assets aus."""
-    script = MINECRAFT_ADVANCEMENTS_SCRIPT
-    if not script.is_file():
-        fail(f'Minecraft-Update-Skript nicht gefunden: {script}')
-    cmd = f'{shlex.quote(sys.executable)} {shlex.quote(str(script))} --update'
-    run_cmd(cmd)
+def update_minecraft_assets():
+    """Aktualisiert Advancement-Sprachdateien und erzeugt die Icon-Atlanten
+    aus einem einzigen Mojang client.jar-Download.
+    """
+    if not MINECRAFT_ADVANCEMENTS_SCRIPT.is_file():
+        fail(f'Minecraft-Update-Skript nicht gefunden: {MINECRAFT_ADVANCEMENTS_SCRIPT}')
+    if not MINECRAFT_ASSETS_SCRIPT.is_file():
+        fail(f'Minecraft-Assets-Skript nicht gefunden: {MINECRAFT_ASSETS_SCRIPT}')
+
+    if DRY_RUN:
+        print(f'    {GR}→ Lade Mojang client.jar (einmalig) und aktualisiere Advancements + Icon-Atlanten{R}')
+        return True
+
+    import importlib.util
+    import tempfile
+
+    spec = importlib.util.spec_from_file_location('minecraft_assets', MINECRAFT_ASSETS_SCRIPT)
+    if spec is None or spec.loader is None:
+        fail(f'Konnte {MINECRAFT_ASSETS_SCRIPT} nicht laden.')
+    mc_assets = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mc_assets)
+
+    version_entry = mc_assets.resolve_version()
+    mc_version = version_entry['id']
+    print(f'    Minecraft Java {mc_version} ({version_entry.get("releaseTime", "?")})')
+
+    with tempfile.TemporaryDirectory(prefix='sinclear-mc-jar-') as tmp:
+        jar_path = Path(tmp) / 'client.jar'
+        print(f'    {GR}Lade Client-JAR von Mojang …{R}')
+        mc_assets.download_client_jar(version_entry, jar_path)
+
+        # 1. Advancements (DE/EN) mit bereits geladener JAR aktualisieren.
+        cmd_adv = (
+            f'{shlex.quote(sys.executable)} '
+            f'{shlex.quote(str(MINECRAFT_ADVANCEMENTS_SCRIPT))} '
+            f'--update --version {shlex.quote(mc_version)} '
+            f'--jar {shlex.quote(str(jar_path))}'
+        )
+        run_cmd(cmd_adv)
+
+        # 2. Sprite-Atlanten (Blöcke, Items, Mob-Köpfe) erzeugen.
+        cmd_icons = (
+            f'{shlex.quote(sys.executable)} '
+            f'{shlex.quote(str(MINECRAFT_ASSETS_SCRIPT))} '
+            f'--build --version {shlex.quote(mc_version)} '
+            f'--jar {shlex.quote(str(jar_path))} '
+            f'--output {shlex.quote(str(MINECRAFT_ASSETS_BUILD_DIR))}'
+        )
+        run_cmd(cmd_icons)
+
+    return True
+
+
+def upload_minecraft_assets_ftp(ftp):
+    """Lädt zuvor gebaute Minecraft-Icon-Atlanten nach api/public/minecraft-assets/ hoch."""
+    if not (MINECRAFT_ASSETS_BUILD_DIR / 'manifest.json').is_file():
+        return
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location('minecraft_assets', MINECRAFT_ASSETS_SCRIPT)
+    if spec is None or spec.loader is None:
+        fail(f'Konnte {MINECRAFT_ASSETS_SCRIPT} nicht laden.')
+    mc_assets = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mc_assets)
+    mc_assets.upload_assets_ftp(ftp, MINECRAFT_ASSETS_BUILD_DIR)
 
 
 def parse_version():
@@ -928,12 +991,13 @@ def main():
     step('📝  Changelog')
     changelog = prompt_changelog(old_data)
 
-    # ── 4. Minecraft-Advancements (optional) ──────────────────────────
-    step('🧱  Minecraft-Advancements')
-    if prompt_update_minecraft_advancements():
-        update_minecraft_advancements()
+    # ── 4. Minecraft-Assets (optional: Advancements & Icon-Atlanten) ──
+    step('🧱  Minecraft-Assets (Advancements & Icon-Atlanten)')
+    updated_mc_assets = False
+    if prompt_update_minecraft_assets():
+        updated_mc_assets = update_minecraft_assets()
     else:
-        print(f'    {GR}Minecraft-Advancements übersprungen{R}')
+        print(f'    {GR}Minecraft-Assets übersprungen{R}')
 
     # ── 5. Build ──────────────────────────────────────────────────────
     # Öffentliche Build-Metadaten (API_BASE_URL, APP_ID, APP_VERSION,
@@ -1004,6 +1068,8 @@ def main():
         print(f'    {GR}→ Atomarer Switch zum Schluss: .htaccess, sw.js, '
               f'manifest.json, version.json, index.html{R}')
         print(f'    {GR}→ Lade {apk_name} → {remote_root}/downloads/ hoch{R}')
+        if updated_mc_assets:
+            print(f'    {GR}→ Lade Minecraft-Icon-Atlanten → api/public/minecraft-assets/ hoch{R}')
         print(f'    {GR}→ Schreibe api/app_version.json erst nach Web + APK{R}')
         print(f'    {GR}→ Bereinige verwaiste Hashes/Versionen (> 30 Tage){R}')
         print(json.dumps(vj_data, indent=4, ensure_ascii=False))
@@ -1086,6 +1152,11 @@ def main():
         ftp_upload_file(ftp, str(BUILD_APK), f'downloads/{apk_name}',
                         label=f'downloads/{apk_name}')
 
+        # 7e2. Minecraft-Icon-Atlanten hochladen (falls aktualisiert).
+        if updated_mc_assets and (MINECRAFT_ASSETS_BUILD_DIR / 'manifest.json').is_file():
+            print(f'    {GR}Minecraft-Icon-Atlanten hochladen …{R}')
+            upload_minecraft_assets_ftp(ftp)
+
         # 7f. app_version.json erst schreiben, wenn Web und APK erfolgreich sind.
         print(f'    {GR}app_version.json aktualisieren …{R}')
         ftp_mkdir(ftp, 'api')
@@ -1113,6 +1184,9 @@ def main():
         ok(f'Dist gelöscht: {DIST}')
     else:
         ok('Dist nicht vorhanden (Dry-Run)')
+    if MINECRAFT_ASSETS_BUILD_DIR.exists() and not DRY_RUN:
+        shutil.rmtree(MINECRAFT_ASSETS_BUILD_DIR)
+        ok(f'Minecraft-Assets-Staging gelöscht: {MINECRAFT_ASSETS_BUILD_DIR}')
 
     # ── 9. Zusammenfassung ────────────────────────────────────────────
     step(f'✅  Deployment abgeschlossen')

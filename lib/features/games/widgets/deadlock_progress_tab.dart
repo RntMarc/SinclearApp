@@ -7,22 +7,23 @@ import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_activity_heatmap.dart';
 import '../../../design/widgets/composite/design_bar_chart.dart';
 import '../../../design/widgets/composite/design_line_chart.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_card.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../models/game_models.dart';
 import '../utils/deadlock_analytics.dart';
 import '../utils/game_format.dart';
 
 enum _ActivityStyle {
-  heatmap('Heatmap'),
-  bars('Balken'),
-  line('Linie');
+  heatmap('Heatmap', Icons.grid_view_rounded),
+  bars('Balken', Icons.bar_chart_rounded),
+  line('Linie', Icons.show_chart_rounded);
 
-  const _ActivityStyle(this.label);
+  const _ActivityStyle(this.label, this.icon);
 
   final String label;
+  final IconData icon;
 }
 
 enum _TrendMetric {
@@ -37,12 +38,13 @@ enum _TrendMetric {
 }
 
 enum _TrendChartStyle {
-  line('Linie'),
-  bars('Balken');
+  line('Liniendiagramm', Icons.show_chart_rounded),
+  bars('Balkendiagramm', Icons.bar_chart_rounded);
 
-  const _TrendChartStyle(this.label);
+  const _TrendChartStyle(this.label, this.icon);
 
   final String label;
+  final IconData icon;
 }
 
 enum _MmrMetric {
@@ -93,26 +95,48 @@ class _DeadlockActivityCardState extends State<DeadlockActivityCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          DesignText(widget.title, style: DesignTextStyle.subtitle),
-          SizedBox(height: tokens.spaceSm),
-          Wrap(
-            spacing: tokens.spaceXs,
-            runSpacing: tokens.spaceXs,
+          Row(
             children: <Widget>[
-              for (final style in _ActivityStyle.values)
-                DesignChip(
-                  label: style.label,
-                  selected: _style == style,
-                  onTap: () => setState(() => _style = style),
+              Expanded(
+                child: DesignText(
+                  widget.title,
+                  style: DesignTextStyle.subtitle,
                 ),
-              SizedBox(width: tokens.spaceXs),
-              for (final days in DeadlockActivityCard.dayOptions)
-                DesignChip(
-                  label: '$days T',
-                  selected: _days == days,
-                  onTap: () => setState(() => _days = days),
-                ),
+              ),
+              SizedBox(width: tokens.spaceSm),
+              DesignTabBar(
+                size: DesignTabBarSize.compact,
+                expand: false,
+                index: _ActivityStyle.values.indexOf(_style),
+                onChanged: (index) =>
+                    setState(() => _style = _ActivityStyle.values[index]),
+                items: <DesignTabBarItem>[
+                  for (final style in _ActivityStyle.values)
+                    DesignTabBarItem(
+                      icon: style.icon,
+                      label: style.label,
+                      iconOnly: true,
+                    ),
+                ],
+              ),
             ],
+          ),
+          SizedBox(height: tokens.spaceSm),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DesignTabBar(
+              size: DesignTabBarSize.compact,
+              scrollable: true,
+              index: DeadlockActivityCard.dayOptions
+                  .indexOf(_days)
+                  .clamp(0, DeadlockActivityCard.dayOptions.length - 1),
+              onChanged: (index) =>
+                  setState(() => _days = DeadlockActivityCard.dayOptions[index]),
+              items: <DesignTabBarItem>[
+                for (final days in DeadlockActivityCard.dayOptions)
+                  DesignTabBarItem(label: '$days T'),
+              ],
+            ),
           ),
           SizedBox(height: tokens.spaceMd),
           _summaryStrip(tokens, summary),
@@ -413,17 +437,19 @@ class _DeadlockProgressTabState extends State<DeadlockProgressTab> {
           ),
           if (hasScores) ...<Widget>[
             SizedBox(height: tokens.spaceSm),
-            Wrap(
-              spacing: tokens.spaceXs,
-              runSpacing: tokens.spaceXs,
-              children: <Widget>[
-                for (final metric in _MmrMetric.values)
-                  DesignChip(
-                    label: metric.label,
-                    selected: _mmrMetric == metric,
-                    onTap: () => setState(() => _mmrMetric = metric),
-                  ),
-              ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: DesignTabBar(
+                size: DesignTabBarSize.compact,
+                expand: false,
+                index: _MmrMetric.values.indexOf(_mmrMetric),
+                onChanged: (index) =>
+                    setState(() => _mmrMetric = _MmrMetric.values[index]),
+                items: <DesignTabBarItem>[
+                  for (final metric in _MmrMetric.values)
+                    DesignTabBarItem(label: metric.label),
+                ],
+              ),
             ),
           ],
           SizedBox(height: tokens.spaceMd),
@@ -507,14 +533,19 @@ class _DeadlockProgressTabState extends State<DeadlockProgressTab> {
                 'Performance-Verlauf',
                 style: DesignTextStyle.subtitle,
               ),
-              Wrap(
-                spacing: tokens.spaceXs,
-                children: <Widget>[
+              DesignTabBar(
+                size: DesignTabBarSize.compact,
+                expand: false,
+                index: _TrendChartStyle.values.indexOf(_trendStyle),
+                onChanged: (index) => setState(
+                  () => _trendStyle = _TrendChartStyle.values[index],
+                ),
+                items: <DesignTabBarItem>[
                   for (final style in _TrendChartStyle.values)
-                    DesignChip(
+                    DesignTabBarItem(
+                      icon: style.icon,
                       label: style.label,
-                      selected: _trendStyle == style,
-                      onTap: () => setState(() => _trendStyle = style),
+                      iconOnly: true,
                     ),
                 ],
               ),
@@ -522,24 +553,33 @@ class _DeadlockProgressTabState extends State<DeadlockProgressTab> {
           ),
           SizedBox(height: tokens.spaceSm),
           Wrap(
-            spacing: tokens.spaceXs,
+            spacing: tokens.spaceSm,
             runSpacing: tokens.spaceXs,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              for (final metric in _TrendMetric.values)
-                DesignChip(
-                  label: metric.label,
-                  selected: _trendMetric == metric,
-                  onTap: () => setState(() => _trendMetric = metric),
+              DesignTabBar(
+                size: DesignTabBarSize.compact,
+                scrollable: true,
+                index: _TrendMetric.values.indexOf(_trendMetric),
+                onChanged: (index) =>
+                    setState(() => _trendMetric = _TrendMetric.values[index]),
+                items: <DesignTabBarItem>[
+                  for (final metric in _TrendMetric.values)
+                    DesignTabBarItem(label: metric.label),
+                ],
+              ),
+              if (widget.matches.length > 20)
+                DesignTabBar(
+                  size: DesignTabBarSize.compact,
+                  expand: false,
+                  index: _trendCount == 50 ? 1 : 0,
+                  onChanged: (index) =>
+                      setState(() => _trendCount = index == 1 ? 50 : 20),
+                  items: const <DesignTabBarItem>[
+                    DesignTabBarItem(label: '20 M'),
+                    DesignTabBarItem(label: '50 M'),
+                  ],
                 ),
-              if (widget.matches.length > 20) ...<Widget>[
-                SizedBox(width: tokens.spaceXs),
-                for (final count in const <int>[20, 50])
-                  DesignChip(
-                    label: '$count M',
-                    selected: _trendCount == count,
-                    onTap: () => setState(() => _trendCount = count),
-                  ),
-              ],
             ],
           ),
           SizedBox(height: tokens.spaceXs),

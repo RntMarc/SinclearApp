@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_picker_field.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
@@ -110,15 +111,21 @@ class _DeadlockMatchesTabState extends State<DeadlockMatchesTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Wrap(
-            spacing: tokens.spaceXs,
+            spacing: tokens.spaceSm,
             runSpacing: tokens.spaceXs,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              for (final filter in _OutcomeFilter.values)
-                DesignChip(
-                  label: filter.label,
-                  selected: _outcome == filter,
-                  onTap: () => setState(() => _outcome = filter),
-                ),
+              DesignTabBar(
+                size: DesignTabBarSize.compact,
+                scrollable: true,
+                index: _OutcomeFilter.values.indexOf(_outcome),
+                onChanged: (index) =>
+                    setState(() => _outcome = _OutcomeFilter.values[index]),
+                items: <DesignTabBarItem>[
+                  for (final filter in _OutcomeFilter.values)
+                    DesignTabBarItem(label: filter.label),
+                ],
+              ),
               if (hasSquadMatches)
                 DesignChip(
                   label: 'Mit Beyond',

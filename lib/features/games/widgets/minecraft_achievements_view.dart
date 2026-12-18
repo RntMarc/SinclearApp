@@ -7,10 +7,10 @@ import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_metric_bar.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_card.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
@@ -152,48 +152,58 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
         SizedBox(height: tokens.spaceSm),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-          child: Wrap(
-            spacing: tokens.spaceXs,
-            runSpacing: tokens.spaceXs,
-            children: <Widget>[
-              DesignChip(
-                label: 'Alle Kategorien',
-                selected: _category == null,
-                onTap: () => setState(() => _category = null),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: DesignTabBar(
+              size: DesignTabBarSize.compact,
+              scrollable: true,
+              index: _category == null
+                  ? 0
+                  : categories.indexOf(_category!) + 1,
+              onChanged: (index) => setState(
+                () => _category = index == 0 ? null : categories[index - 1],
               ),
-              for (final category in categories)
-                DesignChip(
-                  label:
-                      '${minecraftAdvancementCategoryLabel(category)} '
-                      '${progressByCategory[category]!.completed}/'
-                      '${progressByCategory[category]!.total}',
-                  selected: _category == category,
-                  onTap: () => setState(() => _category = category),
-                ),
-            ],
+              items: <DesignTabBarItem>[
+                const DesignTabBarItem(label: 'Alle Kategorien'),
+                for (final category in categories)
+                  DesignTabBarItem(
+                    label:
+                        '${minecraftAdvancementCategoryLabel(category)} '
+                        '${progressByCategory[category]!.completed}/'
+                        '${progressByCategory[category]!.total}',
+                  ),
+              ],
+            ),
           ),
         ),
         SizedBox(height: tokens.spaceSm),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               Expanded(
-                child: Wrap(
-                  spacing: tokens.spaceXs,
-                  runSpacing: tokens.spaceXs,
-                  children: <Widget>[
-                    for (final status
-                        in MinecraftAdvancementStatusFilter.values)
-                      DesignChip(
-                        label: status.label,
-                        selected: _status == status,
-                        onTap: () => setState(() => _status = status),
-                      ),
-                  ],
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: DesignTabBar(
+                    size: DesignTabBarSize.compact,
+                    scrollable: true,
+                    index: MinecraftAdvancementStatusFilter.values.indexOf(
+                      _status,
+                    ),
+                    onChanged: (index) => setState(
+                      () => _status =
+                          MinecraftAdvancementStatusFilter.values[index],
+                    ),
+                    items: <DesignTabBarItem>[
+                      for (final status
+                          in MinecraftAdvancementStatusFilter.values)
+                        DesignTabBarItem(label: status.label),
+                    ],
+                  ),
                 ),
               ),
+              SizedBox(width: tokens.spaceXs),
               Tooltip(
                 message: 'Legende zu Aufgaben, Zielen & Herausforderungen',
                 child: DesignIconButton(
@@ -207,17 +217,20 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
         SizedBox(height: tokens.spaceXs),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-          child: Wrap(
-            spacing: tokens.spaceXs,
-            runSpacing: tokens.spaceXs,
-            children: <Widget>[
-              for (final frame in MinecraftAdvancementFrameFilter.values)
-                DesignChip(
-                  label: frame.label,
-                  selected: _frame == frame,
-                  onTap: () => setState(() => _frame = frame),
-                ),
-            ],
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: DesignTabBar(
+              size: DesignTabBarSize.compact,
+              scrollable: true,
+              index: MinecraftAdvancementFrameFilter.values.indexOf(_frame),
+              onChanged: (index) => setState(
+                () => _frame = MinecraftAdvancementFrameFilter.values[index],
+              ),
+              items: <DesignTabBarItem>[
+                for (final frame in MinecraftAdvancementFrameFilter.values)
+                  DesignTabBarItem(label: frame.label),
+              ],
+            ),
           ),
         ),
         SizedBox(height: tokens.spaceSm),
@@ -232,16 +245,16 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
                 color: tokens.textLow,
               ),
               SizedBox(height: tokens.spaceXs),
-              Wrap(
-                spacing: tokens.spaceXs,
-                runSpacing: tokens.spaceXs,
-                children: <Widget>[
+              DesignTabBar(
+                size: DesignTabBarSize.compact,
+                scrollable: true,
+                index: MinecraftAdvancementSort.values.indexOf(_sort),
+                onChanged: (index) => setState(
+                  () => _sort = MinecraftAdvancementSort.values[index],
+                ),
+                items: <DesignTabBarItem>[
                   for (final sort in MinecraftAdvancementSort.values)
-                    DesignChip(
-                      label: sort.label,
-                      selected: _sort == sort,
-                      onTap: () => setState(() => _sort = sort),
-                    ),
+                    DesignTabBarItem(label: sort.label),
                 ],
               ),
             ],
@@ -447,20 +460,23 @@ class _ModeToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTheme.of(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        DesignChip(
-          label: 'Ringe',
-          selected: mode == _ProgressDisplayMode.rings,
-          onTap: () => onChanged(_ProgressDisplayMode.rings),
+    return DesignTabBar(
+      size: DesignTabBarSize.compact,
+      expand: false,
+      index: mode == _ProgressDisplayMode.rings ? 0 : 1,
+      onChanged: (index) => onChanged(
+        index == 0 ? _ProgressDisplayMode.rings : _ProgressDisplayMode.bars,
+      ),
+      items: const <DesignTabBarItem>[
+        DesignTabBarItem(
+          icon: Icons.data_usage_rounded,
+          label: 'Fortschrittsringe',
+          iconOnly: true,
         ),
-        SizedBox(width: tokens.spaceXs),
-        DesignChip(
-          label: 'Balken',
-          selected: mode == _ProgressDisplayMode.bars,
-          onTap: () => onChanged(_ProgressDisplayMode.bars),
+        DesignTabBarItem(
+          icon: Icons.bar_chart_rounded,
+          label: 'Balkendiagramm',
+          iconOnly: true,
         ),
       ],
     );

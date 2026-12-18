@@ -13,12 +13,12 @@ import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_comparison_table.dart';
 import '../../../design/widgets/composite/design_picker_field.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
@@ -719,16 +719,16 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
               style: DesignTextStyle.subtitle,
             ),
             SizedBox(height: tokens.spaceSm),
-            Wrap(
-              spacing: tokens.spaceXs,
-              runSpacing: tokens.spaceXs,
-              children: <Widget>[
+            DesignTabBar(
+              size: DesignTabBarSize.compact,
+              scrollable: true,
+              index: _SharedHeroMetric.values.indexOf(_heroCompareMetric),
+              onChanged: (index) => setState(
+                () => _heroCompareMetric = _SharedHeroMetric.values[index],
+              ),
+              items: <DesignTabBarItem>[
                 for (final metric in _SharedHeroMetric.values)
-                  DesignChip(
-                    label: metric.label,
-                    selected: _heroCompareMetric == metric,
-                    onTap: () => setState(() => _heroCompareMetric = metric),
-                  ),
+                  DesignTabBarItem(label: metric.label),
               ],
             ),
           ],

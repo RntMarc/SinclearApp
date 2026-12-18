@@ -8,11 +8,11 @@ import '../../../design/widgets/composite/design_donut_chart.dart';
 import '../../../design/widgets/composite/design_metric_bar.dart';
 import '../../../design/widgets/composite/design_outcome_strip.dart';
 import '../../../design/widgets/composite/design_stat_tile.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_card.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../models/game_models.dart';
 import '../utils/deadlock_analytics.dart';
 import '../utils/game_format.dart';
@@ -471,18 +471,23 @@ class _DeadlockOverviewTabState extends State<DeadlockOverviewTab> {
     required _DistributionMode mode,
     required ValueChanged<_DistributionMode> onChanged,
   }) {
-    return Wrap(
-      spacing: tokens.spaceXs,
-      children: <Widget>[
-        DesignChip(
-          label: 'Donut',
-          selected: mode == _DistributionMode.donut,
-          onTap: () => onChanged(_DistributionMode.donut),
+    return DesignTabBar(
+      size: DesignTabBarSize.compact,
+      expand: false,
+      index: mode == _DistributionMode.donut ? 0 : 1,
+      onChanged: (index) => onChanged(
+        index == 0 ? _DistributionMode.donut : _DistributionMode.bars,
+      ),
+      items: const <DesignTabBarItem>[
+        DesignTabBarItem(
+          icon: Icons.donut_large_rounded,
+          label: 'Kreisdiagramm',
+          iconOnly: true,
         ),
-        DesignChip(
-          label: 'Balken',
-          selected: mode == _DistributionMode.bars,
-          onTap: () => onChanged(_DistributionMode.bars),
+        DesignTabBarItem(
+          icon: Icons.bar_chart_rounded,
+          label: 'Balkendiagramm',
+          iconOnly: true,
         ),
       ],
     );

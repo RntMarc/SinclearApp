@@ -175,9 +175,13 @@ class AppScope extends InheritedWidget {
   });
 
   static AppScope of(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
+    final scope = maybeOf(context);
     assert(scope != null, 'No AppScope found in context');
     return scope!;
+  }
+
+  static AppScope? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<AppScope>();
   }
 
   @override

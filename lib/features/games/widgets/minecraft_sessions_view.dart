@@ -5,11 +5,11 @@ import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_donut_chart.dart';
 import '../../../design/widgets/composite/design_metric_bar.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_pulse_dot.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/game_models.dart';
@@ -451,16 +451,29 @@ class _SessionCardState extends State<_SessionCard> {
               ),
             ),
             if (group.allowDonut)
-              DesignChip(
-                label: useDonut ? 'Balken' : 'Kreis',
-                selected: useDonut,
-                onTap: () => setState(() {
-                  if (useDonut) {
+              DesignTabBar(
+                size: DesignTabBarSize.compact,
+                expand: false,
+                index: useDonut ? 1 : 0,
+                onChanged: (index) => setState(() {
+                  if (index == 0) {
                     _donutGroups.remove(group.id);
                   } else {
                     _donutGroups.add(group.id);
                   }
                 }),
+                items: const <DesignTabBarItem>[
+                  DesignTabBarItem(
+                    icon: Icons.bar_chart_rounded,
+                    label: 'Balkendiagramm',
+                    iconOnly: true,
+                  ),
+                  DesignTabBarItem(
+                    icon: Icons.donut_large_rounded,
+                    label: 'Kreisdiagramm',
+                    iconOnly: true,
+                  ),
+                ],
               ),
           ],
         ),

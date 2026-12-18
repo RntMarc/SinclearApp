@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
 import '../models/game_models.dart';
@@ -113,21 +113,21 @@ class _MinecraftStatListScreenState extends State<MinecraftStatListScreen> {
               ),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: tokens.spaceXs,
-                  runSpacing: tokens.spaceXs,
-                  children: <Widget>[
-                    DesignChip(
-                      label: 'Alle',
-                      selected: _mobFilter == null,
-                      onTap: () => setState(() => _mobFilter = null),
-                    ),
+                child: DesignTabBar(
+                  size: DesignTabBarSize.compact,
+                  scrollable: true,
+                  index: _mobFilter == null
+                      ? 0
+                      : MinecraftMobCategory.values.indexOf(_mobFilter!) + 1,
+                  onChanged: (index) => setState(
+                    () => _mobFilter = index == 0
+                        ? null
+                        : MinecraftMobCategory.values[index - 1],
+                  ),
+                  items: <DesignTabBarItem>[
+                    const DesignTabBarItem(label: 'Alle'),
                     for (final category in MinecraftMobCategory.values)
-                      DesignChip(
-                        label: category.label,
-                        selected: _mobFilter == category,
-                        onTap: () => setState(() => _mobFilter = category),
-                      ),
+                      DesignTabBarItem(label: category.label),
                   ],
                 ),
               ),
@@ -143,21 +143,22 @@ class _MinecraftStatListScreenState extends State<MinecraftStatListScreen> {
               ),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: tokens.spaceXs,
-                  runSpacing: tokens.spaceXs,
-                  children: <Widget>[
-                    DesignChip(
-                      label: 'Alle',
-                      selected: _blockFilter == null,
-                      onTap: () => setState(() => _blockFilter = null),
-                    ),
+                child: DesignTabBar(
+                  size: DesignTabBarSize.compact,
+                  scrollable: true,
+                  index: _blockFilter == null
+                      ? 0
+                      : MinecraftBlockCategory.values.indexOf(_blockFilter!) +
+                            1,
+                  onChanged: (index) => setState(
+                    () => _blockFilter = index == 0
+                        ? null
+                        : MinecraftBlockCategory.values[index - 1],
+                  ),
+                  items: <DesignTabBarItem>[
+                    const DesignTabBarItem(label: 'Alle'),
                     for (final category in MinecraftBlockCategory.values)
-                      DesignChip(
-                        label: category.label,
-                        selected: _blockFilter == category,
-                        onTap: () => setState(() => _blockFilter = category),
-                      ),
+                      DesignTabBarItem(label: category.label),
                   ],
                 ),
               ),

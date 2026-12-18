@@ -724,19 +724,6 @@ class _MinecraftScreenState extends State<MinecraftScreen>
     context.push(location);
   }
 
-  /// Öffnet einen bestimmten Server auf dem Stack (`push`), z. B. aus der
-  /// Server-Karten-Liste.
-  void _pushServer(String serverId) {
-    final location = minecraftRouteLocation(
-      tab: widget.tab == MinecraftTab.rankings
-          ? MinecraftTab.overview
-          : widget.tab,
-      scope: MinecraftViewScope.server,
-      serverId: serverId,
-    );
-    context.push(location);
-  }
-
   Future<void> _switchPlayer() async {
     final currentUserId = _effectiveUserId;
     final player = await showGamePlayerPicker(
@@ -926,9 +913,7 @@ class _MinecraftScreenState extends State<MinecraftScreen>
                                 child: _errorCard(tokens, _error!),
                               )
                             else
-                              SliverToBoxAdapter(
-                                child: _activeTabContent(tokens),
-                              ),
+                              _activeTabSliver(tokens),
                           ],
                         ),
                       ),
@@ -971,16 +956,15 @@ class _MinecraftScreenState extends State<MinecraftScreen>
             spacing: tokens.spaceXs,
             runSpacing: tokens.spaceXs,
             children: <Widget>[
-              Wrap(
-                spacing: tokens.spaceXs,
-                runSpacing: tokens.spaceXs,
-                children: <Widget>[
+              DesignTabBar(
+                size: DesignTabBarSize.compact,
+                expand: false,
+                index: MinecraftViewScope.values.indexOf(widget.scope),
+                onChanged: (index) =>
+                    _replaceContext(scope: MinecraftViewScope.values[index]),
+                items: <DesignTabBarItem>[
                   for (final scopeOption in MinecraftViewScope.values)
-                    DesignChip(
-                      label: scopeOption.label,
-                      selected: widget.scope == scopeOption,
-                      onTap: () => _replaceContext(scope: scopeOption),
-                    ),
+                    DesignTabBarItem(label: scopeOption.label),
                 ],
               ),
               if (widget.scope == MinecraftViewScope.player)
@@ -1275,42 +1259,46 @@ class _MinecraftScreenState extends State<MinecraftScreen>
     );
   }
 
-  Widget _activeTabContent(DesignTokens tokens) {
+  Widget _activeTabSliver(DesignTokens tokens) {
     final timezone = AppScope.of(context).timeZones.effective;
 
     if (widget.scope == MinecraftViewScope.player &&
         _playerError != null &&
         widget.tab != MinecraftTab.rankings) {
-      return _playerErrorCard(tokens);
+      return SliverToBoxAdapter(child: _playerErrorCard(tokens));
     }
 
     switch (widget.tab) {
       case MinecraftTab.overview:
-        return _buildOverviewTab(tokens, timezone);
+        return SliverToBoxAdapter(child: _buildOverviewTab(tokens, timezone));
       case MinecraftTab.sessions:
-        return MinecraftSessionsView(
-          sessions: _sessions,
-          timezone: timezone,
-          activity: _activity,
-          activityDays: _activityDays,
-          activityLoading: _activityLoading,
-          onActivityDaysChanged: _reloadActivityOnly,
-          isLoading: _telemetryLoading && _sessions.isEmpty,
-          showPlayerInfo: widget.scope == MinecraftViewScope.server,
-          isPlayerOnline: (uuid, name) =>
-              _isPlayerCurrentlyOnline(uuid: uuid, name: name),
-          onTapPlayer: (player) => _pushPlayer(
-            userId: player.linkedUserId,
-            playerUuid: player.uuid,
-            targetTab: MinecraftTab.sessions,
+        return SliverToBoxAdapter(
+          child: MinecraftSessionsView(
+            sessions: _sessions,
+            timezone: timezone,
+            activity: _activity,
+            activityDays: _activityDays,
+            activityLoading: _activityLoading,
+            onActivityDaysChanged: _reloadActivityOnly,
+            isLoading: _telemetryLoading && _sessions.isEmpty,
+            showPlayerInfo: widget.scope == MinecraftViewScope.server,
+            isPlayerOnline: (uuid, name) =>
+                _isPlayerCurrentlyOnline(uuid: uuid, name: name),
+            onTapPlayer: (player) => _pushPlayer(
+              userId: player.linkedUserId,
+              playerUuid: player.uuid,
+              targetTab: MinecraftTab.sessions,
+            ),
           ),
         );
       case MinecraftTab.achievements:
-        return _buildAchievementsTab(tokens, timezone);
+        return SliverToBoxAdapter(
+          child: _buildAchievementsTab(tokens, timezone),
+        );
       case MinecraftTab.stats:
-        return _buildStatsTab(tokens);
+        return _buildStatsTabSliver(tokens);
       case MinecraftTab.rankings:
-        return _buildRankingsTab(tokens, timezone);
+        return SliverToBoxAdapter(child: _buildRankingsTab(tokens, timezone));
     }
   }
 
@@ -1526,7 +1514,7 @@ class _MinecraftScreenState extends State<MinecraftScreen>
     );
   }
 
-  Widget _buildStatsTab(DesignTokens tokens) {
+  Widget _buildStatsTabSliver(DesignTokens tokens) {
     final data = widget.scope == MinecraftViewScope.player
         ? _playerStats?.minecraft?.forServer(
             widget.serverId,
@@ -1535,10 +1523,12 @@ class _MinecraftScreenState extends State<MinecraftScreen>
         : _serverAggregateStats();
 
     if (data == null || data.sources.isEmpty) {
-      return _emptyScopeCard(
-        tokens,
-        'Für diese Auswahl liegen keine Detailstatistiken vor.',
-        showResetFilter: widget.serverId != null || widget.world != null,
+      return SliverToBoxAdapter(
+        child: _emptyScopeCard(
+          tokens,
+          'Für diese Auswahl liegen keine Detailstatistiken vor.',
+          showResetFilter: widget.serverId != null || widget.world != null,
+        ),
       );
     }
 
@@ -1549,6 +1539,7 @@ class _MinecraftScreenState extends State<MinecraftScreen>
     final servers =
         _scopedOverview?.servers ?? const <MinecraftServerOverview>[];
     final activeRanking = _mergedRanking(servers);
+    final onlineCard = _buildOnlineNowCard(tokens, activeRanking);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -1560,13 +1551,8 @@ class _MinecraftScreenState extends State<MinecraftScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          if (widget.serverId == null && _allServers.isNotEmpty) ...<Widget>[
-            const DesignText('Server', style: DesignTextStyle.subtitle),
-            SizedBox(height: tokens.spaceSm),
-            for (var i = 0; i < _allServers.length; i++) ...<Widget>[
-              if (i > 0) SizedBox(height: tokens.spaceSm),
-              _serverSummaryCard(tokens, timezone, _allServers[i]),
-            ],
+          if (onlineCard != null) ...<Widget>[
+            onlineCard,
             SizedBox(height: tokens.spaceLg),
           ],
           DesignCard(
@@ -1594,16 +1580,15 @@ class _MinecraftScreenState extends State<MinecraftScreen>
                   ],
                 ),
                 SizedBox(height: tokens.spaceSm),
-                Wrap(
-                  spacing: tokens.spaceXs,
-                  runSpacing: tokens.spaceXs,
-                  children: <Widget>[
+                DesignTabBar(
+                  size: DesignTabBarSize.compact,
+                  scrollable: true,
+                  index: _RankingMetric.values.indexOf(_rankingMetric),
+                  onChanged: (index) =>
+                      _onRankingMetricChanged(_RankingMetric.values[index]),
+                  items: <DesignTabBarItem>[
                     for (final metric in _RankingMetric.values)
-                      DesignChip(
-                        label: metric.label,
-                        selected: _rankingMetric == metric,
-                        onTap: () => _onRankingMetricChanged(metric),
-                      ),
+                      DesignTabBarItem(label: metric.label),
                   ],
                 ),
                 SizedBox(height: tokens.spaceMd),
@@ -1628,6 +1613,180 @@ class _MinecraftScreenState extends State<MinecraftScreen>
     );
   }
 
+  /// Kompakter „Gerade online“-Block ganz oben im Ranglisten-Tab, sobald
+  /// mindestens ein Spieler auf dem ausgewählten Server (oder global) online ist.
+  Widget? _buildOnlineNowCard(
+    DesignTokens tokens,
+    List<MinecraftRankingEntry> knownRanking,
+  ) {
+    final games = AppScope.of(context).games;
+    final targetServers = widget.serverId != null
+        ? <MinecraftServerOverview>[
+            if (_serverOverviewFor(widget.serverId) != null)
+              _serverOverviewFor(widget.serverId)!,
+          ]
+        : _allServers;
+
+    var totalOnline = 0;
+    var totalMax = 0;
+    final onlineEntries =
+        <
+          ({
+            String displayName,
+            String? uuid,
+            String? linkedUserId,
+            String? avatarUrl,
+            String serverId,
+          })
+        >[];
+    final seenKeys = <String>{};
+
+    final knownByUuid = <String, MinecraftRankingEntry>{};
+    final knownByName = <String, MinecraftRankingEntry>{};
+    for (final entry in knownRanking) {
+      knownByUuid[entry.uuid.toLowerCase().replaceAll('-', '')] = entry;
+      if (entry.name != null && entry.name!.trim().isNotEmpty) {
+        knownByName[entry.name!.trim().toLowerCase()] = entry;
+      }
+    }
+
+    for (final server in targetServers) {
+      final status = games.cachedMinecraftServerStatus(server.address);
+      if (status == null || !status.online || status.playersOnline <= 0) {
+        continue;
+      }
+      totalOnline += status.playersOnline;
+      totalMax += status.playersMax;
+
+      // 1. Bekannte Spieler aus dem Server-Sample auflösen (behält
+      //    Avatar, Display-Name und Beyond-Verknüpfung bei).
+      for (final sample in status.players) {
+        final normUuid = sample.uuid?.toLowerCase().replaceAll('-', '');
+        final normName = sample.name.trim().toLowerCase();
+        final matched =
+            (normUuid != null ? knownByUuid[normUuid] : null) ??
+            knownByName[normName];
+        final dedupeKey =
+            '${server.serverId}:${matched?.uuid ?? normUuid ?? normName}';
+        if (!seenKeys.add(dedupeKey)) continue;
+        onlineEntries.add((
+          displayName: matched?.displayName ?? sample.name,
+          uuid: matched?.uuid ?? sample.uuid,
+          linkedUserId: matched?.linkedUserId,
+          avatarUrl: matched?.avatarUrl,
+          serverId: server.serverId,
+        ));
+      }
+
+      // 2. Falls ein Server nur UUIDs/Namen im Set hat, die nicht in `players`
+      //    aufgetaucht sind, über bekannte Ranking-Einträge abgleichen.
+      for (final entry in knownRanking) {
+        if (!status.isPlayerOnline(uuid: entry.uuid, name: entry.name)) {
+          continue;
+        }
+        final dedupeKey = '${server.serverId}:${entry.uuid}';
+        if (!seenKeys.add(dedupeKey)) continue;
+        onlineEntries.add((
+          displayName: entry.displayName,
+          uuid: entry.uuid,
+          linkedUserId: entry.linkedUserId,
+          avatarUrl: entry.avatarUrl,
+          serverId: server.serverId,
+        ));
+      }
+    }
+
+    if (totalOnline <= 0) return null;
+
+    final countLabel = widget.serverId != null && totalMax > 0
+        ? '${formatInt(totalOnline)}/${formatInt(totalMax)}'
+        : formatInt(totalOnline);
+
+    return DesignCard(
+      margin: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              DesignPulseDot(
+                size: 8,
+                color: tokens.success,
+                semanticLabel: 'Gerade online',
+              ),
+              SizedBox(width: tokens.spaceSm),
+              const Expanded(
+                child: DesignText(
+                  'Gerade online',
+                  style: DesignTextStyle.subtitle,
+                ),
+              ),
+              DesignBadge(label: countLabel, color: tokens.success),
+            ],
+          ),
+          SizedBox(height: tokens.spaceSm),
+          if (onlineEntries.isEmpty)
+            DesignText(
+              '${formatInt(totalOnline)} '
+              '${totalOnline == 1 ? 'Spieler ist' : 'Spieler sind'} gerade '
+              'online · Namensliste vom Server verborgen.',
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
+            )
+          else
+            for (var i = 0; i < onlineEntries.length; i++) ...<Widget>[
+              if (i > 0) const DesignDivider(),
+              Builder(
+                builder: (_) {
+                  final player = onlineEntries[i];
+                  final canOpen =
+                      player.linkedUserId != null || player.uuid != null;
+                  return DesignListTile(
+                    leading: Stack(
+                      clipBehavior: Clip.none,
+                      children: <Widget>[
+                        DesignAvatar(
+                          imageUrl: player.avatarUrl,
+                          name: player.displayName,
+                          size: 30,
+                        ),
+                        Positioned(
+                          right: -1,
+                          bottom: -1,
+                          child: DesignPulseDot(
+                            size: 8,
+                            color: tokens.success,
+                            semanticLabel: 'Online',
+                          ),
+                        ),
+                      ],
+                    ),
+                    title: player.displayName,
+                    subtitle: widget.serverId == null ? player.serverId : null,
+                    trailing: canOpen
+                        ? Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: tokens.textLow,
+                          )
+                        : null,
+                    padding: EdgeInsets.symmetric(vertical: tokens.spaceXs),
+                    onTap: !canOpen
+                        ? null
+                        : () => _pushPlayer(
+                            userId: player.linkedUserId,
+                            playerUuid: player.uuid,
+                            targetTab: MinecraftTab.overview,
+                          ),
+                  );
+                },
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildAdvancementRankingList(DesignTokens tokens, String timezone) {
     final ranking = _advancementRanking;
     if (ranking == null || ranking.ranking.isEmpty) {
@@ -1644,56 +1803,6 @@ class _MinecraftScreenState extends State<MinecraftScreen>
           _advancementRankingTile(tokens, timezone, ranking.ranking[i]),
         ],
       ],
-    );
-  }
-
-  Widget _serverSummaryCard(
-    DesignTokens tokens,
-    String timezone,
-    MinecraftServerOverview server,
-  ) {
-    final status = AppScope.of(
-      context,
-    ).games.cachedMinecraftServerStatus(server.address);
-    final playTime = server.value('minecraft:custom', 'minecraft:play_time');
-    return DesignCard(
-      margin: EdgeInsets.zero,
-      onTap: () => _pushServer(server.serverId),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: tokens.primary.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(tokens.radiusMd),
-            ),
-            child: Icon(Icons.dns_rounded, size: 20, color: tokens.primary),
-          ),
-          SizedBox(width: tokens.spaceMd),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                DesignText(server.serverId, style: DesignTextStyle.subtitle),
-                SizedBox(height: tokens.spaceXs / 2),
-                DesignText(
-                  '${formatInt(server.playerCount)} Spieler · '
-                  '${server.worlds.length} ${server.worlds.length == 1 ? 'Welt' : 'Welten'} · '
-                  '${formatTicksAsDuration(playTime)}',
-                  style: DesignTextStyle.label,
-                  color: tokens.textLow,
-                ),
-                if (status != null) ...<Widget>[
-                  SizedBox(height: tokens.spaceXs),
-                  _liveStatusBadge(tokens, status),
-                ],
-              ],
-            ),
-          ),
-          Icon(Icons.chevron_right_rounded, color: tokens.textLow),
-        ],
-      ),
     );
   }
 

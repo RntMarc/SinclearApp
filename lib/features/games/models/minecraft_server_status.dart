@@ -1,3 +1,11 @@
+/// Einzelner Spieler aus dem Live-Ping-Sample eines Minecraft-Servers.
+class MinecraftOnlinePlayer {
+  const MinecraftOnlinePlayer({this.uuid, required this.name});
+
+  final String? uuid;
+  final String name;
+}
+
 /// Live-Status eines Minecraft-Servers, wie ihn ein Status-Anbieter liefert.
 ///
 /// Der Status wird direkt vom Client abgerufen (z. B. über `mcstatus.io`) und
@@ -10,6 +18,7 @@ class MinecraftServerStatus {
     this.playersMax = 0,
     this.playerUuids = const <String>{},
     this.playerNames = const <String>{},
+    this.players = const <MinecraftOnlinePlayer>[],
   });
 
   final bool online;
@@ -21,6 +30,9 @@ class MinecraftServerStatus {
 
   /// Namen der vom Server gemeldeten Spieler (klein geschrieben, getrimmt).
   final Set<String> playerNames;
+
+  /// Original-Einträge aus dem Spieler-Sample (Original-Schreibweise).
+  final List<MinecraftOnlinePlayer> players;
 
   /// Ob der Spieler im Spieler-Sample des Servers auftaucht.
   ///
@@ -46,19 +58,29 @@ class MinecraftServerStatus {
 
     final uuids = <String>{};
     final names = <String>{};
+    final sample = <MinecraftOnlinePlayer>[];
     var realListCount = 0;
     final rawList = rawPlayers['list'];
     if (rawList is List) {
       for (final entry in rawList.whereType<Map<String, dynamic>>()) {
-        final uuid = _normalizeUuid(entry['uuid'] as String?);
+        final rawUuid = (entry['uuid'] as String?)?.trim();
+        final uuid = _normalizeUuid(rawUuid);
         final hasRealUuid = uuid != null && uuid != _nullUuid;
         if (hasRealUuid) uuids.add(uuid);
-        final name = _normalizeName(
-          (entry['name_clean'] ?? entry['name_raw']) as String?,
-        );
+        final displayName =
+            ((entry['name_clean'] ?? entry['name_raw']) as String?)?.trim();
+        final name = _normalizeName(displayName);
         if (name != null) names.add(name);
         if (hasRealUuid || (uuid == null && name != null)) {
           realListCount++;
+          if (displayName != null && displayName.isNotEmpty) {
+            sample.add(
+              MinecraftOnlinePlayer(
+                uuid: hasRealUuid ? rawUuid : null,
+                name: displayName,
+              ),
+            );
+          }
         }
       }
     }
@@ -74,6 +96,7 @@ class MinecraftServerStatus {
       playersMax: (rawPlayers['max'] as num?)?.toInt() ?? 0,
       playerUuids: uuids,
       playerNames: names,
+      players: sample,
     );
   }
 

@@ -1,15 +1,25 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sinclear_beyond/core/network/api_client.dart';
+import 'package:sinclear_beyond/core/storage/token_storage.dart';
 import 'package:sinclear_beyond/design/design_variant.dart';
+import 'package:sinclear_beyond/design/theme/app_design.dart';
 import 'package:sinclear_beyond/design/theme/design_theme.dart';
 import 'package:sinclear_beyond/design/widgets/composite/design_activity_heatmap.dart';
 import 'package:sinclear_beyond/design/widgets/composite/design_donut_chart.dart';
 import 'package:sinclear_beyond/design/widgets/composite/design_line_chart.dart';
+import 'package:sinclear_beyond/design/widgets/composite/design_tab_bar.dart';
+import 'package:sinclear_beyond/features/auth/services/auth_service.dart';
 import 'package:sinclear_beyond/features/games/models/minecraft_server_status.dart';
 import 'package:sinclear_beyond/features/games/models/minecraft_telemetry.dart';
 import 'package:sinclear_beyond/features/games/screens/minecraft_screen.dart';
+import 'package:sinclear_beyond/features/games/services/games_service.dart';
+import 'package:sinclear_beyond/features/games/services/minecraft_icon_atlas_service.dart';
 import 'package:sinclear_beyond/features/games/services/minecraft_status_service.dart';
 import 'package:sinclear_beyond/features/games/utils/minecraft_advancements.dart';
 import 'package:sinclear_beyond/features/games/utils/minecraft_icon_resolver.dart';
@@ -17,6 +27,7 @@ import 'package:sinclear_beyond/features/games/utils/minecraft_taxonomy.dart';
 import 'package:sinclear_beyond/features/games/widgets/minecraft_achievements_view.dart';
 import 'package:sinclear_beyond/features/games/widgets/minecraft_activity_card.dart';
 import 'package:sinclear_beyond/features/games/widgets/minecraft_sessions_view.dart';
+import 'package:sinclear_beyond/features/home/widgets/minecraft_widget.dart';
 
 Widget _wrap(Widget child) {
   return DesignScope(
@@ -102,6 +113,10 @@ void main() {
         expect(status.online, isTrue);
         expect(status.playersOnline, 2);
         expect(status.isPlayerOnline(name: 'Notch'), isTrue);
+        expect(
+          status.players.map((p) => p.name).toList(),
+          <String>['Notch', 'Alex'],
+        );
       },
     );
 
@@ -207,27 +222,84 @@ void main() {
       );
     });
 
-    test('Icon-Resolver erzeugt CDN-URLs für Vanilla und leer für Mods', () {
-      final pickaxe = MinecraftIconResolver.candidateUrls(
-        'minecraft:wooden_pickaxe',
-      );
-      expect(pickaxe, isNotEmpty);
-      expect(pickaxe.first, contains('/item/wooden_pickaxe.png'));
+    test(
+      'Icon-Resolver & Atlas-Manifest trennen Mobs (Köpfe), Blöcke, Items & Mods',
+      () {
+        expect(
+          MinecraftIconResolver.normalizeVanillaId('minecraft:wooden_pickaxe'),
+          'wooden_pickaxe',
+        );
+        expect(
+          MinecraftIconResolver.normalizeVanillaId('create:cogwheel'),
+          isNull,
+        );
+        expect(
+          MinecraftIconResolver.atlasOrderForCategory('minecraft:killed'),
+          <String>['mobs'],
+        );
+        expect(
+          MinecraftIconResolver.atlasOrderForCategory('minecraft:mined'),
+          <String>['blocks', 'items'],
+        );
+        expect(
+          MinecraftIconResolver.atlasOrderForCategory('minecraft:custom'),
+          isEmpty,
+        );
 
-      final grass = MinecraftIconResolver.candidateUrls(
-        'minecraft:grass_block',
-        category: 'minecraft:mined',
-      );
-      expect(grass.first, contains('/block/grass_block_side.png'));
+        expect(
+          MinecraftIconAtlasService.assetsBaseUrlFromApi(
+            'https://sinclear.de/api/v2',
+          ),
+          'https://sinclear.de/api/minecraft-assets',
+        );
 
-      final mob = MinecraftIconResolver.candidateUrls(
-        'minecraft:creeper',
-        category: 'minecraft:killed',
-      );
-      expect(mob.single, contains('/item/gunpowder.png'));
+        final manifest = MinecraftAtlasManifest.tryParse(<String, dynamic>{
+          'schema': 1,
+          'minecraftVersion': '1.21.5',
+          'atlases': <String, dynamic>{
+            'blocks': <String, dynamic>{
+              'file': 'blocks.12345678.png',
+              'tileSize': 16,
+              'columns': 4,
+              'tiles': <String, dynamic>{'grass_block': 0, 'oak_stairs': 5},
+            },
+            'items': <String, dynamic>{
+              'file': 'items.abcdef01.png',
+              'tileSize': 16,
+              'columns': 4,
+              'tiles': <String, dynamic>{'wooden_pickaxe': 2, 'gunpowder': 3},
+            },
+            'mobs': <String, dynamic>{
+              'file': 'mobs.deadbeef.png',
+              'tileSize': 32,
+              'columns': 4,
+              'tiles': <String, dynamic>{'creeper': 1},
+            },
+          },
+        });
+        expect(manifest, isNotNull);
 
-      expect(MinecraftIconResolver.candidateUrls('create:cogwheel'), isEmpty);
-    });
+        final mobTile = manifest!.resolve(
+          'minecraft:creeper',
+          category: 'minecraft:killed',
+        );
+        expect(mobTile?.atlasKey, 'mobs');
+        expect(mobTile?.srcRect, const Rect.fromLTWH(32, 0, 32, 32));
+
+        final stairsTile = manifest.resolve(
+          'minecraft:oak_stairs',
+          category: 'minecraft:mined',
+        );
+        expect(stairsTile?.atlasKey, 'blocks');
+        expect(stairsTile?.srcRect, const Rect.fromLTWH(16, 16, 16, 16));
+
+        final itemTile = manifest.resolve('minecraft:wooden_pickaxe');
+        expect(itemTile?.atlasKey, 'items');
+        expect(itemTile?.srcRect, const Rect.fromLTWH(32, 0, 16, 16));
+
+        expect(manifest.resolve('create:cogwheel'), isNull);
+      },
+    );
   });
 
   group('Advancements: Baum-Sortierung, Filter & Spoiler-Schutz', () {
@@ -434,11 +506,11 @@ void main() {
 
         expect(find.byType(DesignActivityHeatmap), findsOneWidget);
 
-        await tester.tap(find.text('Linie'));
+        await tester.tap(find.byIcon(Icons.show_chart_rounded));
         await tester.pump();
         expect(find.byType(DesignLineChart), findsOneWidget);
 
-        await tester.tap(find.text('Balken'));
+        await tester.tap(find.byIcon(Icons.bar_chart_rounded));
         await tester.pump();
         expect(find.text('Aktivität & Spielzeit'), findsOneWidget);
       },
@@ -508,5 +580,140 @@ void main() {
 
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('Chart-Palette, Kompakte TabBar & Dashboard-Widget', () {
+    test(
+      'chartPalette bietet in allen Themes & Helligkeiten klar getrennte Farbtöne',
+      () {
+        double hueDistance(Color a, Color b) {
+          final ha = HSLColor.fromColor(a).hue;
+          final hb = HSLColor.fromColor(b).hue;
+          final diff = (ha - hb).abs();
+          return math.min(diff, 360 - diff);
+        }
+
+        for (final brightness in Brightness.values) {
+          for (final variant in DesignVariant.values) {
+            final tokens = AppDesign.resolve(
+              variant,
+              brightness,
+              customAccent: const Color(0xFFDC2626), // Roter Custom-Akzent
+            );
+            final firstFive = tokens.chartPalette.take(5).toList();
+            expect(firstFive.length, 5);
+            for (var i = 0; i < firstFive.length; i++) {
+              for (var j = i + 1; j < firstFive.length; j++) {
+                expect(
+                  hueDistance(firstFive[i], firstFive[j]),
+                  greaterThanOrEqualTo(35),
+                  reason:
+                      'Zu ähnliche Chart-Farben bei $variant ($brightness): '
+                      'Index $i vs $j',
+                );
+              }
+            }
+          }
+        }
+      },
+    );
+
+    testWidgets(
+      'DesignTabBar compact & iconOnly schaltet sauber per Icon-Tipp um',
+      (tester) async {
+        var selected = 0;
+        await tester.pumpWidget(
+          _wrap(
+            StatefulBuilder(
+              builder: (context, setState) => DesignTabBar(
+                size: DesignTabBarSize.compact,
+                expand: false,
+                index: selected,
+                onChanged: (i) => setState(() => selected = i),
+                items: const <DesignTabBarItem>[
+                  DesignTabBarItem(
+                    icon: Icons.bar_chart_rounded,
+                    label: 'Balkendiagramm',
+                    iconOnly: true,
+                  ),
+                  DesignTabBarItem(
+                    icon: Icons.donut_large_rounded,
+                    label: 'Kreisdiagramm',
+                    iconOnly: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(find.byTooltip('Balkendiagramm'), findsOneWidget);
+        expect(find.byTooltip('Kreisdiagramm'), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.donut_large_rounded));
+        await tester.pump();
+        expect(selected, 1);
+      },
+    );
+
+    testWidgets(
+      'MinecraftWidgetSpec navigiert direkt in den Ranglisten-Tab des Servers',
+      (tester) async {
+        String? pushedLocation;
+        final api = ApiClient(baseUrl: 'https://example.test/api/v2');
+        final games = GamesService(
+          api: api,
+          auth: AuthService(api: api, storage: TokenStorage()),
+        );
+        final spec = MinecraftWidgetSpec(games);
+
+        final router = GoRouter(
+          routes: <RouteBase>[
+            GoRoute(
+              path: '/',
+              builder: (context, _) => Scaffold(
+                body: spec.rowBuilder(
+                  context,
+                  const MinecraftRow(
+                    serverId: 'MedionSMP',
+                    online: true,
+                    statusAvailable: true,
+                    playersOnline: 3,
+                    playersMax: 20,
+                  ),
+                  () => spec.onRowTap(
+                    context,
+                    const MinecraftRow(serverId: 'MedionSMP'),
+                  ),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/karriere/minecraft',
+              builder: (_, state) {
+                pushedLocation = state.uri.toString();
+                return const SizedBox.shrink();
+              },
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          DesignScope(
+            variant: ValueNotifier<DesignVariant>(DesignVariant.materiaPop),
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+
+        await tester.tap(find.text('MedionSMP'));
+        await tester.pumpAndSettle();
+
+        expect(pushedLocation, isNotNull);
+        final uri = Uri.parse(pushedLocation!);
+        expect(uri.path, '/karriere/minecraft');
+        expect(uri.queryParameters['tab'], 'ranglisten');
+        expect(uri.queryParameters['ansicht'], 'server');
+        expect(uri.queryParameters['server'], 'MedionSMP');
+      },
+    );
   });
 }

@@ -22,8 +22,9 @@ class DesignDonutSlice {
 
 /// Interaktives Donut-/Kreisdiagramm für homogene Verteilungen (100 % Anteile).
 ///
-/// Ohne externe Chart-Dependency; wählt Farben automatisch aus dem aktiven
-/// [DesignTokens]-Theme, wenn keine Segmentfarbe übergeben wurde.
+/// Ohne externe Chart-Dependency; nutzt standardmäßig die kontrastreiche
+/// kategoriale [DesignTokens.chartPalette], wenn keine Segmentfarbe übergeben
+/// wurde.
 class DesignDonutChart extends StatefulWidget {
   const DesignDonutChart({
     required this.slices,
@@ -75,7 +76,7 @@ class _DesignDonutChartState extends State<DesignDonutChart> {
     }
 
     final total = nonZero.fold<double>(0, (sum, slice) => sum + slice.value);
-    final palette = _palette(tokens);
+    final palette = tokens.chartPalette;
     final selected = _selectedIndex != null && _selectedIndex! < nonZero.length
         ? nonZero[_selectedIndex!]
         : null;
@@ -239,15 +240,6 @@ class _DesignDonutChartState extends State<DesignDonutChart> {
     );
   }
 
-  static List<Color> _palette(DesignTokens tokens) => <Color>[
-    tokens.primary,
-    tokens.accentA,
-    tokens.secondary,
-    tokens.success,
-    tokens.warning,
-    tokens.accentB,
-    tokens.danger,
-  ];
 }
 
 class _DonutPainter extends CustomPainter {

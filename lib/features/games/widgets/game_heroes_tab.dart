@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_metric_bar.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_card.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../models/game_models.dart';
 import '../utils/game_format.dart';
 
@@ -51,17 +51,19 @@ class _GameHeroesTabState extends State<GameHeroesTab> {
       children: <Widget>[
         Padding(
           padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-          child: Wrap(
-            spacing: tokens.spaceSm,
-            runSpacing: tokens.spaceXs,
-            children: <Widget>[
-              for (final sort in _HeroSort.values)
-                DesignChip(
-                  label: _sortLabel(sort),
-                  selected: sort == _sort,
-                  onTap: () => setState(() => _sort = sort),
-                ),
-            ],
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: DesignTabBar(
+              size: DesignTabBarSize.compact,
+              scrollable: true,
+              index: _HeroSort.values.indexOf(_sort),
+              onChanged: (index) =>
+                  setState(() => _sort = _HeroSort.values[index]),
+              items: <DesignTabBarItem>[
+                for (final sort in _HeroSort.values)
+                  DesignTabBarItem(label: _sortLabel(sort)),
+              ],
+            ),
           ),
         ),
         SizedBox(height: tokens.spaceMd),

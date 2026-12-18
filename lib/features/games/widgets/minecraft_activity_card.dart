@@ -5,21 +5,22 @@ import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_activity_heatmap.dart';
 import '../../../design/widgets/composite/design_bar_chart.dart';
 import '../../../design/widgets/composite/design_line_chart.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_card.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../models/minecraft_telemetry.dart';
 import '../utils/game_format.dart';
 
 /// Darstellungsart für den Aktivitäts- und Spielzeitverlauf.
 enum MinecraftActivityChartStyle {
-  heatmap('Heatmap'),
-  bars('Balken'),
-  line('Linie');
+  heatmap('Heatmap', Icons.grid_view_rounded),
+  bars('Balken', Icons.bar_chart_rounded),
+  line('Linie', Icons.show_chart_rounded);
 
-  const MinecraftActivityChartStyle(this.label);
+  const MinecraftActivityChartStyle(this.label, this.icon);
 
   final String label;
+  final IconData icon;
 }
 
 /// Umschaltbare Aktivitäts-Karte (GitHub-Heatmap, Balken- oder Liniendiagramm)
@@ -69,7 +70,7 @@ class _MinecraftActivityCardState extends State<MinecraftActivityCard> {
                   style: DesignTextStyle.subtitle,
                 ),
               ),
-              if (widget.isLoading)
+              if (widget.isLoading) ...<Widget>[
                 SizedBox(
                   width: 16,
                   height: 16,
@@ -78,30 +79,46 @@ class _MinecraftActivityCardState extends State<MinecraftActivityCard> {
                     color: tokens.primary,
                   ),
                 ),
-            ],
-          ),
-          SizedBox(height: tokens.spaceSm),
-          Wrap(
-            spacing: tokens.spaceXs,
-            runSpacing: tokens.spaceXs,
-            children: <Widget>[
-              for (final style in MinecraftActivityChartStyle.values)
-                DesignChip(
-                  label: style.label,
-                  selected: _style == style,
-                  onTap: () => setState(() => _style = style),
-                ),
-              if (widget.onDaysChanged != null) ...<Widget>[
-                SizedBox(width: tokens.spaceXs),
-                for (final days in MinecraftActivityCard.dayOptions)
-                  DesignChip(
-                    label: days == 365 ? '1 J' : '$days T',
-                    selected: widget.selectedDays == days,
-                    onTap: () => widget.onDaysChanged!(days),
-                  ),
+                SizedBox(width: tokens.spaceSm),
               ],
+              DesignTabBar(
+                size: DesignTabBarSize.compact,
+                expand: false,
+                index: MinecraftActivityChartStyle.values.indexOf(_style),
+                onChanged: (index) => setState(
+                  () => _style = MinecraftActivityChartStyle.values[index],
+                ),
+                items: <DesignTabBarItem>[
+                  for (final style in MinecraftActivityChartStyle.values)
+                    DesignTabBarItem(
+                      icon: style.icon,
+                      label: style.label,
+                      iconOnly: true,
+                    ),
+                ],
+              ),
             ],
           ),
+          if (widget.onDaysChanged != null) ...<Widget>[
+            SizedBox(height: tokens.spaceSm),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: DesignTabBar(
+                size: DesignTabBarSize.compact,
+                scrollable: true,
+                index: MinecraftActivityCard.dayOptions
+                    .indexOf(widget.selectedDays)
+                    .clamp(0, MinecraftActivityCard.dayOptions.length - 1),
+                onChanged: (index) => widget.onDaysChanged!(
+                  MinecraftActivityCard.dayOptions[index],
+                ),
+                items: <DesignTabBarItem>[
+                  for (final days in MinecraftActivityCard.dayOptions)
+                    DesignTabBarItem(label: days == 365 ? '1 J' : '$days T'),
+                ],
+              ),
+            ),
+          ],
           SizedBox(height: tokens.spaceMd),
           if (activity == null)
             DesignText(

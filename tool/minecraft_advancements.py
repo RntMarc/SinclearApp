@@ -250,6 +250,11 @@ def main(argv=None):
         '--version',
         help='Gezielte Minecraft-Java-Version statt latest.release',
     )
+    parser.add_argument(
+        '--jar',
+        type=Path,
+        help='Bereits lokal heruntergeladene client.jar wiederverwenden',
+    )
     args = parser.parse_args(argv)
     if args.update and args.check:
         parser.error('--check und --update können nicht kombiniert werden.')
@@ -262,11 +267,17 @@ def main(argv=None):
         details = fetch_json(version_entry['url'])
         de_de = fetch_german_translations(details)
 
-        with tempfile.TemporaryDirectory(prefix='minecraft-advancements-') as tmp:
-            jar_path = Path(tmp) / 'client.jar'
-            print('  Lade Client-JAR von Mojang …')
-            download_client_jar(details, jar_path)
+        if args.jar:
+            jar_path = args.jar.resolve()
+            if not jar_path.is_file():
+                raise RuntimeError(f'JAR nicht gefunden: {jar_path}')
             advancement_count, keys, en_us = extract_from_client_jar(jar_path)
+        else:
+            with tempfile.TemporaryDirectory(prefix='minecraft-advancements-') as tmp:
+                jar_path = Path(tmp) / 'client.jar'
+                print('  Lade Client-JAR von Mojang …')
+                download_client_jar(details, jar_path)
+                advancement_count, keys, en_us = extract_from_client_jar(jar_path)
 
         de_expected, en_expected = build_expected(version, keys, en_us, de_de)
         print(

@@ -1,13 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../design/theme/design_theme.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../utils/minecraft_stats_sort.dart';
 
-/// Chip-Reihe für den Sortiermodus der Minecraft-Statistiklisten.
-///
-/// Laut Design-System bleiben [DesignChip]s die richtige Wahl für
-/// Sortier-/Mehrfachfilter (im Gegensatz zu Tabs).
+/// Kompakte, horizontal scrollende Leiste für den Sortiermodus der
+/// Minecraft-Statistiklisten.
 class MinecraftSortChips extends StatelessWidget {
   const MinecraftSortChips({
     required this.selected,
@@ -20,18 +17,19 @@ class MinecraftSortChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = DesignTheme.of(context);
-    return Wrap(
-      spacing: tokens.spaceXs,
-      runSpacing: tokens.spaceXs,
-      children: <Widget>[
-        for (final sort in MinecraftStatSort.values)
-          DesignChip(
-            label: sort.label,
-            selected: sort == selected,
-            onTap: () => onChanged(sort),
-          ),
-      ],
+    final activeIndex = MinecraftStatSort.values.indexOf(selected);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: DesignTabBar(
+        size: DesignTabBarSize.compact,
+        scrollable: true,
+        index: activeIndex < 0 ? 0 : activeIndex,
+        onChanged: (index) => onChanged(MinecraftStatSort.values[index]),
+        items: <DesignTabBarItem>[
+          for (final sort in MinecraftStatSort.values)
+            DesignTabBarItem(label: sort.label),
+        ],
+      ),
     );
   }
 }

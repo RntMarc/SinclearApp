@@ -121,6 +121,31 @@ abstract class DesignTokens {
   /// Danger semantic color.
   Color get danger;
 
+  /// Perceptually distinct categorical palette for multi-series and donut
+  /// charts. Chosen to avoid hue collisions across all themes (including
+  /// monochrome [CustomTokens] or warm palettes like [SolsticeTokens]).
+  List<Color> get chartPalette => isDark
+      ? const <Color>[
+          Color(0xFF60A5FA), // Blue
+          Color(0xFFFBBF24), // Amber
+          Color(0xFF34D399), // Emerald
+          Color(0xFFF87171), // Red
+          Color(0xFFA78BFA), // Violet
+          Color(0xFF22D3EE), // Cyan
+          Color(0xFFA3E635), // Lime
+          Color(0xFFF472B6), // Pink
+        ]
+      : const <Color>[
+          Color(0xFF2563EB), // Blue
+          Color(0xFFCA8A04), // Amber / Gold
+          Color(0xFF059669), // Emerald
+          Color(0xFFDC2626), // Red
+          Color(0xFF7C3AED), // Violet
+          Color(0xFF0891B2), // Cyan
+          Color(0xFF65A30D), // Lime
+          Color(0xFFDB2777), // Pink
+        ];
+
   // ---------------------------------------------------------------------------
   // Dark media-viewer overlay palette (photos, stories, chat images, tickets)
   // ---------------------------------------------------------------------------

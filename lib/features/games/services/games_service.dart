@@ -8,6 +8,7 @@ import '../models/game_models.dart';
 import '../models/minecraft_overview.dart';
 import '../models/minecraft_server_status.dart';
 import '../models/minecraft_telemetry.dart';
+import 'minecraft_icon_atlas_service.dart';
 import 'minecraft_status_service.dart';
 
 /// Zugriff auf verknüpfte Spiele-Accounts und Spielstatistiken.
@@ -16,13 +17,20 @@ class GamesService {
     required ApiClient api,
     required AuthService auth,
     MinecraftStatusService? minecraftStatus,
+    MinecraftIconAtlasService? minecraftIcons,
   }) : _api = api,
        _auth = auth,
-       _minecraftStatus = minecraftStatus ?? MinecraftStatusService();
+       _minecraftStatus = minecraftStatus ?? MinecraftStatusService(),
+       minecraftIcons =
+           minecraftIcons ??
+           MinecraftIconAtlasService.fromApiBaseUrl(api.baseUrl);
 
   final ApiClient _api;
   final AuthService _auth;
   final MinecraftStatusService _minecraftStatus;
+
+  /// Selbst gehostete Sprite-Atlanten (Blöcke, Items & Mob-Köpfe) vom API-Server.
+  final MinecraftIconAtlasService minecraftIcons;
 
   /// Die API akzeptiert höchstens 100 Nutzer-IDs pro Batch-Abfrage.
   static const int maxBatchUsers = 100;

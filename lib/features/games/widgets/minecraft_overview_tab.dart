@@ -5,9 +5,9 @@ import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_donut_chart.dart';
 import '../../../design/widgets/composite/design_metric_bar.dart';
 import '../../../design/widgets/composite/design_stat_tile.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_card.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../models/game_models.dart';
 import '../models/minecraft_telemetry.dart';
 import '../screens/minecraft_stat_list_screen.dart';
@@ -367,25 +367,7 @@ class _MinecraftOverviewTabState extends State<MinecraftOverviewTab> {
           ),
           if (allMobs.isNotEmpty) ...<Widget>[
             SizedBox(height: tokens.spaceSm),
-            Wrap(
-              spacing: tokens.spaceXs,
-              runSpacing: tokens.spaceXs,
-              children: <Widget>[
-                DesignChip(
-                  label: 'Alle (${formatInt(totalKills)})',
-                  selected: _mobFilter == null,
-                  onTap: () => setState(() => _mobFilter = null),
-                ),
-                for (final category in MinecraftMobCategory.values)
-                  if ((totalsByCategory[category] ?? 0) > 0)
-                    DesignChip(
-                      label:
-                          '${category.label} (${formatInt(totalsByCategory[category]!)})',
-                      selected: _mobFilter == category,
-                      onTap: () => setState(() => _mobFilter = category),
-                    ),
-              ],
-            ),
+            _buildMobFilterBar(totalsByCategory, totalKills),
           ],
           SizedBox(height: tokens.spaceMd),
           if (allMobs.isEmpty)
@@ -530,25 +512,7 @@ class _MinecraftOverviewTabState extends State<MinecraftOverviewTab> {
           ),
           if (allBlocks.isNotEmpty) ...<Widget>[
             SizedBox(height: tokens.spaceSm),
-            Wrap(
-              spacing: tokens.spaceXs,
-              runSpacing: tokens.spaceXs,
-              children: <Widget>[
-                DesignChip(
-                  label: 'Alle (${formatInt(totalBlocks)})',
-                  selected: _blockFilter == null,
-                  onTap: () => setState(() => _blockFilter = null),
-                ),
-                for (final category in MinecraftBlockCategory.values)
-                  if ((totalsByCategory[category] ?? 0) > 0)
-                    DesignChip(
-                      label:
-                          '${category.label} (${formatInt(totalsByCategory[category]!)})',
-                      selected: _blockFilter == category,
-                      onTap: () => setState(() => _blockFilter = category),
-                    ),
-              ],
-            ),
+            _buildBlockFilterBar(totalsByCategory, totalBlocks),
           ],
           SizedBox(height: tokens.spaceMd),
           if (allBlocks.isEmpty)
@@ -646,24 +610,86 @@ class _MinecraftOverviewTabState extends State<MinecraftOverviewTab> {
     );
   }
 
+  Widget _buildMobFilterBar(
+    Map<MinecraftMobCategory, int> totalsByCategory,
+    int totalKills,
+  ) {
+    final options = <MinecraftMobCategory?>[
+      null,
+      for (final category in MinecraftMobCategory.values)
+        if ((totalsByCategory[category] ?? 0) > 0) category,
+    ];
+    final activeIndex = options.indexOf(_mobFilter);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: DesignTabBar(
+        size: DesignTabBarSize.compact,
+        scrollable: true,
+        index: activeIndex < 0 ? 0 : activeIndex,
+        onChanged: (index) => setState(() => _mobFilter = options[index]),
+        items: <DesignTabBarItem>[
+          for (final option in options)
+            DesignTabBarItem(
+              label: option == null
+                  ? 'Alle (${formatInt(totalKills)})'
+                  : '${option.label} (${formatInt(totalsByCategory[option]!)})',
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBlockFilterBar(
+    Map<MinecraftBlockCategory, int> totalsByCategory,
+    int totalBlocks,
+  ) {
+    final options = <MinecraftBlockCategory?>[
+      null,
+      for (final category in MinecraftBlockCategory.values)
+        if ((totalsByCategory[category] ?? 0) > 0) category,
+    ];
+    final activeIndex = options.indexOf(_blockFilter);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: DesignTabBar(
+        size: DesignTabBarSize.compact,
+        scrollable: true,
+        index: activeIndex < 0 ? 0 : activeIndex,
+        onChanged: (index) => setState(() => _blockFilter = options[index]),
+        items: <DesignTabBarItem>[
+          for (final option in options)
+            DesignTabBarItem(
+              label: option == null
+                  ? 'Alle (${formatInt(totalBlocks)})'
+                  : '${option.label} (${formatInt(totalsByCategory[option]!)})',
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _chartModeToggle({
     required DesignTokens tokens,
     required _DistributionChartMode mode,
     required ValueChanged<_DistributionChartMode> onChanged,
   }) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        DesignChip(
-          label: 'Balken',
-          selected: mode == _DistributionChartMode.bars,
-          onTap: () => onChanged(_DistributionChartMode.bars),
+    return DesignTabBar(
+      size: DesignTabBarSize.compact,
+      expand: false,
+      index: mode == _DistributionChartMode.bars ? 0 : 1,
+      onChanged: (index) => onChanged(
+        index == 0 ? _DistributionChartMode.bars : _DistributionChartMode.donut,
+      ),
+      items: const <DesignTabBarItem>[
+        DesignTabBarItem(
+          icon: Icons.bar_chart_rounded,
+          label: 'Balkendiagramm',
+          iconOnly: true,
         ),
-        SizedBox(width: tokens.spaceXs),
-        DesignChip(
-          label: 'Kreis',
-          selected: mode == _DistributionChartMode.donut,
-          onTap: () => onChanged(_DistributionChartMode.donut),
+        DesignTabBarItem(
+          icon: Icons.donut_large_rounded,
+          label: 'Kreisdiagramm',
+          iconOnly: true,
         ),
       ],
     );
@@ -698,21 +724,23 @@ class _MinecraftOverviewTabState extends State<MinecraftOverviewTab> {
     DesignTokens tokens,
     MinecraftMobCategory category,
   ) {
+    final palette = tokens.chartPalette;
     return switch (category) {
-      MinecraftMobCategory.hostile => tokens.danger,
-      MinecraftMobCategory.boss => tokens.warning,
-      MinecraftMobCategory.neutral => tokens.accentA,
-      MinecraftMobCategory.friendly => tokens.success,
-      MinecraftMobCategory.other => tokens.primary,
+      MinecraftMobCategory.hostile => palette[3], // Red
+      MinecraftMobCategory.boss => palette[4], // Violet
+      MinecraftMobCategory.neutral => palette[1], // Amber
+      MinecraftMobCategory.friendly => palette[2], // Emerald
+      MinecraftMobCategory.other => palette[0], // Blue
     };
   }
 
   static Color _damageColor(DesignTokens tokens, String stat) {
+    final palette = tokens.chartPalette;
     return switch (stat) {
-      'minecraft:damage_dealt' => tokens.primary,
-      'minecraft:damage_taken' => tokens.danger,
-      'minecraft:damage_blocked_by_shield' => tokens.success,
-      _ => tokens.accentA,
+      'minecraft:damage_dealt' => palette[0], // Blue
+      'minecraft:damage_taken' => palette[3], // Red
+      'minecraft:damage_blocked_by_shield' => palette[2], // Emerald
+      _ => palette[4], // Violet
     };
   }
 }

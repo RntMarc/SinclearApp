@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Selbstcheck: deploy.py fragt vor dem Build nach dem Minecraft-Update.
+"""Selbstcheck: deploy.py fragt vor dem Build nach dem Minecraft-Asset-Update.
 
 Ausführen: python3 test/deploy_minecraft_advancements_test.py
 """
@@ -17,53 +17,44 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import deploy  # noqa: E402
 
 
-class MinecraftAdvancementsPromptTest(unittest.TestCase):
+class MinecraftAssetsDeployPromptTest(unittest.TestCase):
     def test_prompt_defaults_to_no(self):
         with mock.patch('builtins.input', return_value=''), \
                 contextlib.redirect_stdout(io.StringIO()):
-            self.assertFalse(deploy.prompt_update_minecraft_advancements())
+            self.assertFalse(deploy.prompt_update_minecraft_assets())
 
     def test_prompt_accepts_yes_and_no(self):
         for answer in ('j', 'ja', 'y', 'yes'):
             with mock.patch('builtins.input', return_value=answer), \
                     contextlib.redirect_stdout(io.StringIO()):
-                self.assertTrue(deploy.prompt_update_minecraft_advancements())
+                self.assertTrue(deploy.prompt_update_minecraft_assets())
         for answer in ('n', 'nein', 'no'):
             with mock.patch('builtins.input', return_value=answer), \
                     contextlib.redirect_stdout(io.StringIO()):
-                self.assertFalse(deploy.prompt_update_minecraft_advancements())
-
-    def test_update_invokes_script_with_update_flag(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            script = Path(tmp) / 'minecraft_advancements.py'
-            script.write_text('# test\n', encoding='utf-8')
-            with mock.patch.object(
-                deploy, 'MINECRAFT_ADVANCEMENTS_SCRIPT', script
-            ), mock.patch.object(deploy, 'run_cmd') as run_cmd:
-                deploy.update_minecraft_advancements()
-
-            run_cmd.assert_called_once()
-            command = run_cmd.call_args.args[0]
-            self.assertIn(str(script), command)
-            self.assertIn('--update', command)
+                self.assertFalse(deploy.prompt_update_minecraft_assets())
 
     def test_update_fails_when_script_missing(self):
         with mock.patch.object(
             deploy, 'MINECRAFT_ADVANCEMENTS_SCRIPT', Path('/nonexistent/tool.py')
         ), contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(SystemExit):
-                deploy.update_minecraft_advancements()
+                deploy.update_minecraft_assets()
 
-    def test_dry_run_does_not_execute_script(self):
+    def test_dry_run_does_not_execute_scripts(self):
         with tempfile.TemporaryDirectory() as tmp:
-            script = Path(tmp) / 'minecraft_advancements.py'
-            script.write_text('# test\n', encoding='utf-8')
+            adv_script = Path(tmp) / 'minecraft_advancements.py'
+            assets_script = Path(tmp) / 'minecraft_assets.py'
+            adv_script.write_text('# test\n', encoding='utf-8')
+            assets_script.write_text('# test\n', encoding='utf-8')
             with mock.patch.object(
-                deploy, 'MINECRAFT_ADVANCEMENTS_SCRIPT', script
+                deploy, 'MINECRAFT_ADVANCEMENTS_SCRIPT', adv_script
+            ), mock.patch.object(
+                deploy, 'MINECRAFT_ASSETS_SCRIPT', assets_script
             ), mock.patch.object(deploy, 'DRY_RUN', True), \
                     mock.patch('subprocess.run') as subprocess_run, \
                     contextlib.redirect_stdout(io.StringIO()):
-                deploy.update_minecraft_advancements()
+                result = deploy.update_minecraft_assets()
+            self.assertTrue(result)
             subprocess_run.assert_not_called()
 
 

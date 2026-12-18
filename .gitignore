@@ -66,6 +66,7 @@ gradlew.bat
 .pub/
 /build/
 /dist/
+/.minecraft-assets/
 /coverage/
 
 # Symbolication related

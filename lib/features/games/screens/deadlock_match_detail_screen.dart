@@ -10,13 +10,13 @@ import '../../../core/di/app_scope.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
@@ -235,16 +235,16 @@ class _DeadlockMatchDetailScreenState extends State<DeadlockMatchDetailScreen> {
             runSpacing: tokens.spaceXs,
             children: <Widget>[
               const DesignText('Scoreboard', style: DesignTextStyle.subtitle),
-              Wrap(
-                spacing: tokens.spaceXs,
-                runSpacing: tokens.spaceXs,
-                children: <Widget>[
+              DesignTabBar(
+                size: DesignTabBarSize.compact,
+                scrollable: true,
+                index: _ScoreboardMode.values.indexOf(_scoreboardMode),
+                onChanged: (index) => setState(
+                  () => _scoreboardMode = _ScoreboardMode.values[index],
+                ),
+                items: <DesignTabBarItem>[
                   for (final mode in _ScoreboardMode.values)
-                    DesignChip(
-                      label: mode.label,
-                      selected: _scoreboardMode == mode,
-                      onTap: () => setState(() => _scoreboardMode = mode),
-                    ),
+                    DesignTabBarItem(label: mode.label),
                 ],
               ),
             ],

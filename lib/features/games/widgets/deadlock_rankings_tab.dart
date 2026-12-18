@@ -5,11 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_metric_bar.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_card.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/game_models.dart';
@@ -89,16 +89,16 @@ class _DeadlockRankingsTabState extends State<DeadlockRankingsTab> {
                   color: tokens.textLow,
                 ),
                 SizedBox(height: tokens.spaceSm),
-                Wrap(
-                  spacing: tokens.spaceXs,
-                  runSpacing: tokens.spaceXs,
-                  children: <Widget>[
+                DesignTabBar(
+                  size: DesignTabBarSize.compact,
+                  scrollable: true,
+                  index: _DeadlockRankingMetric.values.indexOf(_metric),
+                  onChanged: (index) => setState(
+                    () => _metric = _DeadlockRankingMetric.values[index],
+                  ),
+                  items: <DesignTabBarItem>[
                     for (final metric in _DeadlockRankingMetric.values)
-                      DesignChip(
-                        label: metric.label,
-                        selected: _metric == metric,
-                        onTap: () => setState(() => _metric = metric),
-                      ),
+                      DesignTabBarItem(label: metric.label),
                   ],
                 ),
                 SizedBox(height: tokens.spaceMd),

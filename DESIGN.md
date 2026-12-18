@@ -682,9 +682,14 @@ außerhalb der Brand-Badges bleiben `DesignText`; Tap-Ziele bleiben ≥ 48 px.
   `title`, `showCounter`, `actions`, `footerBuilder`). Grundlage für
   `PhotoViewer`, `ChatImageViewer`, `RecipeImageViewer` und `TicketPreviewPage`.
 - **`DesignTabBar`** – Einheitliche segmentierte Pill-Leiste für Tabs **und**
-  Segment-Umschalter (`items` mit optionalem `icon` und `badgeLabel`, `index`,
-  `onChanged`, `padding`, `scrollable: true` für > 3 Einträge). Ersetzt Material
-  `TabBar` und lokale Segment-Umschalter.
+  exklusive Segment-Umschalter (`items` mit optionalem `icon`, `badgeLabel`
+  und `iconOnly`, `index`, `onChanged`, `padding`, `scrollable: true`,
+  `size: DesignTabBarSize.regular | compact`, `expand: true | false`). Die
+  kompakte Variante (`DesignTabBarSize.compact`) dient als einzeilige,
+  horizontal scrollende Leiste für Sortier-, Filter-, Metrik- und
+  Zeitraum-Auswahlen sowie (mit `iconOnly: true` und `expand: false`) als
+  platzsparende Icon-Button-Gruppe für Diagramm-Stile. Echte Mehrfach-Toggles
+  bleiben `DesignChip`s. Ersetzt Material `TabBar` und lokale Segment-Umschalter.
 - **`DesignSegmentedSwitch`** – An `DesignScope` gebundener Design-Varianten-
   Umschalter (delegiert vollständig an `DesignTabBar`).
 - **`DesignListTile`** – Komponierte Listenzeile (`leading`, `title`, `subtitle`,
@@ -746,6 +751,9 @@ außerhalb der Brand-Badges bleiben `DesignText`; Tap-Ziele bleiben ≥ 48 px.
   **`DesignPlanPhaseProgress`** (`composite`) – Eigene Visualisierungs-Widgets
   ohne externe Chart-Dependencies; Werte werden stets auch als Text und
   `Semantics`-Label bereitgestellt (Status nie allein über Farbe).
+  Mehrserien- und Donut-Diagramme nutzen die wahrnehmungsgetrennte kategoriale
+  `DesignTokens.chartPalette` (8 Farben, hell-/dunkelmodus-abgestimmt), damit
+  unabhängig vom gewählten App-Theme keine ähnlichen Farbtöne kollidieren.
 
 ### Feature-Adapter: Fotos
 

@@ -483,16 +483,15 @@ class _DeadlockScreenState extends State<DeadlockScreen> {
             spacing: tokens.spaceXs,
             runSpacing: tokens.spaceXs,
             children: <Widget>[
-              Wrap(
-                spacing: tokens.spaceXs,
-                runSpacing: tokens.spaceXs,
-                children: <Widget>[
+              DesignTabBar(
+                size: DesignTabBarSize.compact,
+                expand: false,
+                index: DeadlockViewScope.values.indexOf(widget.scope),
+                onChanged: (index) =>
+                    _replaceContext(scope: DeadlockViewScope.values[index]),
+                items: <DesignTabBarItem>[
                   for (final scopeOption in DeadlockViewScope.values)
-                    DesignChip(
-                      label: scopeOption.label,
-                      selected: widget.scope == scopeOption,
-                      onTap: () => _replaceContext(scope: scopeOption),
-                    ),
+                    DesignTabBarItem(label: scopeOption.label),
                 ],
               ),
               if (widget.scope == DeadlockViewScope.player)
@@ -617,17 +616,19 @@ class _DeadlockScreenState extends State<DeadlockScreen> {
           // Zeile 3: Spielmodus-Filter (falls mehrere Modi vorkommen)
           if (_hasMultipleGameModes) ...<Widget>[
             SizedBox(height: tokens.spaceMd),
-            Wrap(
-              spacing: tokens.spaceXs,
-              runSpacing: tokens.spaceXs,
-              children: <Widget>[
-                for (final modeOption in DeadlockModeFilter.values)
-                  DesignChip(
-                    label: modeOption.label,
-                    selected: widget.mode == modeOption,
-                    onTap: () => _replaceContext(mode: modeOption),
-                  ),
-              ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: DesignTabBar(
+                size: DesignTabBarSize.compact,
+                scrollable: true,
+                index: DeadlockModeFilter.values.indexOf(widget.mode),
+                onChanged: (index) =>
+                    _replaceContext(mode: DeadlockModeFilter.values[index]),
+                items: <DesignTabBarItem>[
+                  for (final modeOption in DeadlockModeFilter.values)
+                    DesignTabBarItem(label: modeOption.label),
+                ],
+              ),
             ),
           ],
         ],

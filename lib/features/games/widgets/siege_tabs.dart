@@ -2,11 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_card.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_progress_bar.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
@@ -523,30 +523,34 @@ class _SiegeOperatorsTabState extends State<SiegeOperatorsTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Wrap(
-            spacing: tokens.spaceXs,
-            runSpacing: tokens.spaceXs,
-            children: <Widget>[
-              for (final f in _OpSideFilter.values)
-                DesignChip(
-                  label: f.label,
-                  selected: _side == f,
-                  onTap: () => setState(() => _side = f),
-                ),
-            ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DesignTabBar(
+              size: DesignTabBarSize.compact,
+              scrollable: true,
+              index: _OpSideFilter.values.indexOf(_side),
+              onChanged: (index) =>
+                  setState(() => _side = _OpSideFilter.values[index]),
+              items: <DesignTabBarItem>[
+                for (final f in _OpSideFilter.values)
+                  DesignTabBarItem(label: f.label),
+              ],
+            ),
           ),
           SizedBox(height: tokens.spaceXs),
-          Wrap(
-            spacing: tokens.spaceXs,
-            runSpacing: tokens.spaceXs,
-            children: <Widget>[
-              for (final s in _OpSort.values)
-                DesignChip(
-                  label: 'Sort: ${s.label}',
-                  selected: _sort == s,
-                  onTap: () => setState(() => _sort = s),
-                ),
-            ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DesignTabBar(
+              size: DesignTabBarSize.compact,
+              scrollable: true,
+              index: _OpSort.values.indexOf(_sort),
+              onChanged: (index) =>
+                  setState(() => _sort = _OpSort.values[index]),
+              items: <DesignTabBarItem>[
+                for (final s in _OpSort.values)
+                  DesignTabBarItem(label: s.label),
+              ],
+            ),
           ),
           SizedBox(height: tokens.spaceMd),
           if (list.isEmpty)
@@ -688,17 +692,19 @@ class _SiegeMapsTabState extends State<SiegeMapsTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Wrap(
-            spacing: tokens.spaceXs,
-            runSpacing: tokens.spaceXs,
-            children: <Widget>[
-              for (final s in _MapSort.values)
-                DesignChip(
-                  label: 'Sort: ${s.label}',
-                  selected: _sort == s,
-                  onTap: () => setState(() => _sort = s),
-                ),
-            ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DesignTabBar(
+              size: DesignTabBarSize.compact,
+              scrollable: true,
+              index: _MapSort.values.indexOf(_sort),
+              onChanged: (index) =>
+                  setState(() => _sort = _MapSort.values[index]),
+              items: <DesignTabBarItem>[
+                for (final s in _MapSort.values)
+                  DesignTabBarItem(label: s.label),
+              ],
+            ),
           ),
           SizedBox(height: tokens.spaceMd),
           if (list.isEmpty)
@@ -819,17 +825,25 @@ class _SiegeMatchesTabState extends State<SiegeMatchesTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           if (playlists.length > 2) ...<Widget>[
-            Wrap(
-              spacing: tokens.spaceXs,
-              runSpacing: tokens.spaceXs,
-              children: <Widget>[
-                for (final entry in playlists.entries)
-                  DesignChip(
-                    label: entry.value,
-                    selected: _playlist == entry.key,
-                    onTap: () => setState(() => _playlist = entry.key),
-                  ),
-              ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Builder(
+                builder: (_) {
+                  final keys = playlists.keys.toList(growable: false);
+                  final activeIndex = keys.indexOf(_playlist);
+                  return DesignTabBar(
+                    size: DesignTabBarSize.compact,
+                    scrollable: true,
+                    index: activeIndex < 0 ? 0 : activeIndex,
+                    onChanged: (index) =>
+                        setState(() => _playlist = keys[index]),
+                    items: <DesignTabBarItem>[
+                      for (final key in keys)
+                        DesignTabBarItem(label: playlists[key]!),
+                    ],
+                  );
+                },
+              ),
             ),
             SizedBox(height: tokens.spaceMd),
           ],
@@ -1011,17 +1025,19 @@ class _SiegeRankingsTabState extends State<SiegeRankingsTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Wrap(
-            spacing: tokens.spaceXs,
-            runSpacing: tokens.spaceXs,
-            children: <Widget>[
-              for (final s in _RankingSort.values)
-                DesignChip(
-                  label: s.label,
-                  selected: _sort == s,
-                  onTap: () => setState(() => _sort = s),
-                ),
-            ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: DesignTabBar(
+              size: DesignTabBarSize.compact,
+              scrollable: true,
+              index: _RankingSort.values.indexOf(_sort),
+              onChanged: (index) =>
+                  setState(() => _sort = _RankingSort.values[index]),
+              items: <DesignTabBarItem>[
+                for (final s in _RankingSort.values)
+                  DesignTabBarItem(label: s.label),
+              ],
+            ),
           ),
           SizedBox(height: tokens.spaceMd),
           if (withStats.isEmpty)

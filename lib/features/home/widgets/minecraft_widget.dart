@@ -6,6 +6,7 @@ import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_pulse_dot.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
 import '../../games/models/minecraft_overview.dart';
+import '../../games/screens/minecraft_screen.dart';
 import '../../games/services/games_service.dart';
 import '../../games/utils/game_format.dart';
 import '../dashboard_widget.dart';
@@ -211,6 +212,12 @@ class MinecraftWidgetSpec extends DashboardWidgetSpec {
   @override
   void onRowTap(BuildContext context, DashboardRow row) {
     final server = row as MinecraftRow;
-    context.push('/karriere/minecraft/server/${server.serverId}');
+    context.push(
+      minecraftRouteLocation(
+        tab: MinecraftTab.rankings,
+        scope: MinecraftViewScope.server,
+        serverId: server.serverId,
+      ),
+    );
   }
 }
