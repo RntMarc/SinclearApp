@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../design/widgets/composite/design_refresh_indicator.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -21,6 +22,7 @@ import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
 import '../../settings/models/minecraft_preferences.dart';
+import '../../user/models/user_preferences_model.dart';
 import '../models/game_catalog.dart';
 import '../models/game_models.dart';
 import '../utils/game_account.dart';
@@ -37,6 +39,8 @@ class ManageGamesScreen extends StatefulWidget {
 
 class _ManageGamesScreenState extends State<ManageGamesScreen> {
   List<GameAccount> _accounts = const <GameAccount>[];
+  bool _minecraftChatEnabled = true;
+  bool _savingMinecraftChat = false;
   bool _loading = true;
   String? _error;
   bool _hasLoaded = false;
@@ -56,10 +60,13 @@ class _ManageGamesScreenState extends State<ManageGamesScreen> {
       _error = null;
     });
     try {
-      final accounts = await AppScope.of(context).games.listMine();
+      final scope = AppScope.of(context);
+      final accounts = await scope.games.listMine();
+      final preferences = await scope.user.getPreferences();
       if (!mounted) return;
       setState(() {
         _accounts = accounts;
+        _minecraftChatEnabled = preferences.minecraftChatEnabled;
         _loading = false;
       });
     } catch (e, st) {
@@ -178,8 +185,34 @@ class _ManageGamesScreenState extends State<ManageGamesScreen> {
     AppScope.of(context).minecraftHiddenAdvancements.value = selected;
   }
 
+  Future<void> _toggleMinecraftChat(bool value) async {
+    if (_savingMinecraftChat) return;
+    setState(() => _savingMinecraftChat = true);
+    try {
+      final UserPreferences updated = await AppScope.of(context).user
+          .updatePreferences(<String, dynamic>{'minecraftChatEnabled': value});
+      if (!mounted) return;
+      setState(() {
+        _minecraftChatEnabled = updated.minecraftChatEnabled;
+        _savingMinecraftChat = false;
+      });
+    } catch (e, st) {
+      developer.log(
+        'Failed to update Minecraft chat setting',
+        error: e,
+        stackTrace: st,
+        name: 'games',
+      );
+      if (!mounted) return;
+      setState(() => _savingMinecraftChat = false);
+      showDesignToast(context, 'Einstellung konnte nicht gespeichert werden.');
+    }
+  }
+
   List<Widget> _minecraftSettings(BuildContext context) {
     final scope = AppScope.of(context);
+    final tokens = DesignTheme.of(context);
+    final minecraftLinked = _accountFor('minecraft') != null;
     return [
       ListenableBuilder(
         listenable: scope.minecraftLanguage,
@@ -215,6 +248,48 @@ class _ManageGamesScreenState extends State<ManageGamesScreen> {
             onTap: _selectMinecraftHiddenAdvancements,
           );
         },
+      ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          DesignListTile(
+            leading: const Icon(Icons.chat_bubble_outline_rounded),
+            title: 'Minecraft-Chat (DMs)',
+            subtitle: !minecraftLinked
+                ? 'Kein Minecraft-Account verknüpft'
+                : _minecraftChatEnabled
+                ? 'Aktiv · DMs erscheinen im Spiel'
+                : 'Deaktiviert · keine DMs im Spiel',
+            trailing: _savingMinecraftChat
+                ? DesignSpinner(size: 24, strokeWidth: 2, color: tokens.primary)
+                : DesignSwitch(
+                    value: _minecraftChatEnabled,
+                    onChanged: minecraftLinked
+                        ? (value) => _toggleMinecraftChat(value)
+                        : null,
+                    semanticLabel: 'Minecraft-Chat aktivieren',
+                  ),
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+            onTap: minecraftLinked && !_savingMinecraftChat
+                ? () => _toggleMinecraftChat(!_minecraftChatEnabled)
+                : null,
+          ),
+          if (minecraftLinked)
+            Padding(
+              padding: EdgeInsets.only(
+                top: tokens.spaceXs,
+                bottom: tokens.spaceSm,
+              ),
+              child: DesignText(
+                'Nachrichten erscheinen im Minecraft-Chat und sind für alle '
+                'sichtbar, die deinen Bildschirm sehen (z. B. Mitspieler oder '
+                'Streams). Dauerhaft umschalten kannst du sie hier; im Spiel '
+                'gibt es zusätzlich /dm toggle.',
+                style: DesignTextStyle.body,
+                color: tokens.textLow,
+              ),
+            ),
+        ],
       ),
     ];
   }
@@ -266,9 +341,7 @@ class _ManageGamesScreenState extends State<ManageGamesScreen> {
           ),
           Expanded(
             child: _loading
-                ? Center(
-                    child: DesignSpinner(color: tokens.primary),
-                  )
+                ? Center(child: DesignSpinner(color: tokens.primary))
                 : DesignRefreshIndicator(
                     onRefresh: _load,
                     child: ListView(

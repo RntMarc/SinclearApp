@@ -9,6 +9,7 @@ class UserPreferences {
   final int birthdayVisibility;
   final bool syncAvatarFromDiscord;
   final bool onboardingCompleted;
+  final bool minecraftChatEnabled;
   final int discordVisibility;
   final int fluxerVisibility;
   final int matrixVisibility;
@@ -35,6 +36,7 @@ class UserPreferences {
     this.birthdayVisibility = 1,
     this.syncAvatarFromDiscord = true,
     this.onboardingCompleted = false,
+    this.minecraftChatEnabled = true,
     this.discordVisibility = 1,
     this.fluxerVisibility = 1,
     this.matrixVisibility = 1,
@@ -69,6 +71,10 @@ class UserPreferences {
         json['onboardingCompleted'],
         defaultValue: false,
       ),
+      minecraftChatEnabled: _coerceBool(
+        json['minecraftChatEnabled'],
+        defaultValue: true,
+      ),
       discordVisibility: (json['discordVisibility'] as num?)?.toInt() ?? 1,
       fluxerVisibility: (json['fluxerVisibility'] as num?)?.toInt() ?? 1,
       matrixVisibility: (json['matrixVisibility'] as num?)?.toInt() ?? 1,
@@ -97,6 +103,8 @@ class UserPreferences {
       'syncAvatarFromDiscord': syncAvatarFromDiscord,
     if (onboardingCompleted != false)
       'onboardingCompleted': onboardingCompleted,
+    if (minecraftChatEnabled != true)
+      'minecraftChatEnabled': minecraftChatEnabled,
     if (discordVisibility != 1) 'discordVisibility': discordVisibility,
     if (fluxerVisibility != 1) 'fluxerVisibility': fluxerVisibility,
     if (matrixVisibility != 1) 'matrixVisibility': matrixVisibility,
