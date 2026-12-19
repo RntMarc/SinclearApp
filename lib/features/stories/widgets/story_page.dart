@@ -69,19 +69,23 @@ class _StoryPageBodyState extends State<StoryPageBody> {
       fit: StackFit.expand,
       children: [
         _storyImage(widget.story.image),
-        _bottomOverlay(widget.story, _viewCount),
+        _bottomOverlay(
+          widget.story,
+          _viewCount,
+          MediaQuery.paddingOf(context).bottom,
+        ),
       ],
     );
   }
 }
 
-Widget _bottomOverlay(Story story, int? viewCount) {
+Widget _bottomOverlay(Story story, int? viewCount, double bottomInset) {
   final caption = story.caption;
   return Align(
     alignment: Alignment.bottomLeft,
     child: Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 48, 20, 80),
+      padding: EdgeInsets.fromLTRB(20, 48, 20, 96 + bottomInset),
       decoration: (caption != null && caption.isNotEmpty) || viewCount != null
           ? const BoxDecoration(
               gradient: LinearGradient(

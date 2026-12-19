@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
@@ -73,6 +74,9 @@ class _StoryViewerState extends State<StoryViewer> {
   @override
   void initState() {
     super.initState();
+    // Ohne expliziten Modus bleiben Status-/Navigationsleiste auf älteren
+    // Android-Versionen opak und der Viewer ist nicht randlos.
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _pages = widget.items.expand((item) => item.stories).toList();
     final initialPage = _pageIndexForGroup(widget.initialIndex);
     _pageController = PageController(initialPage: initialPage);
@@ -338,7 +342,16 @@ class _StoryViewerState extends State<StoryViewer> {
     // Material liefert den DefaultTextStyle: Ohne ihn erben die Texte außerhalb
     // der Story-Seiten (Nutzername, Reaktions-Emojis) MaterialApps bewusst
     // hässlichen Debug-Stil (rot, Monospace, doppelte Unterstreichung).
-    return Material(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarContrastEnforced: false,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+      child: Material(
       color: Colors.black,
       textStyle: tokens.bodyStyle(Colors.white),
       child: GestureDetector(
@@ -373,37 +386,25 @@ class _StoryViewerState extends State<StoryViewer> {
               ),
 
               // Top header: gradient + timeline + name
-              SafeArea(
-                bottom: false,
+              Align(
+                alignment: Alignment.topCenter,
                 child: _HeaderOverlay(
                   currentPage: _currentPage,
                   groupIndex: groupIndex,
                   items: widget.items,
-                ),
-              ),
-
-              // Top-right action buttons
-              SafeArea(
-                child: Align(
-                  alignment: Alignment.topRight,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 48, right: 16),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (!_isReportable(storyId))
-                          _ViewersButton(
-                            onTap: _busy ? null : () => _showViewers(storyId),
-                          ),
-                        if (!_isReportable(storyId)) const SizedBox(width: 8),
-                        _ReportButton(
-                          onTap: _busy ? null : () => _report(storyId),
-                        ),
-                        const SizedBox(width: 8),
-                        _CloseButton(onTap: _close),
-                      ],
+                  actions: [
+                    if (!_isReportable(storyId)) ...[
+                      _ViewersButton(
+                        onTap: _busy ? null : () => _showViewers(storyId),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    _ReportButton(
+                      onTap: _busy ? null : () => _report(storyId),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    _CloseButton(onTap: _close),
+                  ],
                 ),
               ),
 
@@ -488,6 +489,7 @@ class _StoryViewerState extends State<StoryViewer> {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -501,11 +503,13 @@ class _HeaderOverlay extends StatelessWidget {
     required this.currentPage,
     required this.groupIndex,
     required this.items,
+    required this.actions,
   });
 
   final int currentPage;
   final int groupIndex;
   final List<StoryItem> items;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -521,7 +525,9 @@ class _HeaderOverlay extends StatelessWidget {
               colors: [Colors.black87, Colors.transparent],
             ),
           ),
-          child: Column(
+          child: SafeArea(
+            bottom: false,
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               // Timeline progress bars
@@ -534,7 +540,7 @@ class _HeaderOverlay extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
-                  vertical: 8,
+                  vertical: 10,
                 ),
                 child: Row(
                   children: [
@@ -559,10 +565,13 @@ class _HeaderOverlay extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    ...actions,
                   ],
                 ),
               ),
             ],
+          ),
           ),
         ),
       ],
