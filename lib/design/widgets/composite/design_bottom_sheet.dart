@@ -16,54 +16,62 @@ Future<T?> showDesignSheet<T>({
   );
   final sheet = SafeArea(
     top: false,
-    child: SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        tokens.spaceLg,
-        tokens.spaceMd,
-        tokens.spaceLg,
-        tokens.spaceXl,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Container(
-            width: 40,
-            height: tokens.spaceXs,
-            decoration: BoxDecoration(
-              color: tokens.textLow.withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(tokens.radiusPill),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SizedBox(
+          width: double.infinity,
+          height: tokens.spaceXl * 2,
+          child: Center(
+            child: Container(
+              width: 40,
+              height: tokens.spaceXs,
+              decoration: BoxDecoration(
+                color: tokens.textLow.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(tokens.radiusPill),
+              ),
             ),
           ),
-          SizedBox(height: tokens.spaceMd),
-          child,
-        ],
-      ),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              tokens.spaceLg,
+              0,
+              tokens.spaceLg,
+              tokens.spaceXl,
+            ),
+            child: child,
+          ),
+        ),
+      ],
     ),
   );
 
-  if (useGlass && tokens.useGlass) {
-    return showModalBottomSheet<T>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => DesignGlass(
-        borderRadius: topRadius,
-        padding: EdgeInsets.zero,
-        child: sheet,
-      ),
-    );
-  }
   return showModalBottomSheet<T>(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    builder: (_) => Container(
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: topRadius,
-        boxShadow: tokens.surfaceShadow,
-      ),
-      child: sheet,
-    ),
+    builder: (sheetContext) {
+      final maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.9;
+      final surface = useGlass && tokens.useGlass
+          ? DesignGlass(
+              borderRadius: topRadius,
+              padding: EdgeInsets.zero,
+              child: sheet,
+            )
+          : Container(
+              decoration: BoxDecoration(
+                color: tokens.surface,
+                borderRadius: topRadius,
+                boxShadow: tokens.surfaceShadow,
+              ),
+              child: sheet,
+            );
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: surface,
+      );
+    },
   );
 }

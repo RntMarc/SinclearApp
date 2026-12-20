@@ -657,6 +657,47 @@ void main() {
       dismissDesignToast();
     });
 
+    testWidgets(
+      'tall showDesignSheet keeps barrier reachable and closes via drag handle',
+      (tester) async {
+        await tester.pumpWidget(
+          _host(
+            Builder(
+              builder: (context) => DesignButton(
+                label: 'Hohes Sheet öffnen',
+                onPressed: () => showDesignSheet<void>(
+                  context: context,
+                  child: const SizedBox(
+                    width: double.infinity,
+                    height: 2000,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Hohes Sheet öffnen'));
+        await tester.pumpAndSettle();
+
+        final scrollRect = tester.getRect(find.byType(SingleChildScrollView));
+        expect(scrollRect.top, greaterThan(0));
+        expect(scrollRect.height, lessThan(600));
+
+        final handlePoint = Offset(scrollRect.center.dx, scrollRect.top - 24);
+        await tester.dragFrom(handlePoint, const Offset(0, 400));
+        await tester.pumpAndSettle();
+        expect(find.byType(SingleChildScrollView), findsNothing);
+
+        await tester.tap(find.text('Hohes Sheet öffnen'));
+        await tester.pumpAndSettle();
+
+        await tester.tapAt(const Offset(400, 20));
+        await tester.pumpAndSettle();
+        expect(find.byType(SingleChildScrollView), findsNothing);
+      },
+    );
+
     testWidgets('DesignMediaViewer renders counter and footer', (tester) async {
       await tester.pumpWidget(
         _host(
