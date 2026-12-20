@@ -85,6 +85,10 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
   /// Subscribe als Snapshot befüllt und über Join/Leave-Deltas gepflegt.
   final Map<String, Map<String, String>> _presentClients = {};
 
+  /// Client-IDs je Konversation, deren Verbindung aus der Minecraft-Bridge
+  /// stammt (`conn_info.source == "minecraft"`).
+  final Map<String, Set<String>> _minecraftClients = {};
+
   /// Lokal beobachteter Zeitpunkt des letzten Verlassens eines Users
   /// (aus dem Leave-Event), für „zuletzt online".
   final Map<String, DateTime> _lastSeenAt = {};
@@ -126,6 +130,23 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
   /// Ob [userId] gerade im Chat-Channel von [conversationId] anwesend ist.
   bool isPresent(String conversationId, String userId) =>
       _presentClients[conversationId]?.containsValue(userId) ?? false;
+
+  /// Ob [userId] dort ausschließlich über die Minecraft-Bridge anwesend ist.
+  ///
+  /// Sobald zusätzlich ein App-Client desselben Nutzers verbunden ist, gilt
+  /// der normale Online-Status (nicht „online in Minecraft").
+  bool isPresentInMinecraft(String conversationId, String userId) {
+    final clients = _presentClients[conversationId];
+    if (clients == null) return false;
+    final minecraft = _minecraftClients[conversationId] ?? const <String>{};
+    var found = false;
+    for (final entry in clients.entries) {
+      if (entry.value != userId) continue;
+      found = true;
+      if (!minecraft.contains(entry.key)) return false;
+    }
+    return found;
+  }
 
   /// Anzahl anwesender Nutzer in [conversationId] (dedupliziert).
   int presentCount(String conversationId) =>
@@ -313,12 +334,17 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
           );
           notifyListeners();
         case 'presence_snapshot':
-          _applyPresenceSnapshot(event.conversationId, data['clients']);
+          _applyPresenceSnapshot(
+            event.conversationId,
+            data['clients'],
+            data['minecraftClients'],
+          );
         case 'presence_join':
           _applyPresenceJoin(
             event.conversationId,
             clientId: data['client'] as String?,
             userId: data['user'] as String?,
+            viaMinecraft: data['viaMinecraft'] == true,
           );
         case 'presence_leave':
           _applyPresenceLeave(
@@ -501,11 +527,24 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
-  void _applyPresenceSnapshot(String conversationId, Object? clients) {
+  void _applyPresenceSnapshot(
+    String conversationId,
+    Object? clients,
+    Object? minecraftClients,
+  ) {
     if (clients is! Map) return;
     _presentClients[conversationId] = {
       for (final entry in clients.entries) '${entry.key}': '${entry.value}',
     };
+    final minecraft = <String>{
+      if (minecraftClients is List)
+        for (final id in minecraftClients) '$id',
+    };
+    if (minecraft.isEmpty) {
+      _minecraftClients.remove(conversationId);
+    } else {
+      _minecraftClients[conversationId] = minecraft;
+    }
     _log.fine('presence_snapshot $conversationId: ${clients.length} clients');
     notifyListeners();
   }
@@ -514,9 +553,15 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
     String conversationId, {
     String? clientId,
     String? userId,
+    bool viaMinecraft = false,
   }) {
     if (clientId == null || userId == null) return;
     (_presentClients[conversationId] ??= {})[clientId] = userId;
+    if (viaMinecraft) {
+      (_minecraftClients[conversationId] ??= <String>{}).add(clientId);
+    } else {
+      _minecraftClients[conversationId]?.remove(clientId);
+    }
     _log.fine('presence_join $conversationId: $userId');
     notifyListeners();
   }
@@ -529,10 +574,18 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
     final map = _presentClients[conversationId];
     if (map == null || clientId == null) return;
     map.remove(clientId);
+    final minecraft = _minecraftClients[conversationId];
+    if (minecraft != null) {
+      minecraft.remove(clientId);
+      if (minecraft.isEmpty) _minecraftClients.remove(conversationId);
+    }
     if (userId != null && userId != _auth.userId) {
       _lastSeenAt[userId] = DateTime.now();
     }
-    if (map.isEmpty) _presentClients.remove(conversationId);
+    if (map.isEmpty) {
+      _presentClients.remove(conversationId);
+      _minecraftClients.remove(conversationId);
+    }
     _log.fine('presence_leave $conversationId: $userId');
     notifyListeners();
   }

@@ -25,6 +25,10 @@ class DesignConversationTile extends StatelessWidget {
   /// Punkt auf dem Avatar.
   final bool isOnline;
 
+  /// 1:1: Ist das Gegenüber nur über die Minecraft-Bridge anwesend? Zeigt
+  /// den Online-Punkt in der Akzentfarbe statt Grün.
+  final bool isOnlineViaMinecraft;
+
   /// Gruppe: Anzahl anwesender Nutzer; `null` bei 1:1.
   final int? onlineCount;
 
@@ -40,6 +44,7 @@ class DesignConversationTile extends StatelessWidget {
     this.unreadCount = 0,
     this.isTyping = false,
     this.isOnline = false,
+    this.isOnlineViaMinecraft = false,
     this.onlineCount,
     this.memberCount,
     this.onTap,
@@ -77,8 +82,12 @@ class DesignConversationTile extends StatelessWidget {
                     ),
                     child: DesignPulseDot(
                       size: 10,
-                      color: tokens.success,
-                      semanticLabel: 'Online',
+                      color: isOnlineViaMinecraft
+                          ? tokens.primary
+                          : tokens.success,
+                      semanticLabel: isOnlineViaMinecraft
+                          ? 'Online in Minecraft'
+                          : 'Online',
                     ),
                   ),
                 ),

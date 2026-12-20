@@ -69,6 +69,11 @@ class DesignMessageBubble extends StatelessWidget {
   /// `true`, wenn die Nachricht nachträglich bearbeitet wurde.
   final bool edited;
 
+  /// Kennzeichnet Nachrichten, die über die Minecraft-DM-Bridge gesendet
+  /// wurden (`payload.source == "minecraft"`). Zeigt ein dezentes
+  /// „via Minecraft"-Badge oberhalb des Inhalts.
+  final bool viaMinecraft;
+
   /// Optionaler Inhalt unter dem Text (z. B. `OgPreviewCard`).
   final Widget? linkPreview;
 
@@ -137,6 +142,7 @@ class DesignMessageBubble extends StatelessWidget {
     this.time,
     this.deleted = false,
     this.edited = false,
+    this.viaMinecraft = false,
     this.linkPreview,
     this.onLongPress,
     this.read = false,
@@ -370,6 +376,30 @@ class DesignMessageBubble extends StatelessWidget {
               )
             else ...[
               if (replySnippet != null) _buildReplyQuote(tokens),
+              if (viaMinecraft)
+                Padding(
+                  padding: EdgeInsets.only(bottom: tokens.spaceXs),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(
+                        Icons.view_in_ar_rounded,
+                        size: 12,
+                        color: isOwn
+                            ? tokens.onPrimary.withValues(alpha: 0.75)
+                            : tokens.textLow,
+                      ),
+                      SizedBox(width: tokens.spaceXs),
+                      DesignText(
+                        'via Minecraft',
+                        style: DesignTextStyle.label,
+                        color: isOwn
+                            ? tokens.onPrimary.withValues(alpha: 0.75)
+                            : tokens.textLow,
+                      ),
+                    ],
+                  ),
+                ),
               if (senderName != null && !isOwn)
                 Padding(
                   padding: EdgeInsets.only(bottom: tokens.spaceXs),

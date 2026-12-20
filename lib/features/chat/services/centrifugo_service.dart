@@ -288,6 +288,7 @@ class CentrifugoService {
             'type': 'presence_join',
             'client': event.client,
             'user': event.user,
+            'viaMinecraft': isMinecraftConnInfo(event.connInfo),
           },
         ),
       );
@@ -361,6 +362,10 @@ class CentrifugoService {
               for (final entry in result.clients.entries)
                 entry.key: entry.value.user,
             },
+            'minecraftClients': [
+              for (final entry in result.clients.entries)
+                if (isMinecraftConnInfo(entry.value.connInfo)) entry.key,
+            ],
           },
         ),
       );
@@ -398,6 +403,19 @@ class CentrifugoService {
   /// Client-Publishes (z. B. Typing) liefern den Absender nur über das
   /// Centrifugo-Publication-Info; der Publish-Proxy entfernt ein `userId` aus
   /// dem Payload. Ohne diese Ergänzung ist der Empfänger nicht bestimmbar.
+  /// Liest den `info`-Claim aus Centrifugo `conn_info`: Die Minecraft-Bridge
+  /// setzt dort `{"source":"minecraft"}`; App-Verbindungen haben keinen Eintrag.
+  @visibleForTesting
+  static bool isMinecraftConnInfo(List<int>? connInfo) {
+    if (connInfo == null || connInfo.isEmpty) return false;
+    try {
+      final decoded = jsonDecode(utf8.decode(connInfo));
+      return decoded is Map && decoded['source'] == 'minecraft';
+    } catch (_) {
+      return false;
+    }
+  }
+
   @visibleForTesting
   static Map<String, dynamic> withPublisherUserId(
     Map<String, dynamic> data,

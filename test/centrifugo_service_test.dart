@@ -22,6 +22,25 @@ void main() {
     expect(CentrifugoService.decodePayload(utf8.encode('[1,2]')), isNull);
   });
 
+  test('isMinecraftConnInfo erkennt source=minecraft in conn_info', () {
+    expect(
+      CentrifugoService.isMinecraftConnInfo(
+        utf8.encode('{"source":"minecraft"}'),
+      ),
+      isTrue,
+    );
+    expect(
+      CentrifugoService.isMinecraftConnInfo(utf8.encode('{"source":"app"}')),
+      isFalse,
+    );
+    expect(CentrifugoService.isMinecraftConnInfo(null), isFalse);
+    expect(CentrifugoService.isMinecraftConnInfo(const []), isFalse);
+    expect(
+      CentrifugoService.isMinecraftConnInfo(utf8.encode('not-json')),
+      isFalse,
+    );
+  });
+
   test('withPublisherUserId ergänzt den Absender aus dem Publication-Info', () {
     // Typing-Payload ohne userId (vom Publish-Proxy sanitized).
     final enriched = CentrifugoService.withPublisherUserId(const {

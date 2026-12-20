@@ -35,25 +35,43 @@ const double _desktopMaxWidth = 720;
 /// auf schmalen Bildschirmen über eine Tab-Leiste mit PageView. Der Chat-Tab
 /// trägt einen Unread-Zähler aus der Unread-Registry.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({this.announcementId, super.key});
+  const HomeScreen({this.announcementId, this.initialTab = 0, super.key});
 
   /// Aus einem Deep Link (`/home?ankuendigung=<id>`) — öffnet nach dem ersten
   /// Frame die Detailansicht dieser Ankündigung.
   final String? announcementId;
+
+  /// Initialer Tab (0 = Dashboard, 1 = Chat), z. B. über `/home?tab=chat`.
+  final int initialTab;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final PageController _pageController = PageController();
-  int _tabIndex = 0;
+  late final PageController _pageController;
+  late int _tabIndex;
   bool _announcementHandled = false;
+  bool _initialTabApplied = false;
 
   @override
   void initState() {
     super.initState();
+    final initialTab = widget.initialTab == 1 ? 1 : 0;
+    _tabIndex = initialTab;
+    _pageController = PageController(initialPage: initialTab);
     _scheduleAnnouncementOpen(widget.announcementId);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialTabApplied) {
+      _initialTabApplied = true;
+      if (_tabIndex != 0) {
+        AppScope.of(context).dashboard.setHomeTab(_tabIndex);
+      }
+    }
   }
 
   @override

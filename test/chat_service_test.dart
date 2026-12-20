@@ -980,6 +980,80 @@ void main() {
     expect(service.lastSeenAt('u3'), isNotNull);
   });
 
+  test(
+    'presence markiert reine Minecraft-Clients als online in Minecraft',
+    () async {
+      centrifugo.emit(
+        const CentrifugoEvent(
+          conversationId: 'convA',
+          data: {
+            'type': 'presence_snapshot',
+            'clients': {'mc1': 'u2', 'app1': 'u3'},
+            'minecraftClients': ['mc1'],
+          },
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(service.isPresent('convA', 'u2'), isTrue);
+      expect(service.isPresentInMinecraft('convA', 'u2'), isTrue);
+      expect(service.isPresent('convA', 'u3'), isTrue);
+      expect(service.isPresentInMinecraft('convA', 'u3'), isFalse);
+      expect(service.isPresentInMinecraft('convA', 'missing'), isFalse);
+
+      centrifugo.emit(
+        const CentrifugoEvent(
+          conversationId: 'convA',
+          data: {
+            'type': 'presence_join',
+            'client': 'app2',
+            'user': 'u2',
+            'viaMinecraft': false,
+          },
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(service.isPresentInMinecraft('convA', 'u2'), isFalse);
+
+      centrifugo.emit(
+        const CentrifugoEvent(
+          conversationId: 'convA',
+          data: {'type': 'presence_leave', 'client': 'app2', 'user': 'u2'},
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(service.isPresentInMinecraft('convA', 'u2'), isTrue);
+
+      centrifugo.emit(
+        const CentrifugoEvent(
+          conversationId: 'convA',
+          data: {'type': 'presence_leave', 'client': 'mc1', 'user': 'u2'},
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(service.isPresent('convA', 'u2'), isFalse);
+      expect(service.isPresentInMinecraft('convA', 'u2'), isFalse);
+    },
+  );
+
+  test('presence_join mit viaMinecraft markiert Minecraft-Client', () async {
+    centrifugo.emit(
+      const CentrifugoEvent(
+        conversationId: 'convA',
+        data: {
+          'type': 'presence_join',
+          'client': 'mc9',
+          'user': 'u9',
+          'viaMinecraft': true,
+        },
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(service.isPresent('convA', 'u9'), isTrue);
+    expect(service.isPresentInMinecraft('convA', 'u9'), isTrue);
+  });
+
   test('Gruppen-Konversation parst memberCount', () async {
     api.responses.add({
       'data': [_groupConversationJson('groupA', memberCount: 4)],

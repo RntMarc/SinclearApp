@@ -187,6 +187,28 @@ void main() {
     expect(find.text('10:30'), findsOneWidget);
   });
 
+  testWidgets('viaMinecraft zeigt das Herkunfts-Badge', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        const DesignMessageBubble(
+          text: 'Hallo aus dem Spiel',
+          viaMinecraft: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('via Minecraft'), findsOneWidget);
+    expect(find.byIcon(Icons.view_in_ar_rounded), findsOneWidget);
+  });
+
+  testWidgets('ohne viaMinecraft kein Herkunfts-Badge', (tester) async {
+    await tester.pumpWidget(wrap(const DesignMessageBubble(text: 'Hallo')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('via Minecraft'), findsNothing);
+  });
+
   testWidgets('Zitat einer Bildnachricht zeigt ein Bild-Symbol', (
     tester,
   ) async {

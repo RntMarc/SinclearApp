@@ -113,6 +113,12 @@ class _ChatTabState extends State<ChatTab> {
                           final isOnline =
                               other != null &&
                               scope.chat.isPresent(conversation.id, other.id);
+                          final isOnlineViaMinecraft =
+                              other != null &&
+                              scope.chat.isPresentInMinecraft(
+                                conversation.id,
+                                other.id,
+                              );
                           final displayName =
                               other?.displayName.isNotEmpty == true
                               ? other!.displayName
@@ -127,6 +133,7 @@ class _ChatTabState extends State<ChatTab> {
                             unreadCount: conversation.unreadCount,
                             isTyping: typing,
                             isOnline: isOnline,
+                            isOnlineViaMinecraft: isOnlineViaMinecraft,
                             onlineCount: isGroup
                                 ? scope.chat.presentCount(conversation.id)
                                 : null,

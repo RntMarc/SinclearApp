@@ -175,6 +175,7 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
             path: '/home',
             builder: (context, state) => HomeScreen(
               announcementId: state.uri.queryParameters['ankuendigung'],
+              initialTab: state.uri.queryParameters['tab'] == 'chat' ? 1 : 0,
             ),
           ),
           GoRoute(

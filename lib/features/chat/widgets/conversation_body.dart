@@ -499,7 +499,11 @@ class _ConversationBodyState extends State<ConversationBody> {
 
   void _copyMessage(DirectMessage message) {
     Clipboard.setData(ClipboardData(text: message.content));
-    showDesignToast(context, 'Nachricht kopiert.', duration: const Duration(seconds: 2));
+    showDesignToast(
+      context,
+      'Nachricht kopiert.',
+      duration: const Duration(seconds: 2),
+    );
   }
 
   // ─── Long-Press-Menü ──────────────────────────────────────────────────
@@ -785,7 +789,14 @@ class _ConversationBodyState extends State<ConversationBody> {
           otherId != null &&
           scope != null &&
           scope.chat.isPresent(conversation.id, otherId);
-      if (online == true) {
+      final onlineViaMinecraft =
+          otherId != null &&
+          scope != null &&
+          scope.chat.isPresentInMinecraft(conversation.id, otherId);
+      if (online == true && onlineViaMinecraft) {
+        label = 'online in Minecraft';
+        color = tokens.primary;
+      } else if (online == true) {
         label = 'online';
         color = tokens.success;
       } else {
@@ -1033,6 +1044,8 @@ class _ConversationBodyState extends State<ConversationBody> {
     return DesignMessageBubble(
       text: message.content,
       isOwn: isOwn,
+      viaMinecraft:
+          !message.deleted && message.payload?['source'] == 'minecraft',
       time: message.createdAt,
       deleted: message.deleted,
       edited: message.editedAt != null,
