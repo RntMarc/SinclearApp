@@ -24,7 +24,8 @@ import androidx.glance.unit.ColorProvider
 import de.sinclear.beyond.MainActivity
 import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
 import es.antonborri.home_widget.actionStartActivity
-import org.json.JSONObject
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /// Nächste-Reise-Widget: Titel, Zeitraum und Countdown der nächsten
 /// (laufenden oder bevorstehenden) Reise.
@@ -40,17 +41,26 @@ class TripWidgetReceiver : HomeWidgetGlanceWidgetReceiver<TripWidget>() {
 
 @Composable
 private fun TripContent(context: Context) {
-    val payload = widgetData(context)
-        .getString(KEY_TRIP, null)
-        ?.let { runCatching { JSONObject(it) }.getOrNull() }
+    val payload = readJsonPayload(context, KEY_TRIP)
 
     val colors = resolveColors(context)
     val compact = LocalSize.current.width < 180.dp
 
-    val route = payload?.optString("route", null).takeUnless { it.isNullOrBlank() }
-    val title = payload?.optString("title", null).takeUnless { it.isNullOrBlank() }
-    val dateLabel = payload?.optString("dateLabel", null).takeUnless { it.isNullOrBlank() }
-    val daysUntil = payload?.optInt("daysUntil", 0)
+    val rawRoute = payload?.optNonNullString("route")
+    val title = payload?.optNonNullString("title")
+    val dateLabel = payload?.optNonNullString("dateLabel")
+    val startDay = parseIsoLocalDate(payload?.optNonNullString("startDay"))
+    val endDay = parseIsoLocalDate(payload?.optNonNullString("endDay"))
+    val today = LocalDate.now()
+
+    val isPast = (endDay ?: startDay)?.isBefore(today) == true
+    val daysUntil: Int? = when {
+        isPast -> null
+        startDay != null -> ChronoUnit.DAYS.between(today, startDay).toInt()
+        else -> payload?.optNullableInt("daysUntil")
+    }
+    val hasTrip = title != null && !isPast
+    val targetRoute = if (hasTrip) rawRoute ?: "/reisen" else "/reisen"
 
     Column(
         modifier = GlanceModifier
@@ -60,7 +70,7 @@ private fun TripContent(context: Context) {
             .clickable(
                 onClick = actionStartActivity<MainActivity>(
                     context,
-                    launchUri(route ?: "/reisen"),
+                    launchUri(targetRoute),
                 ),
             ),
         verticalAlignment = Alignment.Vertical.Top,
@@ -75,41 +85,62 @@ private fun TripContent(context: Context) {
         )
         Spacer(modifier = GlanceModifier.height(8.dp))
 
-        if (title == null) {
-            Text(
-                text = "Keine Reise geplant",
-                style = TextStyle(fontSize = 14.sp, color = ColorProvider(colors.onSurfaceVariant)),
-            )
-        } else {
-            Text(
-                text = title,
-                style = TextStyle(
-                    fontSize = if (compact) 16.sp else 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ColorProvider(colors.onSurface),
-                ),
-            )
-            if (dateLabel != null) {
-                Spacer(modifier = GlanceModifier.height(4.dp))
+        when {
+            payload == null -> {
                 Text(
-                    text = dateLabel,
-                    style = TextStyle(fontSize = 13.sp, color = ColorProvider(colors.onSurfaceVariant)),
-                )
-            }
-            if (daysUntil != null) {
-                Spacer(modifier = GlanceModifier.height(4.dp))
-                Text(
-                    text = when {
-                        daysUntil > 0 -> "in $daysUntil Tagen"
-                        daysUntil == 0 -> "Heute"
-                        else -> "läuft"
-                    },
+                    text = "Noch keine Daten",
                     style = TextStyle(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = ColorProvider(colors.secondary),
+                        fontSize = 14.sp,
+                        color = ColorProvider(colors.onSurfaceVariant),
                     ),
                 )
+            }
+            title == null || isPast -> {
+                Text(
+                    text = "Keine Reise geplant",
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        color = ColorProvider(colors.onSurfaceVariant),
+                    ),
+                )
+            }
+            else -> {
+                Text(
+                    text = title,
+                    maxLines = 2,
+                    style = TextStyle(
+                        fontSize = if (compact) 16.sp else 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ColorProvider(colors.onSurface),
+                    ),
+                )
+                if (dateLabel != null) {
+                    Spacer(modifier = GlanceModifier.height(4.dp))
+                    Text(
+                        text = dateLabel,
+                        maxLines = 1,
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            color = ColorProvider(colors.onSurfaceVariant),
+                        ),
+                    )
+                }
+                if (daysUntil != null) {
+                    Spacer(modifier = GlanceModifier.height(4.dp))
+                    Text(
+                        text = when {
+                            daysUntil > 1 -> "in $daysUntil Tagen"
+                            daysUntil == 1 -> "Morgen"
+                            daysUntil == 0 -> "Heute"
+                            else -> "läuft"
+                        },
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ColorProvider(colors.secondary),
+                        ),
+                    )
+                }
             }
         }
     }

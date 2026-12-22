@@ -78,6 +78,32 @@ void main() {
       expect(payload.total, 1);
       expect(payload.items, isEmpty);
     });
+
+    test('fällt bei leerem/Whitespace-Titel auf Text oder Typ-Label zurück', () {
+      final unread = [
+        NotificationItem(
+          id: '1',
+          type: 'forum_reply',
+          title: '   ',
+          text: 'Max hat geantwortet',
+          data: const [
+            NotificationRelation(
+              relation: 'parent_forum',
+              object: 'Forum',
+              identifier: 'f1',
+            ),
+            NotificationRelation(
+              relation: 'parent_post',
+              object: 'ForumPost',
+              identifier: 'p1',
+            ),
+          ],
+          createdAt: DateTime.utc(2026, 1, 1),
+        ),
+      ];
+      final payload = ActivityPayload.fromUnread(unread);
+      expect(payload.items.single.label, 'Max hat geantwortet');
+    });
   });
 
   group('TodayPayload.fromEntries', () {
@@ -102,14 +128,27 @@ void main() {
         ),
       ];
 
-      final payload = TodayPayload.fromEntries(entries);
+      final payload = TodayPayload.fromEntries(entries, date: '2026-10-10');
 
+      expect(payload.toJson()['date'], '2026-10-10');
       expect(payload.items.map((e) => e.route), [
         '/kalender/e1',
         '/reisen/einzelevent/ev1',
         '/reisen/t1',
         '/kontakte/u1',
       ]);
+    });
+
+    test('fällt bei leerem Titel auf Typ-Bezeichnung zurück', () {
+      const entries = [
+        CalendarEntry(
+          type: CalendarEntryType.calendarEvent,
+          id: 'e1',
+          title: '   ',
+        ),
+      ];
+      final payload = TodayPayload.fromEntries(entries);
+      expect(payload.items.single.title, 'Termin');
     });
   });
 
@@ -139,9 +178,13 @@ void main() {
       expect(payload.route, '/reisen/next');
       expect(payload.title, 'Berlin');
       expect(payload.daysUntil, 10);
+      expect(payload.startDay, '2026-10-20');
+      expect(payload.endDay, '2026-10-25');
+      expect(payload.toJson()['startDay'], '2026-10-20');
+      expect(payload.toJson()['endDay'], '2026-10-25');
     });
 
-    test('liefert einen leeren Payload ohne bevorstehende Reise', () {
+    test('liefert einen leeren Payload ohne null-Keys ohne Reise', () {
       final trips = [
         TravelTrip(
           id: 'past',
@@ -152,7 +195,28 @@ void main() {
         ),
       ];
 
-      expect(TripPayload.fromTrips(trips, now).isEmpty, isTrue);
+      final payload = TripPayload.fromTrips(trips, now);
+      expect(payload.isEmpty, isTrue);
+      expect(payload.toJson(), isEmpty);
+    });
+
+    test('berechnet getaktete Reisen in ihrer eigenen Zeitzone', () {
+      final trips = [
+        TravelTrip(
+          id: 'tz',
+          name: 'Tokio',
+          allDay: false,
+          timezone: 'Asia/Tokyo',
+          hastickets: '0',
+          // 2026-10-10T16:00Z == 2026-10-11 01:00 JST
+          startAt: DateTime.utc(2026, 10, 10, 16),
+          endAt: DateTime.utc(2026, 10, 12, 16),
+        ),
+      ];
+      final payload = TripPayload.fromTrips(trips, DateTime(2026, 10, 10));
+      expect(payload.startDay, '2026-10-11');
+      expect(payload.endDay, '2026-10-13');
+      expect(payload.daysUntil, 1);
     });
   });
 }

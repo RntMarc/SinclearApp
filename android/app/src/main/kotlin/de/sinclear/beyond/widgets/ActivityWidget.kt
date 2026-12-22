@@ -25,7 +25,6 @@ import androidx.glance.unit.ColorProvider
 import de.sinclear.beyond.MainActivity
 import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
 import es.antonborri.home_widget.actionStartActivity
-import org.json.JSONObject
 
 /// Aktivität-Widget: Zähler ungelesener Forum-Beiträge + bis zu drei
 /// tappbare Einträge.
@@ -41,10 +40,8 @@ class ActivityWidgetReceiver : HomeWidgetGlanceWidgetReceiver<ActivityWidget>() 
 
 @Composable
 private fun ActivityContent(context: Context) {
-    val payload = widgetData(context)
-        .getString(KEY_ACTIVITY, null)
-        ?.let { runCatching { JSONObject(it) }.getOrNull() }
-    val total = payload?.optInt("total", 0) ?: 0
+    val payload = readJsonPayload(context, KEY_ACTIVITY)
+    val total = maxOf(0, payload?.optNullableInt("total") ?: 0)
     val items = payload?.optJSONArray("items")
 
     val colors = resolveColors(context)
@@ -63,39 +60,61 @@ private fun ActivityContent(context: Context) {
             ),
         verticalAlignment = Alignment.Vertical.Top,
     ) {
-        Text(
-            text = when {
-                total == 0 -> "Keine neuen Beiträge"
-                else -> "$total ungelesen"
-            },
-            style = TextStyle(
-                fontSize = if (compact) 20.sp else 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = ColorProvider(colors.primary),
-            ),
-        )
-        if (total > 0 && items != null) {
+        if (payload == null) {
+            Text(
+                text = "Beiträge",
+                style = TextStyle(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ColorProvider(colors.primary),
+                ),
+            )
             Spacer(modifier = GlanceModifier.height(8.dp))
-            val max = if (compact) 1 else 3
-            val n = minOf(items.length(), max)
-            for (i in 0 until n) {
-                val item = items.optJSONObject(i) ?: continue
-                Text(
-                    text = item.optString("label"),
-                    style = TextStyle(
-                        fontSize = 13.sp,
-                        color = ColorProvider(colors.onSurfaceVariant),
-                    ),
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clickable(
-                            onClick = actionStartActivity<MainActivity>(
-                                context,
-                                launchUri(item.optString("route")),
-                            ),
+            Text(
+                text = "Noch keine Daten",
+                style = TextStyle(
+                    fontSize = 14.sp,
+                    color = ColorProvider(colors.onSurfaceVariant),
+                ),
+            )
+        } else {
+            Text(
+                text = when {
+                    total == 0 -> "Keine neuen Beiträge"
+                    else -> "$total ungelesen"
+                },
+                style = TextStyle(
+                    fontSize = if (compact) 20.sp else 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ColorProvider(colors.primary),
+                ),
+            )
+            if (total > 0 && items != null) {
+                Spacer(modifier = GlanceModifier.height(8.dp))
+                val max = if (compact) 1 else 3
+                val n = minOf(items.length(), max)
+                for (i in 0 until n) {
+                    val item = items.optJSONObject(i) ?: continue
+                    val label = item.optNonNullString("label") ?: continue
+                    val route = item.optNonNullString("route") ?: "/forum"
+                    Text(
+                        text = label,
+                        maxLines = if (compact) 2 else 1,
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            color = ColorProvider(colors.onSurfaceVariant),
                         ),
-                )
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .clickable(
+                                onClick = actionStartActivity<MainActivity>(
+                                    context,
+                                    launchUri(route),
+                                ),
+                            ),
+                    )
+                }
             }
         }
     }

@@ -171,5 +171,42 @@ void main() {
       expect((json['servers'] as List).length, 2);
       expect((json['statuses'] as List).length, 1);
     });
+
+    test('behält vorherigen Fallback-Status bei fehlgeschlagenem Ping', () {
+      const overview = MinecraftOverview(
+        servers: [
+          MinecraftServerOverview(
+            serverId: 'A',
+            address: 'play.a.example:25565',
+          ),
+          MinecraftServerOverview(serverId: ' ', address: 'invalid.example'),
+        ],
+      );
+      final prevTime = DateTime.utc(2026, 12, 3, 11);
+      final previous = MinecraftWidgetPayload.parsePreviousStatuses(
+        '{"statuses":[{"serverId":"A","online":true,"playersOnline":5,'
+        '"playersMax":20,"fetchedAt":${prevTime.millisecondsSinceEpoch}},'
+        '{"serverId":"B","online":null,"fetchedAt":123}]}',
+      );
+
+      final payload = MinecraftWidgetPayload.fromOverview(
+        overview,
+        statuses: {'A': null},
+        fetchedAt: DateTime.utc(2026, 12, 3, 12),
+        previousStatuses: previous,
+      );
+
+      expect(payload.servers.map((s) => s.serverId), ['A']);
+      expect(payload.statuses.length, 1);
+      expect(payload.statuses.first.serverId, 'A');
+      expect(payload.statuses.first.playersOnline, 5);
+      expect(payload.statuses.first.fetchedAt, prevTime);
+    });
+
+    test('parsePreviousStatuses ignoriert ungültige Payloads', () {
+      expect(MinecraftWidgetPayload.parsePreviousStatuses(null), isEmpty);
+      expect(MinecraftWidgetPayload.parsePreviousStatuses('not json'), isEmpty);
+      expect(MinecraftWidgetPayload.parsePreviousStatuses('[]'), isEmpty);
+    });
   });
 }

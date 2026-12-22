@@ -4,6 +4,7 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -18,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 
 /// Serverauswahl beim Platzieren des Minecraft-Widgets.
 ///
@@ -28,6 +28,11 @@ import org.json.JSONObject
 class MinecraftWidgetConfigActivity : Activity() {
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private data class ServerOption(
+        val serverId: String,
+        val address: String,
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,10 +61,10 @@ class MinecraftWidgetConfigActivity : Activity() {
             list.adapter = ArrayAdapter(
                 this,
                 android.R.layout.simple_list_item_1,
-                servers.map { it.first },
+                servers.map { it.serverId },
             )
             list.setOnItemClickListener { _, _, position, _ ->
-                select(servers[position].second)
+                select(servers[position].serverId)
             }
         }
 
@@ -77,41 +82,40 @@ class MinecraftWidgetConfigActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun readServers(): List<Pair<String, String>> {
-        val payload = widgetData(this)
-            .getString(KEY_MINECRAFT, null)
-            ?.let { runCatching { JSONObject(it) }.getOrNull() }
-            ?: return emptyList()
+    private fun readServers(): List<ServerOption> {
+        val payload = readJsonPayload(this, KEY_MINECRAFT) ?: return emptyList()
         val servers = payload.optJSONArray("servers") ?: return emptyList()
 
         return (0 until servers.length()).mapNotNull { index ->
             val entry = servers.optJSONObject(index) ?: return@mapNotNull null
-            val serverId = entry.optString("serverId").takeUnless { it.isBlank() }
-                ?: return@mapNotNull null
-            val address = entry.optString("address").takeUnless { it.isBlank() }
-                ?: return@mapNotNull null
-            serverId to address
+            val serverId = entry.optNonNullString("serverId") ?: return@mapNotNull null
+            val address = entry.optNonNullString("address") ?: return@mapNotNull null
+            ServerOption(serverId = serverId, address = address)
         }
     }
 
     private fun select(serverId: String) {
-        val glanceId = GlanceAppWidgetManager(this).getGlanceIdBy(appWidgetId)
         val context = this
-
         scope.launch {
-            updateAppWidgetState(
-                context,
-                glanceId,
-            ) { preferences ->
-                preferences[MINECRAFT_SERVER_KEY] = serverId
-            }
-            MinecraftWidget().update(context, glanceId)
+            try {
+                val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
+                updateAppWidgetState(
+                    context,
+                    glanceId,
+                ) { preferences ->
+                    preferences[MINECRAFT_SERVER_KEY] = serverId
+                }
+                MinecraftWidget().update(context, glanceId)
 
-            setResult(
-                RESULT_OK,
-                Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
-            )
-            finish()
+                setResult(
+                    RESULT_OK,
+                    Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
+                )
+            } catch (e: Exception) {
+                Log.w("MinecraftWidgetConfig", "Failed to save selected server", e)
+            } finally {
+                finish()
+            }
         }
     }
 }

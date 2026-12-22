@@ -411,15 +411,34 @@ Future<void> _bootstrap() async {
     DeepLinkHandler().init(router);
   }
 
-  // Widgets (nur Android): Taps auf Widgets routen und die Widget-Daten
-  // aktualisieren, wenn die App in den Hintergrund wechselt.
+  // Widgets (nur Android): Taps auf Widgets routen, beim App-Start und beim
+  // Wechsel in den Hintergrund aktualisieren sowie beim Logout bereinigen.
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     _widgetLaunchHandler = WidgetLaunchHandler()..init(router);
     WidgetsBinding.instance.addObserver(
       WidgetSyncObserver(
-        sync: () => syncWidgetsHeadless(api: api, storage: TokenStorage()),
+        sync: () => syncWidgetsHeadless(
+          api: api,
+          storage: TokenStorage(),
+          minInterval: const Duration(minutes: 1),
+        ),
       ),
     );
+    var wasLoggedIn = auth.isLoggedIn;
+    if (wasLoggedIn) {
+      unawaited(syncWidgetsHeadless(api: api, storage: TokenStorage()));
+    }
+    auth.addListener(() {
+      final loggedIn = auth.isLoggedIn;
+      if (wasLoggedIn && !loggedIn) {
+        unawaited(clearWidgetsHeadless());
+      } else if (!wasLoggedIn && loggedIn) {
+        unawaited(
+          syncWidgetsHeadless(api: api, storage: TokenStorage(), force: true),
+        );
+      }
+      wasLoggedIn = loggedIn;
+    });
   }
 
   final dashboardLayoutStore = SharedPreferencesDashboardLayoutStore();

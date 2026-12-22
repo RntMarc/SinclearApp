@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../core/config/notification_config.dart';
 import '../../core/utils/date_utils.dart';
 import '../calendar/models/calendar_models.dart';
@@ -21,10 +23,7 @@ const Set<String> forumNotificationTypes = <String>{
 
 /// Eine ungelesene Forum-Aktivität (ein Post).
 class ActivityItem {
-  const ActivityItem({
-    required this.route,
-    required this.label,
-  });
+  const ActivityItem({required this.route, required this.label});
 
   /// Route des Posts, z. B. `/forum/{id}/beitrag/{postId}`.
   final String route;
@@ -63,12 +62,16 @@ class ActivityPayload {
       final key = '$forumId:$postId';
       if (!seenPosts.add(key)) continue;
 
-      final label = (item.title != null && item.title!.isNotEmpty)
-          ? item.title!
-          : ((item.text != null && item.text!.isNotEmpty)
-                ? item.text!
+      final trimmedTitle = item.title?.trim();
+      final trimmedText = item.text?.trim();
+      final label = (trimmedTitle != null && trimmedTitle.isNotEmpty)
+          ? trimmedTitle
+          : ((trimmedText != null && trimmedText.isNotEmpty)
+                ? trimmedText
                 : NotificationTypeLabel.title(item.type));
-      items.add(ActivityItem(route: '/forum/$forumId/beitrag/$postId', label: label));
+      items.add(
+        ActivityItem(route: '/forum/$forumId/beitrag/$postId', label: label),
+      );
     }
 
     return ActivityPayload(total: total, items: items);
@@ -106,19 +109,25 @@ class TodayItem {
 
 /// Payload des Heute-Widgets (heutige Termine aus `/calendar/all`).
 class TodayPayload {
-  const TodayPayload({required this.items});
+  const TodayPayload({required this.items, this.date});
 
   final List<TodayItem> items;
 
-  static TodayPayload fromEntries(List<CalendarEntry> entries) {
+  /// Ziviler Tag (`YYYY-MM-DD`), für den [items] geladen wurden.
+  final String? date;
+
+  static TodayPayload fromEntries(List<CalendarEntry> entries, {String? date}) {
     final items = <TodayItem>[];
     for (final entry in entries) {
       final route = _todayRoute(entry);
       if (route == null) continue;
+      final trimmedTitle = entry.title?.trim();
       items.add(
         TodayItem(
           route: route,
-          title: entry.title ?? _typeFallback(entry.type),
+          title: (trimmedTitle != null && trimmedTitle.isNotEmpty)
+              ? trimmedTitle
+              : _typeFallback(entry.type),
           time: entry.allDay
               ? null
               : (entry.startAt == null
@@ -128,10 +137,11 @@ class TodayPayload {
         ),
       );
     }
-    return TodayPayload(items: items);
+    return TodayPayload(items: items, date: date);
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+    if (date != null) 'date': date,
     'items': items.map((e) => e.toJson()).toList(),
   };
 }
@@ -143,6 +153,8 @@ class TripPayload {
     this.title,
     this.dateLabel,
     this.daysUntil,
+    this.startDay,
+    this.endDay,
   });
 
   /// `null`, wenn keine bevorstehende/laufende Reise existiert.
@@ -153,51 +165,77 @@ class TripPayload {
   /// Kalendertage bis zum Start (0 = heute, negativ = läuft bereits).
   final int? daysUntil;
 
+  /// Ziviler Start-/Endtag (`YYYY-MM-DD`), damit das native Widget den
+  /// Countdown über Mitternacht hinweg selbst aktualisieren kann.
+  final String? startDay;
+  final String? endDay;
+
   /// Wählt die nächste (laufende oder bevorstehende) Reise aus.
   static TripPayload fromTrips(List<TravelTrip> trips, DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
 
     TravelTrip? next;
+    DateTime? nextStartDay;
+    DateTime? nextEndDay;
     for (final trip in trips) {
-      final endDay = _localDay(trip.endInstant);
+      final startDay = _tripDay(trip, isEnd: false);
+      final endDay = _tripDay(trip, isEnd: true);
+      if (startDay == null || endDay == null) continue;
       if (endDay.isBefore(today)) continue; // bereits vorbei
-      if (next == null || _localDay(trip.startInstant).isBefore(_localDay(next.startInstant))) {
+      if (next == null || startDay.isBefore(nextStartDay!)) {
         next = trip;
+        nextStartDay = startDay;
+        nextEndDay = endDay;
       }
     }
 
-    if (next == null) return const TripPayload();
+    if (next == null || nextStartDay == null || nextEndDay == null) {
+      return const TripPayload();
+    }
 
-    final startDay = _localDay(next.startInstant);
-    final endDay = _localDay(next.endInstant);
     return TripPayload(
       route: '/reisen/${next.id}',
       title: next.name,
       dateLabel: next.allDay
-          ? formatDayRange(startDay, endDay)
+          ? formatDayRange(nextStartDay, nextEndDay)
           : formatInstantRangeInZone(
               next.startInstant,
               next.endInstant,
               next.timezone,
             ),
-      daysUntil: daysBetween(today, startDay),
+      daysUntil: daysBetween(today, nextStartDay),
+      startDay: toApiDateOnly(nextStartDay),
+      endDay: toApiDateOnly(nextEndDay),
     );
   }
 
   bool get isEmpty => route == null;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-    'route': route,
-    'title': title,
-    'dateLabel': dateLabel,
-    'daysUntil': daysUntil,
+    if (route != null) 'route': route,
+    if (title != null) 'title': title,
+    if (dateLabel != null) 'dateLabel': dateLabel,
+    if (daysUntil != null) 'daysUntil': daysUntil,
+    if (startDay != null) 'startDay': startDay,
+    if (endDay != null) 'endDay': endDay,
   };
 }
 
-/// Lokaler Tagesbeginn für Kalendervergleiche.
-DateTime _localDay(DateTime instant) {
-  final local = instant.toLocal();
-  return DateTime(local.year, local.month, local.day);
+/// Ziviler Start-/Endtag einer Reise (ganztägig direkt, getaktet in ihrer
+/// eigenen IANA-Zeitzone).
+DateTime? _tripDay(TravelTrip trip, {required bool isEnd}) {
+  if (trip.allDay) {
+    final date = isEnd
+        ? (trip.endDate ?? trip.startDate)
+        : (trip.startDate ?? trip.endDate);
+    return date == null ? null : DateTime(date.year, date.month, date.day);
+  }
+  final instant = isEnd
+      ? (trip.endAt ?? trip.startAt)
+      : (trip.startAt ?? trip.endAt);
+  if (instant == null) return null;
+  final wall = instantToWallTime(instant, trip.timezone);
+  return DateTime(wall.year, wall.month, wall.day);
 }
 
 /// Route für einen Kalender-Eintrag, abhängig vom Typ.
@@ -265,6 +303,34 @@ class MinecraftStatusEntry {
   final int playersMax;
   final DateTime fetchedAt;
 
+  static MinecraftStatusEntry? fromJson(Map<String, dynamic> json) {
+    final serverId = (json['serverId'] as String?)?.trim();
+    final online = json['online'];
+    final fetchedAtMs = json['fetchedAt'];
+    if (serverId == null ||
+        serverId.isEmpty ||
+        online is! bool ||
+        fetchedAtMs is! num) {
+      return null;
+    }
+    return MinecraftStatusEntry(
+      serverId: serverId,
+      online: online,
+      playersOnline: ((json['playersOnline'] as num?)?.toInt() ?? 0).clamp(
+        0,
+        1 << 30,
+      ),
+      playersMax: ((json['playersMax'] as num?)?.toInt() ?? 0).clamp(
+        0,
+        1 << 30,
+      ),
+      fetchedAt: DateTime.fromMillisecondsSinceEpoch(
+        fetchedAtMs.toInt(),
+        isUtc: true,
+      ),
+    );
+  }
+
   Map<String, dynamic> toJson() => <String, dynamic>{
     'serverId': serverId,
     'online': online,
@@ -293,31 +359,57 @@ class MinecraftWidgetPayload {
     MinecraftOverview overview, {
     required Map<String, MinecraftServerStatus?> statuses,
     required DateTime fetchedAt,
+    Map<String, MinecraftStatusEntry> previousStatuses =
+        const <String, MinecraftStatusEntry>{},
   }) {
     final servers = <MinecraftServerEntry>[];
     final statusEntries = <MinecraftStatusEntry>[];
 
     for (final server in overview.servers) {
+      final serverId = server.serverId.trim();
       final address = server.address?.trim();
-      if (address == null || address.isEmpty) continue;
-      servers.add(
-        MinecraftServerEntry(serverId: server.serverId, address: address),
-      );
+      if (serverId.isEmpty || address == null || address.isEmpty) continue;
+      servers.add(MinecraftServerEntry(serverId: serverId, address: address));
 
       final status = statuses[server.serverId];
-      if (status == null) continue;
-      statusEntries.add(
-        MinecraftStatusEntry(
-          serverId: server.serverId,
-          online: status.online,
-          playersOnline: status.playersOnline,
-          playersMax: status.playersMax,
-          fetchedAt: fetchedAt,
-        ),
-      );
+      if (status != null) {
+        statusEntries.add(
+          MinecraftStatusEntry(
+            serverId: serverId,
+            online: status.online,
+            playersOnline: status.playersOnline,
+            playersMax: status.playersMax,
+            fetchedAt: fetchedAt,
+          ),
+        );
+      } else if (previousStatuses[serverId] != null) {
+        // Bei kurzzeitigem Ping-Fehler den zuletzt bekannten Status behalten.
+        statusEntries.add(previousStatuses[serverId]!);
+      }
     }
 
     return MinecraftWidgetPayload(servers: servers, statuses: statusEntries);
+  }
+
+  /// Liest bekannte Fallback-Status aus einem zuvor gespeicherten JSON-Payload.
+  static Map<String, MinecraftStatusEntry> parsePreviousStatuses(String? raw) {
+    if (raw == null || raw.isEmpty) return const <String, MinecraftStatusEntry>{};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) {
+        return const <String, MinecraftStatusEntry>{};
+      }
+      final list = decoded['statuses'];
+      if (list is! List) return const <String, MinecraftStatusEntry>{};
+      final result = <String, MinecraftStatusEntry>{};
+      for (final item in list.whereType<Map<String, dynamic>>()) {
+        final entry = MinecraftStatusEntry.fromJson(item);
+        if (entry != null) result[entry.serverId] = entry;
+      }
+      return result;
+    } catch (_) {
+      return const <String, MinecraftStatusEntry>{};
+    }
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{

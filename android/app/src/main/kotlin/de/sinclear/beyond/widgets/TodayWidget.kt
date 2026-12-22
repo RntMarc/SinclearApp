@@ -27,7 +27,7 @@ import androidx.glance.unit.ColorProvider
 import de.sinclear.beyond.MainActivity
 import es.antonborri.home_widget.HomeWidgetGlanceWidgetReceiver
 import es.antonborri.home_widget.actionStartActivity
-import org.json.JSONObject
+import java.time.LocalDate
 
 /// Heute-Widget: die Termine des heutigen Tages (aus `/calendar/all`).
 class TodayWidget : GlanceAppWidget() {
@@ -42,10 +42,10 @@ class TodayWidgetReceiver : HomeWidgetGlanceWidgetReceiver<TodayWidget>() {
 
 @Composable
 private fun TodayContent(context: Context) {
-    val payload = widgetData(context)
-        .getString(KEY_TODAY, null)
-        ?.let { runCatching { JSONObject(it) }.getOrNull() }
+    val payload = readJsonPayload(context, KEY_TODAY)
     val items = payload?.optJSONArray("items")
+    val payloadDate = parseIsoLocalDate(payload?.optNonNullString("date"))
+    val isStaleDay = payloadDate != null && payloadDate != LocalDate.now()
 
     val colors = resolveColors(context)
     val compact = LocalSize.current.width < 180.dp
@@ -54,7 +54,13 @@ private fun TodayContent(context: Context) {
         modifier = GlanceModifier
             .fillMaxSize()
             .background(colors.background)
-            .padding(16.dp),
+            .padding(16.dp)
+            .clickable(
+                onClick = actionStartActivity<MainActivity>(
+                    context,
+                    launchUri("/kalender"),
+                ),
+            ),
         verticalAlignment = Alignment.Vertical.Top,
     ) {
         Text(
@@ -67,45 +73,73 @@ private fun TodayContent(context: Context) {
         )
         Spacer(modifier = GlanceModifier.height(8.dp))
 
-        if (items == null || items.length() == 0) {
-            Text(
-                text = "Keine Termine",
-                style = TextStyle(fontSize = 14.sp, color = ColorProvider(colors.onSurfaceVariant)),
-            )
-        } else {
-            val max = if (compact) 1 else 4
-            val n = minOf(items.length(), max)
-            for (i in 0 until n) {
-                val item = items.optJSONObject(i) ?: continue
-                val route = item.optString("route")
-                val title = item.optString("title")
-                val time = item.optString("time", null)
+        when {
+            payload == null -> {
+                Text(
+                    text = "Noch keine Daten",
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        color = ColorProvider(colors.onSurfaceVariant),
+                    ),
+                )
+            }
+            isStaleDay -> {
+                Text(
+                    text = "Noch nicht aktualisiert",
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        color = ColorProvider(colors.onSurfaceVariant),
+                    ),
+                )
+            }
+            items == null || items.length() == 0 -> {
+                Text(
+                    text = "Keine Termine",
+                    style = TextStyle(
+                        fontSize = 14.sp,
+                        color = ColorProvider(colors.onSurfaceVariant),
+                    ),
+                )
+            }
+            else -> {
+                val max = if (compact) 1 else 4
+                val n = minOf(items.length(), max)
+                for (i in 0 until n) {
+                    val item = items.optJSONObject(i) ?: continue
+                    val route = item.optNonNullString("route") ?: "/kalender"
+                    val title = item.optNonNullString("title") ?: "Termin"
+                    val time = item.optNonNullString("time")
 
-                Row(
-                    verticalAlignment = Alignment.Vertical.CenterVertically,
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clickable(
-                            onClick = actionStartActivity<MainActivity>(
-                                context,
-                                launchUri(route),
+                    Row(
+                        verticalAlignment = Alignment.Vertical.CenterVertically,
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .clickable(
+                                onClick = actionStartActivity<MainActivity>(
+                                    context,
+                                    launchUri(route),
+                                ),
                             ),
-                        ),
-                ) {
-                    Text(
-                        text = if (time.isNullOrBlank()) "•" else time,
-                        style = TextStyle(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = ColorProvider(colors.secondary),
-                        ),
-                    )
-                    Spacer(modifier = GlanceModifier.width(8.dp))
-                    Text(
-                        text = title,
-                        style = TextStyle(fontSize = 14.sp, color = ColorProvider(colors.onSurface)),
-                    )
+                    ) {
+                        Text(
+                            text = time ?: "•",
+                            style = TextStyle(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ColorProvider(colors.secondary),
+                            ),
+                        )
+                        Spacer(modifier = GlanceModifier.width(8.dp))
+                        Text(
+                            text = title,
+                            maxLines = 1,
+                            style = TextStyle(
+                                fontSize = 14.sp,
+                                color = ColorProvider(colors.onSurface),
+                            ),
+                        )
+                    }
                 }
             }
         }

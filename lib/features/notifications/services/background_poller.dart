@@ -90,12 +90,23 @@ Future<bool> pollNotificationsHeadless({bool force = false}) async {
     final api = ApiClient(baseUrl: baseUrl);
     try {
       final storage = TokenStorage();
-      final ok = await runHeadlessPoll(
-        api: api,
-        storage: storage,
-        store: store,
-      );
-      // Widget-Daten im selben Poll aktualisieren (kein eigener Worker).
+      var ok = false;
+      try {
+        ok = await runHeadlessPoll(
+          api: api,
+          storage: storage,
+          store: store,
+        );
+      } catch (e, st) {
+        developer.log(
+          'Headless notification poll failed',
+          error: e,
+          stackTrace: st,
+          name: 'background_poller',
+        );
+      }
+      // Widget-Daten auch dann aktualisieren, wenn der Benachrichtigungs-Poll
+      // fehlgeschlagen ist (jedes Widget fällt separat auf seinen Cache zurück).
       await syncWidgetsHeadless(api: api, storage: storage);
       return ok;
     } finally {
