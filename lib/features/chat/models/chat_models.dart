@@ -103,6 +103,8 @@ class ChatAttachment {
 
   bool get isImage => kind == 'image';
 
+  bool get isSticker => kind == 'sticker';
+
   /// Seitenverhältnis für die Bubble-Darstellung; 1 bei fehlenden Maßen.
   double get aspectRatio => width > 0 && height > 0 ? width / height : 1.0;
 
@@ -125,7 +127,12 @@ class PendingChatMessage {
 
   /// Bereits komprimierte Bilder als Base64.
   final List<String> images;
+
+  /// Optionaler Sticker als Base64 (exklusiv zu [images] und [content]).
+  final String? stickerBase64;
+  final String? stickerMimeType;
   final String? replyToMessageId;
+  final String? replyToStoryId;
   final DateTime createdAt;
 
   const PendingChatMessage({
@@ -133,9 +140,14 @@ class PendingChatMessage {
     required this.conversationId,
     this.content = '',
     this.images = const [],
+    this.stickerBase64,
+    this.stickerMimeType,
     this.replyToMessageId,
+    this.replyToStoryId,
     required this.createdAt,
   });
+
+  bool get isSticker => stickerBase64 != null && stickerBase64!.isNotEmpty;
 }
 
 /// Aggregierte Reaktionen einer Nachricht, gruppiert nach Emoji.
@@ -434,6 +446,9 @@ class DirectMessage {
   /// Ob die Nachricht eine Bildnachricht ist (`type == 'image'`).
   bool get isImage => type == 'image';
 
+  /// Ob die Nachricht ein Sticker ist (`type == 'sticker'`).
+  bool get isSticker => type == 'sticker';
+
   factory DirectMessage.fromJson(Map<String, dynamic> json) {
     final rawSender = json['sender'];
     final rawReply = json['replyTo'];
@@ -484,7 +499,7 @@ class DirectMessage {
 /// UI-Schätzung (Geräteuhr kann abweichen), bei Abweichungen antwortet
 /// `PATCH /chat/messages/{id}` mit `edit_window_expired`.
 bool canEditMessage(DirectMessage message, {DateTime? now}) {
-  if (message.deleted) return false;
+  if (message.deleted || message.isSticker) return false;
   final reference = now ?? DateTime.now();
   return reference.difference(message.createdAt) <= kMessageEditWindow;
 }

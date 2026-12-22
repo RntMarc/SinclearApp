@@ -91,6 +91,9 @@ class DesignMessageBubble extends StatelessWidget {
   /// Name des Absenders der zitierten Nachricht (Antwort-Kontext).
   final String? replySenderName;
 
+  /// Typ der zitierten Nachricht (`text`, `image`, `sticker`).
+  final String? replyType;
+
   /// Gekürzter Text der zitierten Nachricht (leer/`null` ohne Antwort).
   final String? replySnippet;
 
@@ -116,6 +119,9 @@ class DesignMessageBubble extends StatelessWidget {
 
   /// Bild-Anhänge, als Raster über dem Text gerendert (max. 5).
   final List<DesignMessageImage> images;
+
+  /// Einzelner Sticker ohne Sprechblase/Hintergrundbox.
+  final DesignMessageImage? sticker;
 
   /// Wird mit dem Index des angetippten Bildes aufgerufen.
   final ValueChanged<int>? onImageTap;
@@ -155,6 +161,7 @@ class DesignMessageBubble extends StatelessWidget {
     this.read = false,
     this.senderName,
     this.replySenderName,
+    this.replyType,
     this.replySnippet,
     this.replyAttachmentCount = 0,
     this.replyDeleted = false,
@@ -163,6 +170,7 @@ class DesignMessageBubble extends StatelessWidget {
     this.onReplyTap,
     this.highlighted = false,
     this.images = const [],
+    this.sticker,
     this.onImageTap,
     this.pending = false,
     this.reactions = const [],
@@ -181,7 +189,9 @@ class DesignMessageBubble extends StatelessWidget {
     final textColor = isOwn
         ? tokens.onPrimary.withValues(alpha: 0.85)
         : tokens.textHigh;
-    final hasImages = replyAttachmentCount > 0 && !replyDeleted;
+    final isReplySticker = replyType == 'sticker' && !replyDeleted;
+    final hasImages =
+        replyAttachmentCount > 0 && !replyDeleted && !isReplySticker;
     final unavailable = replyStoryUnavailable;
     final thumbProvider = !unavailable && replyStoryThumbnail != null
         ? resolveImageProvider(replyStoryThumbnail)
@@ -192,9 +202,11 @@ class DesignMessageBubble extends StatelessWidget {
               ? 'Nachricht gelöscht'
               : (replySnippet?.trim().isNotEmpty == true
                     ? replySnippet!
-                    : (hasImages
-                          ? _attachmentLabel(replyAttachmentCount)
-                          : '')));
+                    : (isReplySticker
+                          ? 'Sticker'
+                          : (hasImages
+                                ? _attachmentLabel(replyAttachmentCount)
+                                : ''))));
     final sender = replySenderName;
 
     return Padding(
@@ -251,14 +263,16 @@ class DesignMessageBubble extends StatelessWidget {
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (hasImages)
+                                if (hasImages || isReplySticker)
                                   Padding(
                                     padding: EdgeInsets.only(
                                       right: tokens.spaceXs,
                                       top: 1,
                                     ),
                                     child: Icon(
-                                      Icons.image_rounded,
+                                      isReplySticker
+                                          ? Icons.sticky_note_2_rounded
+                                          : Icons.image_rounded,
                                       size: 14,
                                       color: textColor,
                                     ),
@@ -356,6 +370,39 @@ class DesignMessageBubble extends StatelessWidget {
     );
   }
 
+  Widget _buildSticker(DesignTokens tokens, DesignMessageImage stickerImage) {
+    final provider = resolveImageProvider(stickerImage.source);
+    final Widget visual = provider == null
+        ? SizedBox(
+            width: 96,
+            height: 96,
+            child: Center(
+              child: Icon(
+                Icons.broken_image_rounded,
+                size: 36,
+                color: tokens.textLow,
+              ),
+            ),
+          )
+        : ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 184, maxHeight: 184),
+            child: Image(
+              image: provider,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+            ),
+          );
+
+    if (!pending) return visual;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Opacity(opacity: 0.6, child: visual),
+        DesignSpinner(size: 22, strokeWidth: 2, color: tokens.primary),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
@@ -364,126 +411,195 @@ class DesignMessageBubble extends StatelessWidget {
     // Angrenzende Kanten einer Gruppe bleiben leicht, aber deutlich schwächer
     // gerundet als die außenliegenden Ecken.
     final connectedRadius = tokens.radiusSm / 2;
+    final activeSticker = !deleted ? sticker : null;
+    final hasReply =
+        replySnippet != null ||
+        replyType == 'sticker' ||
+        replyStoryThumbnail != null ||
+        replyStoryUnavailable;
 
-    final bubble = GestureDetector(
-      onLongPress: onLongPress,
-      child: Container(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-        ),
-        padding: EdgeInsets.symmetric(
-          horizontal: tokens.spaceMd,
-          vertical: tokens.spaceSm,
-        ),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(
-              firstInGroup ? tokens.radiusLg : connectedRadius,
-            ),
-            topRight: Radius.circular(
-              firstInGroup ? tokens.radiusLg : connectedRadius,
-            ),
-            bottomLeft: Radius.circular(
-              !lastInGroup
-                  ? connectedRadius
-                  : (isOwn ? tokens.radiusLg : tokens.radiusSm),
-            ),
-            bottomRight: Radius.circular(
-              !lastInGroup
-                  ? connectedRadius
-                  : (isOwn ? tokens.radiusSm : tokens.radiusLg),
-            ),
-          ),
-          border: highlighted
-              ? Border.all(color: tokens.accentA, width: 2)
-              : null,
-          boxShadow: isOwn ? tokens.glowShadow : tokens.surfaceShadow,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (deleted)
-              DesignText(
-                'Nachricht gelöscht',
-                style: DesignTextStyle.label,
-                color: isOwn
-                    ? tokens.onPrimary.withValues(alpha: 0.7)
-                    : tokens.textLow,
-              )
-            else ...[
-              if (replySnippet != null ||
-                  replyStoryThumbnail != null ||
-                  replyStoryUnavailable)
-                _buildReplyQuote(tokens),
-              if (viaMinecraft)
-                Padding(
-                  padding: EdgeInsets.only(bottom: tokens.spaceXs),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(
-                        Icons.view_in_ar_rounded,
-                        size: 12,
-                        color: isOwn
-                            ? tokens.onPrimary.withValues(alpha: 0.75)
-                            : tokens.textLow,
+    final Widget bubble = activeSticker != null
+        ? GestureDetector(
+            onLongPress: onLongPress,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+              ),
+              decoration: highlighted
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(tokens.radiusLg),
+                      border: Border.all(color: tokens.accentA, width: 2),
+                    )
+                  : null,
+              child: Column(
+                crossAxisAlignment: isOwn
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (hasReply)
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: tokens.spaceSm,
+                        vertical: tokens.spaceXs,
                       ),
-                      SizedBox(width: tokens.spaceXs),
-                      DesignText(
-                        'via Minecraft',
+                      decoration: BoxDecoration(
+                        color: bg.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(tokens.radiusMd),
+                      ),
+                      child: _buildReplyQuote(tokens),
+                    ),
+                  if (viaMinecraft)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: tokens.spaceXs),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            Icons.view_in_ar_rounded,
+                            size: 12,
+                            color: tokens.textLow,
+                          ),
+                          SizedBox(width: tokens.spaceXs),
+                          DesignText(
+                            'via Minecraft',
+                            style: DesignTextStyle.label,
+                            color: tokens.textLow,
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (senderName != null && !isOwn)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: tokens.spaceXs),
+                      child: DesignText(
+                        senderName!,
                         style: DesignTextStyle.label,
-                        color: isOwn
-                            ? tokens.onPrimary.withValues(alpha: 0.75)
-                            : tokens.textLow,
+                        color: tokens.primary,
                       ),
-                    ],
+                    ),
+                  _buildSticker(tokens, activeSticker),
+                ],
+              ),
+            ),
+          )
+        : GestureDetector(
+            onLongPress: onLongPress,
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+              ),
+              padding: EdgeInsets.symmetric(
+                horizontal: tokens.spaceMd,
+                vertical: tokens.spaceSm,
+              ),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(
+                    firstInGroup ? tokens.radiusLg : connectedRadius,
+                  ),
+                  topRight: Radius.circular(
+                    firstInGroup ? tokens.radiusLg : connectedRadius,
+                  ),
+                  bottomLeft: Radius.circular(
+                    !lastInGroup
+                        ? connectedRadius
+                        : (isOwn ? tokens.radiusLg : tokens.radiusSm),
+                  ),
+                  bottomRight: Radius.circular(
+                    !lastInGroup
+                        ? connectedRadius
+                        : (isOwn ? tokens.radiusSm : tokens.radiusLg),
                   ),
                 ),
-              if (senderName != null && !isOwn)
-                Padding(
-                  padding: EdgeInsets.only(bottom: tokens.spaceXs),
-                  child: DesignText(
-                    senderName!,
-                    style: DesignTextStyle.label,
-                    color: tokens.primary,
-                  ),
-                ),
-              if (images.isNotEmpty)
-                Padding(
-                  padding: EdgeInsets.only(
-                    bottom: text.trim().isEmpty ? 0 : tokens.spaceXs,
-                  ),
-                  child: _buildImages(tokens),
-                ),
-              if (text.trim().isNotEmpty)
-                DesignText(
-                  text,
-                  style: DesignTextStyle.body,
-                  color: fg,
-                  linkColor: isOwn ? tokens.onPrimary : null,
-                ),
-              if (edited)
-                Padding(
-                  padding: EdgeInsets.only(top: tokens.spaceXs),
-                  child: DesignText(
-                    'bearbeitet',
-                    style: DesignTextStyle.label,
-                    color: isOwn
-                        ? tokens.onPrimary.withValues(alpha: 0.7)
-                        : tokens.textLow,
-                  ),
-                ),
-            ],
-            if (linkPreview != null) ...[
-              SizedBox(height: tokens.spaceSm),
-              linkPreview!,
-            ],
-          ],
-        ),
-      ),
-    );
+                border: highlighted
+                    ? Border.all(color: tokens.accentA, width: 2)
+                    : null,
+                boxShadow: isOwn ? tokens.glowShadow : tokens.surfaceShadow,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (deleted)
+                    DesignText(
+                      'Nachricht gelöscht',
+                      style: DesignTextStyle.label,
+                      color: isOwn
+                          ? tokens.onPrimary.withValues(alpha: 0.7)
+                          : tokens.textLow,
+                    )
+                  else ...[
+                    if (hasReply) _buildReplyQuote(tokens),
+                    if (viaMinecraft)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: tokens.spaceXs),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              Icons.view_in_ar_rounded,
+                              size: 12,
+                              color: isOwn
+                                  ? tokens.onPrimary.withValues(alpha: 0.75)
+                                  : tokens.textLow,
+                            ),
+                            SizedBox(width: tokens.spaceXs),
+                            DesignText(
+                              'via Minecraft',
+                              style: DesignTextStyle.label,
+                              color: isOwn
+                                  ? tokens.onPrimary.withValues(alpha: 0.75)
+                                  : tokens.textLow,
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (senderName != null && !isOwn)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: tokens.spaceXs),
+                        child: DesignText(
+                          senderName!,
+                          style: DesignTextStyle.label,
+                          color: tokens.primary,
+                        ),
+                      ),
+                    if (images.isNotEmpty)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          bottom: text.trim().isEmpty ? 0 : tokens.spaceXs,
+                        ),
+                        child: _buildImages(tokens),
+                      ),
+                    if (text.trim().isNotEmpty)
+                      DesignText(
+                        text,
+                        style: DesignTextStyle.body,
+                        color: fg,
+                        linkColor: isOwn ? tokens.onPrimary : null,
+                      ),
+                    if (edited)
+                      Padding(
+                        padding: EdgeInsets.only(top: tokens.spaceXs),
+                        child: DesignText(
+                          'bearbeitet',
+                          style: DesignTextStyle.label,
+                          color: isOwn
+                              ? tokens.onPrimary.withValues(alpha: 0.7)
+                              : tokens.textLow,
+                        ),
+                      ),
+                  ],
+                  if (linkPreview != null) ...[
+                    SizedBox(height: tokens.spaceSm),
+                    linkPreview!,
+                  ],
+                ],
+              ),
+            ),
+          );
 
     final time = this.time;
     return Column(

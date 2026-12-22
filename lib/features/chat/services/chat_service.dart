@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:logging/logging.dart';
@@ -11,6 +12,7 @@ import '../../auth/services/auth_service.dart';
 import '../../notifications/services/notification_service.dart';
 import '../models/chat_models.dart';
 import 'centrifugo_service.dart';
+import 'sticker_cache_service.dart';
 
 final _log = Logger('chat.service');
 
@@ -30,12 +32,14 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
     required AuthService auth,
     NotificationService? notification,
     CentrifugoService? centrifugo,
+    StickerCacheService? stickerCache,
     this.conversationsTtl = const Duration(seconds: 60),
     DateTime Function() clock = DateTime.now,
   }) : _api = api,
        _auth = auth,
        _notification = notification,
        _centrifugo = centrifugo ?? CentrifugoService(auth: auth),
+       stickerCache = stickerCache ?? StickerCacheService(),
        _clock = clock {
     _eventSub = _centrifugo.events.listen(_onCentrifugoEvent);
     _reconnectedSub = _centrifugo.onReconnected.listen(_onReconnected);
@@ -46,6 +50,7 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
   final AuthService _auth;
   final NotificationService? _notification;
   final CentrifugoService _centrifugo;
+  final StickerCacheService stickerCache;
   StreamSubscription<CentrifugoEvent>? _eventSub;
   StreamSubscription<void>? _reconnectedSub;
 
@@ -760,6 +765,73 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
       return message;
     } catch (e, st) {
       _log.warning('sendImageMessage($conversationId) failed', e, st);
+      _removePending(conversationId, clientId);
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// Sendet einen einzelnen statischen Sticker (mit Alpha-Kanal) via REST.
+  ///
+  /// Sticker dürfen keinen Text begleiten, können aber auf Chat-Nachrichten
+  /// und aktive Storys antworten. Nach erfolgreichem Versand wird der Sticker
+  /// im lokalen [stickerCache] gespeichert/aktualisiert.
+  Future<DirectMessage> sendStickerMessage(
+    String conversationId, {
+    required Uint8List bytes,
+    required String base64Image,
+    required String mimeType,
+    required int width,
+    required int height,
+    String? replyToMessageId,
+    String? replyToStoryId,
+  }) async {
+    final clientId = _generateClientId();
+    (_pending[conversationId] ??= []).add(
+      PendingChatMessage(
+        clientId: clientId,
+        conversationId: conversationId,
+        stickerBase64: base64Image,
+        stickerMimeType: mimeType,
+        replyToMessageId: replyToMessageId,
+        replyToStoryId: replyToStoryId,
+        createdAt: _clock(),
+      ),
+    );
+    notifyListeners();
+
+    try {
+      final data = await _api.post(
+        '/chat/conversations/$conversationId/messages',
+        body: {
+          'clientId': clientId,
+          'attachments': [
+            {'kind': 'sticker', 'image': base64Image},
+          ],
+          'replyToMessageId': ?replyToMessageId,
+          'replyToStoryId': ?replyToStoryId,
+        },
+        token: await _token(),
+      );
+      final message = DirectMessage.fromJson(
+        data['data'] as Map<String, dynamic>,
+      );
+      _removePending(conversationId, clientId);
+      _upsertMessage(conversationId, message);
+      _updatePreview(conversationId, message);
+      notifyListeners();
+      unawaited(
+        stickerCache.save(
+          bytes: bytes,
+          mimeType: mimeType,
+          width: width,
+          height: height,
+          base64Data: base64Image,
+        ),
+      );
+      return message;
+    } catch (e, st) {
+      _log.warning('sendStickerMessage($conversationId) failed', e, st);
       _removePending(conversationId, clientId);
       notifyListeners();
       rethrow;

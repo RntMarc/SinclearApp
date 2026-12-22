@@ -61,6 +61,9 @@ class DesignChatComposer extends StatefulWidget {
   /// Story-Zitate im Banner.
   final String? replyThumbnail;
 
+  /// Antwort-Modus: Typ der zitierten Nachricht (`text`, `image`, `sticker`).
+  final String? replyType;
+
   /// Antwort-Modus: Anzahl der Anhänge der zitierten Nachricht (0 = keine).
   /// Zeigt ein Bild-Symbol im Banner.
   final int replyAttachmentCount;
@@ -84,6 +87,19 @@ class DesignChatComposer extends StatefulWidget {
   /// Öffnet die Bildauswahl; `null` blendet den Anhang-Button aus.
   final VoidCallback? onAttach;
 
+  /// Öffnet das Sticker-Menü; `null` blendet den Sticker-Button aus.
+  final VoidCallback? onSticker;
+
+  /// Vorgemerkter Sticker (Vorschau-Modus ohne Text-/Bildeingabe).
+  final DesignComposerImage? pendingSticker;
+
+  /// Bricht die Sticker-Vorschau ab und stellt den vorherigen Entwurf wieder her.
+  final VoidCallback? onCancelSticker;
+
+  /// Ermöglicht das Einfügen von Bildern/Stickern direkt aus Tastatur-Apps
+  /// (z. B. Android `CommitContent` für Gboard / Samsung Keyboard).
+  final ContentInsertionConfiguration? contentInsertionConfiguration;
+
   /// Obergrenze der Anhänge (Senden-Button bleibt bis dahin aktiv).
   final int maxAttachments;
 
@@ -101,6 +117,7 @@ class DesignChatComposer extends StatefulWidget {
     this.replyLabel,
     this.replySnippet,
     this.replyThumbnail,
+    this.replyType,
     this.replyAttachmentCount = 0,
     this.onCancelReply,
     this.autoFocus = false,
@@ -108,6 +125,10 @@ class DesignChatComposer extends StatefulWidget {
     this.attachments = const [],
     this.onRemoveAttachment,
     this.onAttach,
+    this.onSticker,
+    this.pendingSticker,
+    this.onCancelSticker,
+    this.contentInsertionConfiguration,
     this.maxAttachments = 5,
     this.allowEmptySend = false,
     super.key,
@@ -139,12 +160,14 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
 
   bool get _isEditing => widget.editInitialText != null;
 
+  bool get _hasSticker => widget.pendingSticker != null && !_isEditing;
+
   bool get _busy => _submitting || widget.sending;
 
-  /// Text darf leer sein, wenn Anhänge vorliegen oder der Parent es erlaubt
-  /// (Bildnachricht mit leerer Bildunterschrift bearbeiten).
+  /// Text darf leer sein, wenn Anhänge oder ein Sticker vorliegen oder der
+  /// Parent es erlaubt (Bildnachricht mit leerer Bildunterschrift bearbeiten).
   bool get _canSendEmpty =>
-      widget.attachments.isNotEmpty || widget.allowEmptySend;
+      _hasSticker || widget.attachments.isNotEmpty || widget.allowEmptySend;
 
   @override
   void initState() {
@@ -206,7 +229,8 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
   }
 
   Future<void> _send() async {
-    final text = _controller.text.trim();
+    final sendingSticker = _hasSticker;
+    final text = sendingSticker ? '' : _controller.text.trim();
     if (_busy) return;
     if (text.isEmpty && !_canSendEmpty) return;
     final wasEditing = _isEditing;
@@ -214,9 +238,10 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
     try {
       final sent = await widget.onSend(text);
       if (!mounted || !sent) return;
-      // Im Edit-Modus räumt der Moduswechsel das Feld auf. Beim normalen
-      // Senden nur löschen, wenn währenddessen kein neuer Text getippt wurde.
-      if (!wasEditing && _controller.text.trim() == text) _controller.clear();
+      // Sticker-Versand lässt einen pausierten Text-Entwurf unangetastet.
+      if (!wasEditing && !sendingSticker && _controller.text.trim() == text) {
+        _controller.clear();
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -275,15 +300,18 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
             onCancel: _busy ? null : widget.onCancelEdit,
           )
         else if (widget.replySnippet != null ||
+            widget.replyType == 'sticker' ||
             widget.replyAttachmentCount > 0 ||
             widget.replyLabel != null ||
             widget.replyThumbnail != null)
           _ComposerBanner(
-            icon: widget.replyAttachmentCount > 0
-                ? Icons.image_rounded
-                : (widget.replyThumbnail != null
-                      ? Icons.amp_stories_rounded
-                      : Icons.reply_rounded),
+            icon: widget.replyType == 'sticker'
+                ? Icons.sticky_note_2_rounded
+                : (widget.replyAttachmentCount > 0
+                      ? Icons.image_rounded
+                      : (widget.replyThumbnail != null
+                            ? Icons.amp_stories_rounded
+                            : Icons.reply_rounded)),
             thumbnail: widget.replyThumbnail,
             label:
                 widget.replyLabel ??
@@ -291,11 +319,13 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
                     '${widget.replySenderName?.isNotEmpty == true ? widget.replySenderName : 'Nachricht'}',
             snippet: widget.replySnippet?.isNotEmpty == true
                 ? widget.replySnippet
-                : (widget.replyAttachmentCount > 0
-                      ? (widget.replyAttachmentCount == 1
-                            ? 'Bild'
-                            : '${widget.replyAttachmentCount} Bilder')
-                      : widget.replySnippet),
+                : (widget.replyType == 'sticker'
+                      ? 'Sticker'
+                      : (widget.replyAttachmentCount > 0
+                            ? (widget.replyAttachmentCount == 1
+                                  ? 'Bild'
+                                  : '${widget.replyAttachmentCount} Bilder')
+                            : widget.replySnippet)),
             onCancel: _busy ? null : widget.onCancelReply,
           ),
         Container(
@@ -304,133 +334,162 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
             borderRadius: BorderRadius.circular(tokens.radiusLg),
           ),
           padding: EdgeInsets.all(tokens.spaceMd),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.attachments.isNotEmpty && !_isEditing)
-                Padding(
-                  padding: EdgeInsets.only(bottom: tokens.spaceSm),
-                  child: SizedBox(
-                    height: _attachmentSize,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: widget.attachments.length,
-                      separatorBuilder: (_, _) =>
-                          SizedBox(width: tokens.spaceXs),
-                      itemBuilder: (context, index) => _AttachmentThumb(
-                        source: widget.attachments[index].source,
-                        onRemove: _busy || widget.onRemoveAttachment == null
-                            ? null
-                            : () => widget.onRemoveAttachment!(index),
-                      ),
-                    ),
-                  ),
-                ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (widget.onAttach != null && !_isEditing)
-                    Padding(
-                      padding: EdgeInsets.only(right: tokens.spaceXs),
-                      child: Opacity(
-                        opacity:
-                            _busy ||
-                                widget.attachments.length >=
-                                    widget.maxAttachments
-                            ? 0.4
-                            : 1,
-                        child: DesignIconButton(
-                          size: _composerButtonSize,
-                          icon: Icons.add_photo_alternate_rounded,
-                          onPressed:
-                              _busy ||
-                                  widget.attachments.length >=
-                                      widget.maxAttachments
-                              ? null
-                              : widget.onAttach,
+          child: _hasSticker
+              ? _StickerPreviewRow(
+                  source: widget.pendingSticker!.source,
+                  busy: _busy,
+                  onCancel: widget.onCancelSticker,
+                  onSend: _send,
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.attachments.isNotEmpty && !_isEditing)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: tokens.spaceSm),
+                        child: SizedBox(
+                          height: _attachmentSize,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: widget.attachments.length,
+                            separatorBuilder: (_, _) =>
+                                SizedBox(width: tokens.spaceXs),
+                            itemBuilder: (context, index) => _AttachmentThumb(
+                              source: widget.attachments[index].source,
+                              onRemove:
+                                  _busy || widget.onRemoveAttachment == null
+                                  ? null
+                                  : () => widget.onRemoveAttachment!(index),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      excludeFromSemantics: true,
-                      onTap: _focusNode.requestFocus,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: _composerMinHeight,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Focus(
-                              canRequestFocus: false,
-                              skipTraversal: true,
-                              includeSemantics: false,
-                              onKeyEvent: _handleKeyEvent,
-                              child: Material(
-                                type: MaterialType.transparency,
-                                child: TextField(
-                                  controller: _controller,
-                                  focusNode: _focusNode,
-                                  textCapitalization:
-                                      TextCapitalization.sentences,
-                                  textInputAction: TextInputAction.send,
-                                  maxLines: null,
-                                  maxLength: _maxLength,
-                                  style: tokens.bodyStyle(tokens.textHigh),
-                                  decoration: InputDecoration(
-                                    hintText: widget.hintText,
-                                    hintStyle: tokens.bodyStyle(tokens.textLow),
-                                    border: InputBorder.none,
-                                    isCollapsed: true,
-                                    counterText: '',
-                                  ),
-                                  onChanged: (_) => widget.onTyping?.call(),
-                                  onEditingComplete: () {
-                                    // Fokus behalten, damit die Tastatur beim
-                                    // Senden offen bleibt.
-                                  },
-                                  onSubmitted: (_) => _send(),
-                                ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (widget.onAttach != null && !_isEditing)
+                          Padding(
+                            padding: EdgeInsets.only(right: tokens.spaceXs),
+                            child: Opacity(
+                              opacity:
+                                  _busy ||
+                                      widget.attachments.length >=
+                                          widget.maxAttachments
+                                  ? 0.4
+                                  : 1,
+                              child: DesignIconButton(
+                                size: _composerButtonSize,
+                                icon: Icons.add_photo_alternate_rounded,
+                                semanticLabel: 'Bild anhängen',
+                                onPressed:
+                                    _busy ||
+                                        widget.attachments.length >=
+                                            widget.maxAttachments
+                                    ? null
+                                    : widget.onAttach,
                               ),
                             ),
-                          ],
+                          ),
+                        if (widget.onSticker != null && !_isEditing)
+                          Padding(
+                            padding: EdgeInsets.only(right: tokens.spaceXs),
+                            child: Opacity(
+                              opacity: _busy ? 0.4 : 1,
+                              child: DesignIconButton(
+                                size: _composerButtonSize,
+                                icon: Icons.sticky_note_2_rounded,
+                                semanticLabel: 'Sticker auswählen',
+                                onPressed: _busy ? null : widget.onSticker,
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            excludeFromSemantics: true,
+                            onTap: _focusNode.requestFocus,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: _composerMinHeight,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Focus(
+                                    canRequestFocus: false,
+                                    skipTraversal: true,
+                                    includeSemantics: false,
+                                    onKeyEvent: _handleKeyEvent,
+                                    child: Material(
+                                      type: MaterialType.transparency,
+                                      child: TextField(
+                                        controller: _controller,
+                                        focusNode: _focusNode,
+                                        textCapitalization:
+                                            TextCapitalization.sentences,
+                                        textInputAction: TextInputAction.send,
+                                        contentInsertionConfiguration: widget
+                                            .contentInsertionConfiguration,
+                                        maxLines: null,
+                                        maxLength: _maxLength,
+                                        style: tokens.bodyStyle(
+                                          tokens.textHigh,
+                                        ),
+                                        decoration: InputDecoration(
+                                          hintText: widget.hintText,
+                                          hintStyle: tokens.bodyStyle(
+                                            tokens.textLow,
+                                          ),
+                                          border: InputBorder.none,
+                                          isCollapsed: true,
+                                          counterText: '',
+                                        ),
+                                        onChanged: (_) =>
+                                            widget.onTyping?.call(),
+                                        onEditingComplete: () {
+                                          // Fokus behalten, damit die Tastatur beim
+                                          // Senden offen bleibt.
+                                        },
+                                        onSubmitted: (_) => _send(),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                        SizedBox(width: tokens.spaceSm),
+                        if (_busy)
+                          SizedBox(
+                            width: _composerMinHeight,
+                            height: _composerMinHeight,
+                            child: Center(
+                              child: DesignSpinner(
+                                size: 20,
+                                strokeWidth: 2,
+                                color: tokens.primary,
+                              ),
+                            ),
+                          )
+                        else
+                          DesignIconButton(
+                            size: _composerButtonSize,
+                            icon: _isEditing
+                                ? Icons.check_rounded
+                                : Icons.send_rounded,
+                            tinted: true,
+                            semanticLabel: _isEditing
+                                ? 'Änderung speichern'
+                                : 'Nachricht senden',
+                            onPressed: _send,
+                          ),
+                      ],
                     ),
-                  ),
-                  SizedBox(width: tokens.spaceSm),
-                  if (_busy)
-                    SizedBox(
-                      width: _composerMinHeight,
-                      height: _composerMinHeight,
-                      child: Center(
-                        child: DesignSpinner(
-                          size: 20,
-                          strokeWidth: 2,
-                          color: tokens.primary,
-                        ),
-                      ),
-                    )
-                  else
-                    DesignIconButton(
-                      size: _composerButtonSize,
-                      icon: _isEditing
-                          ? Icons.check_rounded
-                          : Icons.send_rounded,
-                      tinted: true,
-                      semanticLabel: _isEditing
-                          ? 'Änderung speichern'
-                          : 'Nachricht senden',
-                      onPressed: _send,
-                    ),
-                ],
-              ),
-            ],
-          ),
+                  ],
+                ),
         ),
       ],
     );
@@ -445,6 +504,105 @@ const double _composerButtonSize = 40;
 
 /// Mindesthöhe der Eingabezeile und Touch-Ziel der Composer-Buttons.
 const double _composerMinHeight = 44;
+
+/// Einzelne Vorschau eines noch nicht gesendeten Stickers ohne Box-Füllung.
+class _StickerPreviewRow extends StatelessWidget {
+  final String source;
+  final bool busy;
+  final VoidCallback? onCancel;
+  final VoidCallback onSend;
+
+  const _StickerPreviewRow({
+    required this.source,
+    required this.busy,
+    this.onCancel,
+    required this.onSend,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final provider = resolveImageProvider(source);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: 132,
+                    maxHeight: 132,
+                  ),
+                  child: provider == null
+                      ? Icon(
+                          Icons.broken_image_rounded,
+                          size: 40,
+                          color: tokens.textLow,
+                        )
+                      : Image(
+                          image: provider,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                        ),
+                ),
+                if (onCancel != null && !busy)
+                  Positioned(
+                    top: -6,
+                    right: -6,
+                    child: Semantics(
+                      button: true,
+                      label: 'Sticker entfernen',
+                      child: PressScale(
+                        onTap: onCancel,
+                        child: Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: tokens.surface.withValues(alpha: 0.92),
+                          ),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 16,
+                            color: tokens.textHigh,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        SizedBox(width: tokens.spaceSm),
+        if (busy)
+          SizedBox(
+            width: _composerMinHeight,
+            height: _composerMinHeight,
+            child: Center(
+              child: DesignSpinner(
+                size: 20,
+                strokeWidth: 2,
+                color: tokens.primary,
+              ),
+            ),
+          )
+        else
+          DesignIconButton(
+            size: _composerButtonSize,
+            icon: Icons.send_rounded,
+            tinted: true,
+            semanticLabel: 'Sticker senden',
+            onPressed: onSend,
+          ),
+      ],
+    );
+  }
+}
 
 /// Einzelne Vorschau eines noch nicht gesendeten Bildes mit Entfernen-Badge.
 class _AttachmentThumb extends StatelessWidget {

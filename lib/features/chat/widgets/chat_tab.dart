@@ -66,11 +66,12 @@ class _ChatTabState extends State<ChatTab> {
     showDesignSheet(context: context, child: const NewChatSheet());
   }
 
-  /// Vorschau der letzten Nachricht; Bildnachrichten zeigen statt eines
-  /// leeren Textes ein Bild-Label (mit Bildunterschrift, wenn vorhanden).
+  /// Vorschau der letzten Nachricht; Bild- und Stickernachrichten zeigen statt
+  /// eines leeren Textes ein passendes Label.
   static String? _previewText(ChatMessageSummary? summary) {
     if (summary == null) return null;
     if (summary.deleted) return 'Nachricht gelöscht';
+    if (summary.type == 'sticker') return 'Sticker';
     final hasImages = summary.type == 'image' && summary.attachmentCount > 0;
     if (!hasImages) return summary.content;
     final label = summary.content.isNotEmpty

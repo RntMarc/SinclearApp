@@ -29,7 +29,10 @@ import '../../moderation/models/moderation_models.dart';
 import '../../moderation/widgets/moderation_request_sheet.dart';
 import '../../stories/models/stories_models.dart';
 import '../models/chat_models.dart';
+import '../services/sticker_image_processor.dart';
 import 'chat_image_viewer.dart';
+import 'sticker_input_bridge.dart';
+import 'sticker_picker_sheet.dart';
 
 final _log = Logger('chat.ui');
 
@@ -85,6 +88,12 @@ class _ConversationBodyState extends State<ConversationBody> {
   /// Noch nicht gesendete Bilder als Base64 (bereits komprimiert).
   final List<String> _pendingAttachments = [];
 
+  /// Vorgemerkter Sticker (Vorschau-Modus, Text-/Bild-Entwurf pausiert).
+  StickerPrepared? _pendingSticker;
+
+  /// Entfernt die globalen Paste-/Drop-Listener (nur im Web aktiv).
+  void Function()? _disposeStickerInput;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -96,11 +105,15 @@ class _ConversationBodyState extends State<ConversationBody> {
     _scroll.addListener(_maybeMarkRead);
     _scroll.addListener(_scheduleFloatingDay);
     _scope!.chat.addListener(_onChatChanged);
+    _disposeStickerInput = registerStickerInputListeners(
+      (bytes, mimeType) => unawaited(_handleIncomingStickerBytes(bytes)),
+    );
     _load();
   }
 
   @override
   void dispose() {
+    _disposeStickerInput?.call();
     _scope?.chat.removeListener(_onChatChanged);
     _scope?.chat.unwatchConversation(widget.conversationId);
     _scope?.chat.unregisterActive();
@@ -285,10 +298,22 @@ class _ConversationBodyState extends State<ConversationBody> {
     if (scope == null) return false;
     final replyTo = _replyTo;
     final replyToStory = _replyToStory;
+    final sticker = _pendingSticker;
     final images = List<String>.of(_pendingAttachments);
     setState(() => _sending = true);
     try {
-      if (replyToStory != null) {
+      if (sticker != null) {
+        await scope.chat.sendStickerMessage(
+          widget.conversationId,
+          bytes: sticker.bytes,
+          base64Image: sticker.base64,
+          mimeType: sticker.mimeType,
+          width: sticker.width,
+          height: sticker.height,
+          replyToMessageId: replyTo?.id,
+          replyToStoryId: replyToStory?.id,
+        );
+      } else if (replyToStory != null) {
         await scope.chat.sendMessage(
           widget.conversationId,
           text,
@@ -314,7 +339,11 @@ class _ConversationBodyState extends State<ConversationBody> {
           _replyTo = null;
           _replyToStory = null;
           _focusComposer = false;
-          if (images.isNotEmpty) _pendingAttachments.clear();
+          if (sticker != null) {
+            _pendingSticker = null;
+          } else if (images.isNotEmpty) {
+            _pendingAttachments.clear();
+          }
         });
       }
       return true;
@@ -357,6 +386,14 @@ class _ConversationBodyState extends State<ConversationBody> {
     switch (e.errorCode) {
       case 'too_many_attachments':
         return 'Maximal $kMaxAttachments Bilder pro Nachricht.';
+      case 'image_missing_alpha':
+        return 'Nur Bilder mit transparentem Hintergrund werden als Sticker unterstützt.';
+      case 'animated_image_not_supported':
+        return 'Animierte Sticker werden derzeit nicht unterstützt.';
+      case 'sticker_not_editable':
+        return 'Sticker können nicht bearbeitet werden.';
+      case 'invalid_sticker':
+        return 'Der Sticker konnte nicht gesendet werden.';
       case 'image_too_large':
       case 'image_dimensions_too_large':
       case 'invalid_image':
@@ -372,6 +409,183 @@ class _ConversationBodyState extends State<ConversationBody> {
         return 'Bitte Text oder ein Bild hinzufügen.';
       default:
         return 'Senden fehlgeschlagen. Bitte erneut versuchen.';
+    }
+  }
+
+  /// Öffnet das lokale Sticker-Menü (analog zum Bild-Anhang-Menü).
+  Future<void> _openStickerMenu() async {
+    final scope = _scope;
+    if (scope == null || _editingMessage != null) return;
+    final result = await StickerPickerSheet.show(
+      context,
+      cache: scope.chat.stickerCache,
+    );
+    if (!mounted || result == null) return;
+
+    switch (result) {
+      case StickerPickedFromCache(:final sticker):
+        final bytes = base64Decode(sticker.base64);
+        setState(() {
+          _pendingSticker = StickerPrepared(
+            bytes: bytes,
+            base64: sticker.base64,
+            mimeType: sticker.mimeType,
+            width: sticker.width,
+            height: sticker.height,
+          );
+        });
+        unawaited(scope.chat.stickerCache.markUsed(sticker.id));
+      case StickerAddFromGallery():
+        await _pickStickerFromGallery();
+    }
+  }
+
+  Future<void> _pickStickerFromGallery() async {
+    try {
+      final picker = ImagePicker();
+      final file = await picker.pickImage(source: ImageSource.gallery);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      await _handleIncomingStickerBytes(bytes, saveToCache: true);
+    } catch (e, st) {
+      _log.warning('Picking sticker image failed', e, st);
+      if (mounted) _showError('Bildauswahl fehlgeschlagen.');
+    }
+  }
+
+  void _onKeyboardContentInserted(KeyboardInsertedContent content) {
+    final bytes = content.data;
+    if (bytes == null || bytes.isEmpty) return;
+    unawaited(_handleIncomingStickerBytes(bytes));
+  }
+
+  Future<void> _handleIncomingStickerBytes(
+    Uint8List bytes, {
+    bool allowFirstFrame = false,
+    bool saveToCache = false,
+  }) async {
+    if (!mounted || _editingMessage != null) return;
+    final result = await prepareStickerImage(
+      bytes,
+      allowFirstFrame: allowFirstFrame,
+    );
+    if (!mounted) return;
+
+    switch (result) {
+      case StickerPrepared():
+        setState(() => _pendingSticker = result);
+        if (saveToCache) {
+          final scope = _scope;
+          if (scope != null) {
+            unawaited(
+              scope.chat.stickerCache.save(
+                bytes: result.bytes,
+                mimeType: result.mimeType,
+                width: result.width,
+                height: result.height,
+                base64Data: result.base64,
+              ),
+            );
+          }
+        }
+      case StickerAnimatedError():
+        await _showAnimatedStickerSheet(bytes, saveToCache: saveToCache);
+      case StickerMissingAlphaError():
+        _showError(
+          'Nur Bilder mit transparentem Hintergrund (Alpha-Kanal) werden als '
+          'Sticker unterstützt.',
+        );
+      case StickerTooLargeError():
+        _showError('Der Sticker konnte nicht unter 200 KB komprimiert werden.');
+      case StickerInvalidError():
+        _showError('Dieses Bild kann nicht als Sticker verwendet werden.');
+    }
+  }
+
+  Future<void> _showAnimatedStickerSheet(
+    Uint8List bytes, {
+    required bool saveToCache,
+  }) async {
+    final tokens = DesignTheme.of(context);
+    final useFirstFrame = await showDesignSheet<bool>(
+      context: context,
+      child: Padding(
+        padding: EdgeInsets.all(tokens.spaceLg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DesignText(
+              'Animierte Sticker werden nicht unterstützt',
+              style: DesignTextStyle.subtitle,
+              color: tokens.textHigh,
+            ),
+            SizedBox(height: tokens.spaceSm),
+            DesignText(
+              'Möchtest du stattdessen den ersten Frame als statischen Sticker '
+              'verwenden?',
+              style: DesignTextStyle.body,
+              color: tokens.textLow,
+            ),
+            SizedBox(height: tokens.spaceLg),
+            DesignButton(
+              label: 'Ersten Frame verwenden',
+              onPressed: () => Navigator.pop(context, true),
+            ),
+            SizedBox(height: tokens.spaceSm),
+            DesignButton(
+              label: 'Abbrechen',
+              variant: DesignButtonVariant.outlined,
+              onPressed: () => Navigator.pop(context, false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (useFirstFrame == true && mounted) {
+      await _handleIncomingStickerBytes(
+        bytes,
+        allowFirstFrame: true,
+        saveToCache: saveToCache,
+      );
+    }
+  }
+
+  Future<void> _saveReceivedSticker(DirectMessage message) async {
+    final scope = _scope;
+    if (scope == null || message.attachments.isEmpty) return;
+    final attachment = message.attachments.first;
+    try {
+      Uint8List? bytes;
+      if (!attachment.needsFullQuality &&
+          attachment.image != null &&
+          attachment.image!.isNotEmpty) {
+        bytes = base64Decode(attachment.image!);
+      } else {
+        bytes = await scope.media.loadChatAttachment(attachment.id);
+      }
+      if (bytes == null || bytes.isEmpty) {
+        if (mounted) _showError('Sticker konnte nicht geladen werden.');
+        return;
+      }
+      await scope.chat.stickerCache.save(
+        bytes: bytes,
+        mimeType: attachment.mimeType.isNotEmpty
+            ? attachment.mimeType
+            : 'image/png',
+        width: attachment.width,
+        height: attachment.height,
+      );
+      if (mounted) {
+        showDesignToast(
+          context,
+          'Sticker lokal gespeichert.',
+          tone: DesignToastTone.success,
+        );
+      }
+    } catch (e, st) {
+      _log.warning('Saving received sticker failed', e, st);
+      if (mounted) _showError('Sticker konnte nicht gespeichert werden.');
     }
   }
 
@@ -640,6 +854,16 @@ class _ConversationBodyState extends State<ConversationBody> {
               },
             ),
           ],
+          if (!message.deleted && message.isSticker)
+            DesignListTile(
+              leading: Icon(Icons.bookmark_add_rounded, color: tokens.textHigh),
+              title: 'Sticker speichern',
+              padding: tilePadding,
+              onTap: () {
+                Navigator.pop(context);
+                unawaited(_saveReceivedSticker(message));
+              },
+            ),
           if (!message.deleted && message.content.isNotEmpty)
             DesignListTile(
               leading: Icon(Icons.content_copy_rounded, color: tokens.textHigh),
@@ -1022,6 +1246,23 @@ class _ConversationBodyState extends State<ConversationBody> {
             onAttach: _editingMessage == null && _replyToStory == null
                 ? _openAttachMenu
                 : null,
+            onSticker: _editingMessage == null ? _openStickerMenu : null,
+            pendingSticker: _pendingSticker != null
+                ? DesignComposerImage(source: _pendingSticker!.dataUri)
+                : null,
+            onCancelSticker: _pendingSticker != null
+                ? () => setState(() => _pendingSticker = null)
+                : null,
+            contentInsertionConfiguration: _editingMessage == null
+                ? ContentInsertionConfiguration(
+                    onContentInserted: _onKeyboardContentInserted,
+                    allowedMimeTypes: const [
+                      'image/png',
+                      'image/webp',
+                      'image/gif',
+                    ],
+                  )
+                : null,
             onRemoveAttachment: (index) =>
                 setState(() => _pendingAttachments.removeAt(index)),
             allowEmptySend: _editingMessage?.hasAttachments ?? false,
@@ -1029,6 +1270,7 @@ class _ConversationBodyState extends State<ConversationBody> {
             replySenderName: _replyTo != null
                 ? _senderLabel(_replyTo!.senderId, _replyTo!.sender.displayName)
                 : null,
+            replyType: _replyToStory != null ? null : _replyTo?.type,
             replyLabel: _replyToStory != null
                 ? (_replyToStory!.author.displayName.isNotEmpty
                       ? 'Antwort auf Story von ${_replyToStory!.author.displayName}'
@@ -1144,6 +1386,50 @@ class _ConversationBodyState extends State<ConversationBody> {
       for (final attachment in message.attachments)
         if (attachment.isImage) attachment,
     ];
+    final stickerAttachment =
+        message.isSticker && message.attachments.isNotEmpty
+        ? message.attachments.first
+        : null;
+
+    if (stickerAttachment != null && !message.deleted) {
+      return _StickerAttachmentBubble(
+        attachment: stickerAttachment,
+        message: message,
+        isOwn: isOwn,
+        otherLastReadSeq: otherLastReadSeq,
+        isGroup: isGroup,
+        firstInGroup: firstInGroup,
+        lastInGroup: lastInGroup,
+        highlighted: _highlightedMessageId == message.id,
+        replySenderName: storyReply != null
+            ? 'Story'
+            : (reply != null
+                  ? _senderLabel(reply.senderId, reply.sender.displayName)
+                  : null),
+        replyType: storyReply != null ? null : reply?.type,
+        replySnippet: storyReply != null
+            ? (storyReply.available ? storyReply.caption : null)
+            : reply?.content,
+        replyAttachmentCount: storyReply != null
+            ? 0
+            : (reply?.attachmentCount ?? 0),
+        replyDeleted: storyReply != null ? false : (reply?.deleted ?? false),
+        replyStoryThumbnail: storyReply != null && storyReply.available
+            ? storyReply.thumbnail
+            : null,
+        replyStoryUnavailable: storyReply != null && !storyReply.available,
+        onReplyTap: storyReply != null
+            ? (storyReply.available && storyReply.id != null
+                  ? () => context.push('/stories/${storyReply.id}')
+                  : null)
+            : (reply != null ? () => _jumpToMessage(reply.id) : null),
+        onLongPress: _sending ? null : () => _showMessageActions(message),
+        userId: userId,
+        onReactionTap: _sending
+            ? null
+            : (emoji) => _toggleReaction(message, emoji),
+      );
+    }
 
     return DesignMessageBubble(
       text: message.content,
@@ -1179,6 +1465,7 @@ class _ConversationBodyState extends State<ConversationBody> {
           : (reply != null
                 ? _senderLabel(reply.senderId, reply.sender.displayName)
                 : null),
+      replyType: storyReply != null ? null : reply?.type,
       replySnippet: storyReply != null
           ? (storyReply.available ? storyReply.caption : null)
           : reply?.content,
@@ -1219,6 +1506,20 @@ class _ConversationBodyState extends State<ConversationBody> {
     required bool firstInGroup,
     required bool lastInGroup,
   }) {
+    if (pending.isSticker) {
+      final mime = pending.stickerMimeType ?? 'image/png';
+      return DesignMessageBubble(
+        text: '',
+        isOwn: true,
+        pending: true,
+        time: pending.createdAt,
+        firstInGroup: firstInGroup,
+        lastInGroup: lastInGroup,
+        sticker: DesignMessageImage(
+          source: 'data:$mime;base64,${pending.stickerBase64}',
+        ),
+      );
+    }
     return DesignMessageBubble(
       text: pending.content,
       isOwn: true,
@@ -1372,6 +1673,143 @@ class _Dot extends StatelessWidget {
         height: 6,
         decoration: BoxDecoration(shape: BoxShape.circle, color: color),
       ),
+    );
+  }
+}
+
+/// Lädt für Sticker mit Low-Data-/Realtime-Vorschau das Original über
+/// `GET /chat/attachments/{id}/full` nach und rendert den Sticker ohne Box.
+class _StickerAttachmentBubble extends StatefulWidget {
+  final ChatAttachment attachment;
+  final DirectMessage message;
+  final bool isOwn;
+  final int otherLastReadSeq;
+  final bool isGroup;
+  final bool firstInGroup;
+  final bool lastInGroup;
+  final bool highlighted;
+  final String? replySenderName;
+  final String? replyType;
+  final String? replySnippet;
+  final int replyAttachmentCount;
+  final bool replyDeleted;
+  final String? replyStoryThumbnail;
+  final bool replyStoryUnavailable;
+  final VoidCallback? onReplyTap;
+  final VoidCallback? onLongPress;
+  final String? userId;
+  final ValueChanged<String>? onReactionTap;
+
+  const _StickerAttachmentBubble({
+    required this.attachment,
+    required this.message,
+    required this.isOwn,
+    required this.otherLastReadSeq,
+    required this.isGroup,
+    required this.firstInGroup,
+    required this.lastInGroup,
+    required this.highlighted,
+    this.replySenderName,
+    this.replyType,
+    this.replySnippet,
+    this.replyAttachmentCount = 0,
+    this.replyDeleted = false,
+    this.replyStoryThumbnail,
+    this.replyStoryUnavailable = false,
+    this.onReplyTap,
+    this.onLongPress,
+    this.userId,
+    this.onReactionTap,
+  });
+
+  @override
+  State<_StickerAttachmentBubble> createState() =>
+      _StickerAttachmentBubbleState();
+}
+
+class _StickerAttachmentBubbleState extends State<_StickerAttachmentBubble> {
+  String? _fullBase64;
+  bool _requested = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_requested) return;
+    _requested = true;
+    if (widget.attachment.needsFullQuality) {
+      unawaited(_loadFull());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _StickerAttachmentBubble oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.attachment.id != widget.attachment.id) {
+      _fullBase64 = null;
+      _requested = true;
+      if (widget.attachment.needsFullQuality) {
+        unawaited(_loadFull());
+      }
+    }
+  }
+
+  Future<void> _loadFull() async {
+    try {
+      final bytes = await AppScope.of(
+        context,
+      ).media.loadChatAttachment(widget.attachment.id);
+      if (!mounted || bytes == null || bytes.isEmpty) return;
+      setState(() => _fullBase64 = base64Encode(bytes));
+    } catch (e, st) {
+      _log.warning('Loading full sticker attachment failed', e, st);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mime = widget.attachment.mimeType.isNotEmpty
+        ? widget.attachment.mimeType
+        : 'image/png';
+    final source = _fullBase64 != null
+        ? 'data:$mime;base64,$_fullBase64'
+        : (widget.attachment.image ?? '');
+    return DesignMessageBubble(
+      text: '',
+      isOwn: widget.isOwn,
+      viaMinecraft: widget.message.payload?['source'] == 'minecraft',
+      time: widget.message.createdAt,
+      read: widget.isOwn && widget.message.seq <= widget.otherLastReadSeq,
+      firstInGroup: widget.firstInGroup,
+      lastInGroup: widget.lastInGroup,
+      highlighted: widget.highlighted,
+      sticker: DesignMessageImage(
+        source: source,
+        width: widget.attachment.width.toDouble(),
+        height: widget.attachment.height.toDouble(),
+      ),
+      replySenderName: widget.replySenderName,
+      replyType: widget.replyType,
+      replySnippet: widget.replySnippet,
+      replyAttachmentCount: widget.replyAttachmentCount,
+      replyDeleted: widget.replyDeleted,
+      replyStoryThumbnail: widget.replyStoryThumbnail,
+      replyStoryUnavailable: widget.replyStoryUnavailable,
+      onReplyTap: widget.onReplyTap,
+      onLongPress: widget.onLongPress,
+      reactions: [
+        for (final r in widget.message.reactions)
+          DesignReaction(
+            emoji: r.emoji,
+            count: r.count,
+            selected: r.isMine(widget.userId),
+          ),
+      ],
+      onReactionTap: widget.onReactionTap,
+      senderName: widget.isGroup && !widget.isOwn
+          ? (widget.firstInGroup && widget.message.sender.displayName.isNotEmpty
+                ? widget.message.sender.displayName
+                : null)
+          : null,
     );
   }
 }
