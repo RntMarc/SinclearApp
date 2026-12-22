@@ -12,8 +12,13 @@ import '../widgets/conversation_body.dart';
 /// den eingebetteten [ConversationBody].
 class ConversationScreen extends StatelessWidget {
   final String conversationId;
+  final String? initialReplyStoryId;
 
-  const ConversationScreen({super.key, required this.conversationId});
+  const ConversationScreen({
+    super.key,
+    required this.conversationId,
+    this.initialReplyStoryId,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +47,12 @@ class ConversationScreen extends StatelessWidget {
                 ),
                 title: title,
               ),
-              Expanded(child: ConversationBody(conversationId: conversationId)),
+              Expanded(
+                child: ConversationBody(
+                  conversationId: conversationId,
+                  initialReplyStoryId: initialReplyStoryId,
+                ),
+              ),
             ],
           );
         },

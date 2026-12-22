@@ -134,6 +134,7 @@ class _StoryDeepLinkScreenState extends State<StoryDeepLinkScreen> {
     return [
       for (final group in groups)
         StoryItem(
+          userId: group.userId,
           name: group.displayName,
           thumbnail:
               resolveImageProvider(group.avatar) ??
@@ -192,6 +193,7 @@ class _StoryDeepLinkScreenState extends State<StoryDeepLinkScreen> {
         child: StoryViewer(
           items: items,
           initialIndex: _initialIndex,
+          initialStoryId: widget.storyId,
           service: service,
           currentStoryId: _currentStory,
           deletableById: _deletableById,
@@ -208,9 +210,7 @@ class _StoryDeepLinkScreenState extends State<StoryDeepLinkScreen> {
     if (_loading) {
       return Scaffold(
         backgroundColor: tokens.mediaBackdrop,
-        body: Center(
-          child: DesignSpinner(color: tokens.mediaForeground),
-        ),
+        body: Center(child: DesignSpinner(color: tokens.mediaForeground)),
       );
     }
     return Scaffold(

@@ -133,6 +133,7 @@ class _StoriesBarState extends State<StoriesBar>
     return [
       for (final group in groups)
         StoryItem(
+          userId: group.userId,
           name: group.displayName,
           thumbnail:
               resolveImageProvider(group.avatar) ??

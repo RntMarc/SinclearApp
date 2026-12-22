@@ -636,6 +636,7 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
             path: '/chat/:conversationId',
             builder: (context, state) => ConversationScreen(
               conversationId: state.pathParameters['conversationId']!,
+              initialReplyStoryId: state.uri.queryParameters['storyId'],
             ),
           ),
           GoRoute(

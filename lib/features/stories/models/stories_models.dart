@@ -172,6 +172,10 @@ class StoryDetail {
   });
 
   factory StoryDetail.fromJson(Map<String, dynamic> json) {
+    final rawUser = json['user'];
+    final author = rawUser is Map<String, dynamic>
+        ? StoryAuthor.fromJson(rawUser)
+        : StoryAuthor(userId: json['userId'] as String? ?? '', displayName: '');
     return StoryDetail(
       id: json['id'] as String,
       image: json['image'] as String,
@@ -179,8 +183,8 @@ class StoryDetail {
       createdAt: json['createdAt'] as String,
       expiresAt: json['expiresAt'] as String,
       viewed: json['viewed'] as bool? ?? false,
-      viewCount: json['viewCount'] as int? ?? 0,
-      author: StoryAuthor.fromJson(json['author'] as Map<String, dynamic>),
+      viewCount: (json['viewCount'] as num?)?.toInt() ?? 0,
+      author: author,
     );
   }
 }
@@ -199,8 +203,8 @@ class StoryAuthor {
 
   factory StoryAuthor.fromJson(Map<String, dynamic> json) {
     return StoryAuthor(
-      userId: json['userId'] as String,
-      displayName: json['displayName'] as String,
+      userId: (json['id'] ?? json['userId']) as String? ?? '',
+      displayName: json['displayName'] as String? ?? '',
       avatar: json['avatar'] as String?,
     );
   }
@@ -250,11 +254,13 @@ class StoryDetailResponse {
 /// `StoryItem` aus dem `stories_for_flutter`-Paket.
 class StoryItem {
   const StoryItem({
+    required this.userId,
     required this.name,
     required this.thumbnail,
     required this.stories,
   });
 
+  final String userId;
   final String name;
   final ImageProvider thumbnail;
   final List<Scaffold> stories;

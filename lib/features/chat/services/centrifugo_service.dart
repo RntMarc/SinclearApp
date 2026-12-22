@@ -128,8 +128,9 @@ class CentrifugoService {
     String conversationId,
     String clientId,
     String content,
-    String? replyToMessageId,
-  ) async {
+    String? replyToMessageId, {
+    String? replyToStoryId,
+  }) async {
     final sub = _subscriptions[conversationId];
     if (sub == null) {
       throw StateError('Nicht mit chat:$conversationId verbunden');
@@ -141,6 +142,7 @@ class CentrifugoService {
           'type': 'text',
           'content': content,
           'replyToMessageId': ?replyToMessageId,
+          'replyToStoryId': ?replyToStoryId,
         },
       }),
     );

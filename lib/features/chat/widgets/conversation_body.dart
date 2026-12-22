@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:logging/logging.dart';
 
@@ -26,6 +27,7 @@ import '../../../design/widgets/primitives/design_chip.dart';
 import '../../forum/widgets/og_preview_card.dart';
 import '../../moderation/models/moderation_models.dart';
 import '../../moderation/widgets/moderation_request_sheet.dart';
+import '../../stories/models/stories_models.dart';
 import '../models/chat_models.dart';
 import 'chat_image_viewer.dart';
 
@@ -38,8 +40,13 @@ final _log = Logger('chat.ui');
 /// verwendet, sowie als Basis für den eigenen [ConversationScreen].
 class ConversationBody extends StatefulWidget {
   final String conversationId;
+  final String? initialReplyStoryId;
 
-  const ConversationBody({super.key, required this.conversationId});
+  const ConversationBody({
+    super.key,
+    required this.conversationId,
+    this.initialReplyStoryId,
+  });
 
   @override
   State<ConversationBody> createState() => _ConversationBodyState();
@@ -59,6 +66,8 @@ class _ConversationBodyState extends State<ConversationBody> {
   bool _initialized = false;
   DirectMessage? _editingMessage;
   DirectMessage? _replyTo;
+  StoryDetail? _replyToStory;
+  bool _focusComposer = false;
   String? _highlightedMessageId;
   Timer? _highlightTimer;
   final Map<String, GlobalKey> _messageKeys = {};
@@ -148,6 +157,10 @@ class _ConversationBodyState extends State<ConversationBody> {
         _loading = false;
       });
       await _markRead();
+      final storyId = widget.initialReplyStoryId;
+      if (storyId != null && storyId.isNotEmpty) {
+        await _loadInitialReplyStory(storyId, conversation);
+      }
     } catch (e, st) {
       _log.severe('Loading conversation failed', e, st);
       if (!mounted) return;
@@ -155,6 +168,43 @@ class _ConversationBodyState extends State<ConversationBody> {
         _loading = false;
         _error = 'Konversation konnte nicht geladen werden.';
       });
+    }
+  }
+
+  Future<void> _loadInitialReplyStory(
+    String storyId,
+    ChatConversation conversation,
+  ) async {
+    final scope = _scope;
+    if (scope == null) return;
+    if (conversation.type != 'direct') {
+      if (mounted) {
+        _showError('Auf Stories kann nur im 1:1-Chat geantwortet werden.');
+      }
+      return;
+    }
+    try {
+      final story = await scope.stories.getStory(storyId);
+      if (!mounted) return;
+      final expired = !app_date
+          .parseApiDate(story.expiresAt)
+          .isAfter(DateTime.now());
+      final isForeignAuthor = story.author.userId != scope.auth.userId;
+      final matchesPartner = story.author.userId == conversation.otherUser?.id;
+      if (expired || !isForeignAuthor || !matchesPartner) {
+        _showError('Diese Story ist nicht mehr verfügbar.');
+        return;
+      }
+      setState(() {
+        _replyToStory = story;
+        _replyTo = null;
+        _editingMessage = null;
+        _pendingAttachments.clear();
+        _focusComposer = true;
+      });
+    } catch (e, st) {
+      _log.warning('Loading reply story $storyId failed', e, st);
+      if (mounted) _showError('Diese Story ist nicht mehr verfügbar.');
     }
   }
 
@@ -234,10 +284,17 @@ class _ConversationBodyState extends State<ConversationBody> {
     final scope = _scope;
     if (scope == null) return false;
     final replyTo = _replyTo;
+    final replyToStory = _replyToStory;
     final images = List<String>.of(_pendingAttachments);
     setState(() => _sending = true);
     try {
-      if (images.isEmpty) {
+      if (replyToStory != null) {
+        await scope.chat.sendMessage(
+          widget.conversationId,
+          text,
+          replyToStoryId: replyToStory.id,
+        );
+      } else if (images.isEmpty) {
         await scope.chat.sendMessage(
           widget.conversationId,
           text,
@@ -255,21 +312,44 @@ class _ConversationBodyState extends State<ConversationBody> {
       if (mounted) {
         setState(() {
           _replyTo = null;
+          _replyToStory = null;
+          _focusComposer = false;
           if (images.isNotEmpty) _pendingAttachments.clear();
         });
       }
       return true;
     } on ApiException catch (e) {
       _log.warning('Sending message failed', e);
-      if (mounted) _showError(_sendErrorMessage(e));
+      if (mounted) {
+        if (_isStoryReplyError(e.errorCode)) {
+          setState(() => _replyToStory = null);
+          _showError('Diese Story ist nicht mehr verfügbar.');
+        } else {
+          _showError(_sendErrorMessage(e));
+        }
+      }
       return false;
     } catch (e, st) {
       _log.warning('Sending message failed', e, st);
-      if (mounted) _showError('Senden fehlgeschlagen. Bitte erneut versuchen.');
+      if (mounted) {
+        if (_isStoryReplyError('$e')) {
+          setState(() => _replyToStory = null);
+          _showError('Diese Story ist nicht mehr verfügbar.');
+        } else {
+          _showError('Senden fehlgeschlagen. Bitte erneut versuchen.');
+        }
+      }
       return false;
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  static bool _isStoryReplyError(String? error) {
+    if (error == null) return false;
+    return error.contains('reply_story_expired') ||
+        error.contains('reply_story_not_found') ||
+        error.contains('reply_story_invalid');
   }
 
   /// Übersetzt die Fehlercodes des Bild-Versands in eine Meldung.
@@ -373,6 +453,8 @@ class _ConversationBodyState extends State<ConversationBody> {
     setState(() {
       _editingMessage = message;
       _replyTo = null;
+      _replyToStory = null;
+      _focusComposer = false;
     });
   }
 
@@ -385,13 +467,19 @@ class _ConversationBodyState extends State<ConversationBody> {
     if (_sending) return;
     setState(() {
       _replyTo = message;
+      _replyToStory = null;
       _editingMessage = null;
+      _focusComposer = false;
     });
   }
 
   void _cancelReply() {
     if (_sending) return;
-    setState(() => _replyTo = null);
+    setState(() {
+      _replyTo = null;
+      _replyToStory = null;
+      _focusComposer = false;
+    });
   }
 
   void _showError(String message) {
@@ -931,16 +1019,31 @@ class _ConversationBodyState extends State<ConversationBody> {
               for (final image in _pendingAttachments)
                 DesignComposerImage(source: 'data:image/jpeg;base64,$image'),
             ],
-            onAttach: _editingMessage == null ? _openAttachMenu : null,
+            onAttach: _editingMessage == null && _replyToStory == null
+                ? _openAttachMenu
+                : null,
             onRemoveAttachment: (index) =>
                 setState(() => _pendingAttachments.removeAt(index)),
             allowEmptySend: _editingMessage?.hasAttachments ?? false,
+            autoFocus: _focusComposer,
             replySenderName: _replyTo != null
                 ? _senderLabel(_replyTo!.senderId, _replyTo!.sender.displayName)
                 : null,
-            replySnippet: _replyTo?.content,
-            replyAttachmentCount: _replyTo?.attachments.length ?? 0,
-            onCancelReply: _replyTo != null ? _cancelReply : null,
+            replyLabel: _replyToStory != null
+                ? (_replyToStory!.author.displayName.isNotEmpty
+                      ? 'Antwort auf Story von ${_replyToStory!.author.displayName}'
+                      : 'Antwort auf Story')
+                : null,
+            replySnippet: _replyToStory != null
+                ? (_replyToStory!.caption ?? '')
+                : _replyTo?.content,
+            replyThumbnail: _replyToStory?.image,
+            replyAttachmentCount: _replyToStory != null
+                ? 0
+                : (_replyTo?.attachments.length ?? 0),
+            onCancelReply: (_replyTo != null || _replyToStory != null)
+                ? _cancelReply
+                : null,
             onTyping: () {
               _scope?.chat.sendTyping(widget.conversationId);
             },
@@ -1036,6 +1139,7 @@ class _ConversationBodyState extends State<ConversationBody> {
   }) {
     final isOwn = message.senderId == userId;
     final reply = message.replyTo;
+    final storyReply = message.replyToStory;
     final images = [
       for (final attachment in message.attachments)
         if (attachment.isImage) attachment,
@@ -1070,13 +1174,27 @@ class _ConversationBodyState extends State<ConversationBody> {
             ),
       onLongPress: _sending ? null : () => _showMessageActions(message),
       highlighted: _highlightedMessageId == message.id,
-      replySenderName: reply != null
-          ? _senderLabel(reply.senderId, reply.sender.displayName)
+      replySenderName: storyReply != null
+          ? 'Story'
+          : (reply != null
+                ? _senderLabel(reply.senderId, reply.sender.displayName)
+                : null),
+      replySnippet: storyReply != null
+          ? (storyReply.available ? storyReply.caption : null)
+          : reply?.content,
+      replyAttachmentCount: storyReply != null
+          ? 0
+          : (reply?.attachmentCount ?? 0),
+      replyDeleted: storyReply != null ? false : (reply?.deleted ?? false),
+      replyStoryThumbnail: storyReply != null && storyReply.available
+          ? storyReply.thumbnail
           : null,
-      replySnippet: reply?.content,
-      replyAttachmentCount: reply?.attachmentCount ?? 0,
-      replyDeleted: reply?.deleted ?? false,
-      onReplyTap: reply != null ? () => _jumpToMessage(reply.id) : null,
+      replyStoryUnavailable: storyReply != null && !storyReply.available,
+      onReplyTap: storyReply != null
+          ? (storyReply.available && storyReply.id != null
+                ? () => context.push('/stories/${storyReply.id}')
+                : null)
+          : (reply != null ? () => _jumpToMessage(reply.id) : null),
       reactions: [
         for (final r in message.reactions)
           DesignReaction(

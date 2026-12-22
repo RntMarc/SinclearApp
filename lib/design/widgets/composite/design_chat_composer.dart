@@ -51,8 +51,15 @@ class DesignChatComposer extends StatefulWidget {
   /// Antwort-Modus: Name des Absenders der zitierten Nachricht.
   final String? replySenderName;
 
-  /// Antwort-Modus: gekürzter Text der zitierten Nachricht.
+  /// Antwort-Modus: optionales eigenes Label (z. B. „Antwort auf Story von Alice").
+  final String? replyLabel;
+
+  /// Antwort-Modus: gekürzter Text der zitierten Nachricht bzw. Story-Caption.
   final String? replySnippet;
+
+  /// Antwort-Modus: optionales Vorschaubild (Base64 oder `data:`-URI) für
+  /// Story-Zitate im Banner.
+  final String? replyThumbnail;
 
   /// Antwort-Modus: Anzahl der Anhänge der zitierten Nachricht (0 = keine).
   /// Zeigt ein Bild-Symbol im Banner.
@@ -60,6 +67,10 @@ class DesignChatComposer extends StatefulWidget {
 
   /// Antwort-Modus: wird beim Abbrechen der Antwort aufgerufen.
   final VoidCallback? onCancelReply;
+
+  /// Fokussiert das Eingabefeld automatisch (z. B. beim Öffnen über „Auf
+  /// Story antworten").
+  final bool autoFocus;
 
   /// Wird bei jeder Texteingabe aufgerufen (z. B. für Tippindikator).
   final VoidCallback? onTyping;
@@ -87,9 +98,12 @@ class DesignChatComposer extends StatefulWidget {
     this.editLabel,
     this.onCancelEdit,
     this.replySenderName,
+    this.replyLabel,
     this.replySnippet,
+    this.replyThumbnail,
     this.replyAttachmentCount = 0,
     this.onCancelReply,
+    this.autoFocus = false,
     this.onTyping,
     this.attachments = const [],
     this.onRemoveAttachment,
@@ -136,7 +150,11 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
   void initState() {
     super.initState();
     final initial = widget.editInitialText;
-    if (initial != null) _fillWithEditText(initial);
+    if (initial != null) {
+      _fillWithEditText(initial);
+    } else if (widget.autoFocus) {
+      _requestFocusAfterFrame();
+    }
   }
 
   @override
@@ -157,7 +175,16 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
       // nicht als neue Nachricht im Feld zurückbleiben.
       _controller.text = _draftBeforeEdit;
       _draftBeforeEdit = '';
+    } else if (!oldWidget.autoFocus && widget.autoFocus && !isEditing) {
+      _requestFocusAfterFrame();
     }
+  }
+
+  void _requestFocusAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focusNode.requestFocus();
+    });
   }
 
   void _fillWithEditText(String? text) {
@@ -247,14 +274,21 @@ class _DesignChatComposerState extends State<DesignChatComposer> {
             label: widget.editLabel ?? 'Nachricht bearbeiten',
             onCancel: _busy ? null : widget.onCancelEdit,
           )
-        else if (widget.replySnippet != null || widget.replyAttachmentCount > 0)
+        else if (widget.replySnippet != null ||
+            widget.replyAttachmentCount > 0 ||
+            widget.replyLabel != null ||
+            widget.replyThumbnail != null)
           _ComposerBanner(
             icon: widget.replyAttachmentCount > 0
                 ? Icons.image_rounded
-                : Icons.reply_rounded,
+                : (widget.replyThumbnail != null
+                      ? Icons.amp_stories_rounded
+                      : Icons.reply_rounded),
+            thumbnail: widget.replyThumbnail,
             label:
+                widget.replyLabel ??
                 'Antwort an '
-                '${widget.replySenderName?.isNotEmpty == true ? widget.replySenderName : 'Nachricht'}',
+                    '${widget.replySenderName?.isNotEmpty == true ? widget.replySenderName : 'Nachricht'}',
             snippet: widget.replySnippet?.isNotEmpty == true
                 ? widget.replySnippet
                 : (widget.replyAttachmentCount > 0
@@ -472,6 +506,7 @@ class _AttachmentThumb extends StatelessWidget {
 /// Kontext-Banner über dem Eingabefeld (Edit- oder Antwort-Modus).
 class _ComposerBanner extends StatelessWidget {
   final IconData icon;
+  final String? thumbnail;
   final String label;
   final String? snippet;
 
@@ -480,6 +515,7 @@ class _ComposerBanner extends StatelessWidget {
 
   const _ComposerBanner({
     required this.icon,
+    this.thumbnail,
     required this.label,
     this.snippet,
     this.onCancel,
@@ -489,6 +525,9 @@ class _ComposerBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final text = snippet;
+    final thumbProvider = thumbnail != null
+        ? resolveImageProvider(thumbnail)
+        : null;
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: tokens.spaceMd,
@@ -502,7 +541,19 @@ class _ComposerBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: tokens.primary),
+          if (thumbProvider != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(tokens.radiusSm),
+              child: Image(
+                image: thumbProvider,
+                width: 28,
+                height: 38,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              ),
+            )
+          else
+            Icon(icon, size: 16, color: tokens.primary),
           SizedBox(width: tokens.spaceSm),
           Expanded(
             child: Column(

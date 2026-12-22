@@ -688,6 +688,7 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
     String conversationId,
     String content, {
     String? replyToMessageId,
+    String? replyToStoryId,
   }) async {
     // Sicherstellen, dass die Subscription registriert ist (Race direkt nach
     // dem Öffnen des Chats). `subscribe` ist bei bestehender Subscription ein
@@ -700,6 +701,7 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
       _generateClientId(),
       content,
       replyToMessageId,
+      replyToStoryId: replyToStoryId,
     );
   }
 

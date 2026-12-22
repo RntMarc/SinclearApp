@@ -210,6 +210,42 @@ class MessageReply {
   }
 }
 
+/// Eingebettetes Zitat einer beantworteten Story.
+///
+/// Ist die Story abgelaufen (> 7 Tage) oder gelöscht, liefert die API
+/// [available] = `false` ohne [id], [caption] und [thumbnail].
+class StoryReply {
+  final String? id;
+  final String? authorId;
+  final ChatUser? author;
+  final String caption;
+  final String? thumbnail;
+  final bool available;
+
+  const StoryReply({
+    this.id,
+    this.authorId,
+    this.author,
+    this.caption = '',
+    this.thumbnail,
+    this.available = false,
+  });
+
+  factory StoryReply.fromJson(Map<String, dynamic> json) {
+    final rawAuthor = json['author'];
+    return StoryReply(
+      id: json['id'] as String?,
+      authorId: json['authorId'] as String?,
+      author: rawAuthor is Map<String, dynamic>
+          ? ChatUser.fromJson(rawAuthor)
+          : null,
+      caption: json['caption'] as String? ?? '',
+      thumbnail: json['thumbnail'] as String?,
+      available: json['available'] == true,
+    );
+  }
+}
+
 /// Vorschau der letzten Nachricht einer Konversation.
 class ChatMessageSummary {
   final String content;
@@ -328,6 +364,13 @@ class DirectMessage {
 
   /// Eingebettetes Zitat der beantworteten Nachricht (null ohne Antwort).
   final MessageReply? replyTo;
+
+  /// ID der beantworteten Story (null bei normalen Nachrichten oder nach
+  /// hartem Löschen der Story).
+  final String? replyToStoryId;
+
+  /// Eingebettetes Story-Zitat (`available: false` nach Ablauf/Löschen).
+  final StoryReply? replyToStory;
   final DateTime? editedAt;
   final bool deleted;
 
@@ -349,6 +392,8 @@ class DirectMessage {
     this.clientId,
     this.replyToMessageId,
     this.replyTo,
+    this.replyToStoryId,
+    this.replyToStory,
     this.editedAt,
     this.deleted = false,
     this.reactions = const [],
@@ -360,6 +405,7 @@ class DirectMessage {
   DirectMessage copyWith({
     List<MessageReaction>? reactions,
     MessageReply? replyTo,
+    StoryReply? replyToStory,
     List<ChatAttachment>? attachments,
   }) => DirectMessage(
     id: id,
@@ -374,6 +420,8 @@ class DirectMessage {
     clientId: clientId,
     replyToMessageId: replyToMessageId,
     replyTo: replyTo ?? this.replyTo,
+    replyToStoryId: replyToStoryId,
+    replyToStory: replyToStory ?? this.replyToStory,
     editedAt: editedAt,
     deleted: deleted,
     reactions: reactions ?? this.reactions,
@@ -389,6 +437,7 @@ class DirectMessage {
   factory DirectMessage.fromJson(Map<String, dynamic> json) {
     final rawSender = json['sender'];
     final rawReply = json['replyTo'];
+    final rawStoryReply = json['replyToStory'];
     return DirectMessage(
       id: json['id'] as String,
       seq: json['seq'] as int,
@@ -410,6 +459,10 @@ class DirectMessage {
       replyToMessageId: json['replyToMessageId'] as String?,
       replyTo: rawReply is Map<String, dynamic>
           ? MessageReply.fromJson(rawReply)
+          : null,
+      replyToStoryId: json['replyToStoryId'] as String?,
+      replyToStory: rawStoryReply is Map<String, dynamic>
+          ? StoryReply.fromJson(rawStoryReply)
           : null,
       editedAt: json['editedAt'] != null
           ? parseApiDate(json['editedAt'] as String)

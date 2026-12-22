@@ -101,7 +101,14 @@ class DesignMessageBubble extends StatelessWidget {
   /// `true`, wenn die zitierte Nachricht gelöscht wurde.
   final bool replyDeleted;
 
-  /// Wird beim Tippen auf das Zitat ausgelöst (Sprung zur Originalnachricht).
+  /// Optionales Vorschau-Thumbnail für Story-Zitate (`data:`-URI oder Base64).
+  final String? replyStoryThumbnail;
+
+  /// `true`, wenn eine beantwortete Story abgelaufen oder gelöscht wurde.
+  final bool replyStoryUnavailable;
+
+  /// Wird beim Tippen auf das Zitat ausgelöst (Sprung zur Originalnachricht
+  /// bzw. Öffnen der aktiven Story).
   final VoidCallback? onReplyTap;
 
   /// Hebt die Blase kurz hervor (z. B. als Sprungziel).
@@ -151,6 +158,8 @@ class DesignMessageBubble extends StatelessWidget {
     this.replySnippet,
     this.replyAttachmentCount = 0,
     this.replyDeleted = false,
+    this.replyStoryThumbnail,
+    this.replyStoryUnavailable = false,
     this.onReplyTap,
     this.highlighted = false,
     this.images = const [],
@@ -173,11 +182,19 @@ class DesignMessageBubble extends StatelessWidget {
         ? tokens.onPrimary.withValues(alpha: 0.85)
         : tokens.textHigh;
     final hasImages = replyAttachmentCount > 0 && !replyDeleted;
-    final snippet = replyDeleted
-        ? 'Nachricht gelöscht'
-        : (replySnippet?.trim().isNotEmpty == true
-              ? replySnippet!
-              : (hasImages ? _attachmentLabel(replyAttachmentCount) : ''));
+    final unavailable = replyStoryUnavailable;
+    final thumbProvider = !unavailable && replyStoryThumbnail != null
+        ? resolveImageProvider(replyStoryThumbnail)
+        : null;
+    final snippet = unavailable
+        ? 'Story nicht mehr verfügbar'
+        : (replyDeleted
+              ? 'Nachricht gelöscht'
+              : (replySnippet?.trim().isNotEmpty == true
+                    ? replySnippet!
+                    : (hasImages
+                          ? _attachmentLabel(replyAttachmentCount)
+                          : '')));
     final sender = replySenderName;
 
     return Padding(
@@ -194,6 +211,25 @@ class DesignMessageBubble extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Container(width: 3, color: accent),
+                  if (thumbProvider != null)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        tokens.spaceSm,
+                        tokens.spaceXs,
+                        0,
+                        tokens.spaceXs,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(tokens.radiusSm),
+                        child: Image(
+                          image: thumbProvider,
+                          width: 36,
+                          height: 48,
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                        ),
+                      ),
+                    ),
                   Expanded(
                     child: Padding(
                       padding: EdgeInsets.symmetric(
@@ -202,6 +238,7 @@ class DesignMessageBubble extends StatelessWidget {
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (sender != null && sender.isNotEmpty)
@@ -210,34 +247,35 @@ class DesignMessageBubble extends StatelessWidget {
                               style: DesignTextStyle.label,
                               color: nameColor,
                             ),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (hasImages)
-                                Padding(
-                                  padding: EdgeInsets.only(
-                                    right: tokens.spaceXs,
-                                    top: 1,
+                          if (snippet.isNotEmpty)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (hasImages)
+                                  Padding(
+                                    padding: EdgeInsets.only(
+                                      right: tokens.spaceXs,
+                                      top: 1,
+                                    ),
+                                    child: Icon(
+                                      Icons.image_rounded,
+                                      size: 14,
+                                      color: textColor,
+                                    ),
                                   ),
-                                  child: Icon(
-                                    Icons.image_rounded,
-                                    size: 14,
-                                    color: textColor,
+                                Expanded(
+                                  child: DesignText(
+                                    snippet,
+                                    style: DesignTextStyle.label,
+                                    color: (replyDeleted || unavailable)
+                                        ? textColor.withValues(alpha: 0.7)
+                                        : textColor,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                              Expanded(
-                                child: DesignText(
-                                  snippet,
-                                  style: DesignTextStyle.label,
-                                  color: replyDeleted
-                                      ? textColor.withValues(alpha: 0.7)
-                                      : textColor,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
+                              ],
+                            ),
                         ],
                       ),
                     ),
@@ -375,7 +413,10 @@ class DesignMessageBubble extends StatelessWidget {
                     : tokens.textLow,
               )
             else ...[
-              if (replySnippet != null) _buildReplyQuote(tokens),
+              if (replySnippet != null ||
+                  replyStoryThumbnail != null ||
+                  replyStoryUnavailable)
+                _buildReplyQuote(tokens),
               if (viaMinecraft)
                 Padding(
                   padding: EdgeInsets.only(bottom: tokens.spaceXs),
