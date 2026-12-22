@@ -480,11 +480,16 @@ class _StoryViewerState extends State<StoryViewer> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             if (_pickerOpen && canReact) ...[
-                              _ReactionPicker(
-                                selectedEmoji: selectedEmoji,
-                                busy: _reactionBusy,
-                                onSelect: (emoji) =>
-                                    _toggleReaction(storyId, emoji),
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  left: canReply ? 48 : 0,
+                                ),
+                                child: _ReactionPicker(
+                                  selectedEmoji: selectedEmoji,
+                                  busy: _reactionBusy,
+                                  onSelect: (emoji) =>
+                                      _toggleReaction(storyId, emoji),
+                                ),
                               ),
                               const SizedBox(height: 8),
                             ],
@@ -492,7 +497,15 @@ class _StoryViewerState extends State<StoryViewer> {
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                if (canReact)
+                                if (canReply)
+                                  _ReplyButton(
+                                    onTap: _busy
+                                        ? null
+                                        : () =>
+                                              _replyToStory(storyId, authorId),
+                                  ),
+                                if (canReact) ...[
+                                  if (canReply) const SizedBox(width: 8),
                                   _ReactionButton(
                                     active: _pickerOpen,
                                     onTap: _reactionBusy
@@ -500,14 +513,6 @@ class _StoryViewerState extends State<StoryViewer> {
                                         : () => setState(
                                             () => _pickerOpen = !_pickerOpen,
                                           ),
-                                  ),
-                                if (canReply) ...[
-                                  if (canReact) const SizedBox(width: 8),
-                                  _ReplyButton(
-                                    onTap: _busy
-                                        ? null
-                                        : () =>
-                                              _replyToStory(storyId, authorId),
                                   ),
                                 ],
                                 if ((canReact || canReply) &&
