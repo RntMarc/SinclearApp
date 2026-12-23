@@ -15,7 +15,7 @@ class PlaceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     return DesignCard(
-      onTap: () => context.go('/entdecken/${place.id}'),
+      onTap: () => context.push('/entdecken/${place.id}'),
       padding: EdgeInsets.all(tokens.spaceMd),
       margin: EdgeInsets.zero,
       child: Column(
@@ -46,7 +46,7 @@ class PlaceCard extends StatelessWidget {
                   size: 16,
                   color: tokens.primary,
                 ),
-                const SizedBox(width: 2),
+                SizedBox(width: tokens.spaceXs / 2),
                 DesignText(
                   place.avgRating!.toStringAsFixed(1),
                   style: DesignTextStyle.label,

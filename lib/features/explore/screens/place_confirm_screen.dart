@@ -1,10 +1,7 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
-import '../../../design/widgets/primitives/design_spinner.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
-import '../../../core/config/osm_config.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
@@ -13,11 +10,13 @@ import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
-import '../../../design/widgets/composite/design_subpage_header.dart';
-import '../../../design/widgets/composite/design_map_attribution.dart';
+import '../../../design/widgets/composite/design_map_card.dart';
 import '../../../design/widgets/composite/design_map_marker.dart';
+import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../models/explore_models.dart';
+import '../utils/cuisine_translations.dart';
 
 class PlaceConfirmScreen extends StatefulWidget {
   final OsmSearchResult result;
@@ -129,22 +128,29 @@ class _PlaceConfirmScreenState extends State<PlaceConfirmScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: DesignSurface(
-        child: Column(
-          children: [
-            DesignSubpageHeader(
-              leading: DesignIconButton(
-                icon: Icons.arrow_back_rounded,
-                onPressed: () => context.pop(),
-              ),
-              title: 'Ort bestätigen',
+    return DesignSurface(
+      child: Column(
+        children: [
+          DesignSubpageHeader(
+            leading: DesignIconButton(
+              icon: Icons.arrow_back_rounded,
+              semanticLabel: _step > 0 ? 'Vorheriger Schritt' : 'Zurück',
+              onPressed: () {
+                if (_step > 0) {
+                  setState(() {
+                    _step--;
+                    _stepError = null;
+                  });
+                } else {
+                  context.pop();
+                }
+              },
             ),
-            _buildStepper(tokens),
-            Expanded(child: _buildStepContent(tokens)),
-          ],
-        ),
+            title: 'Ort bestätigen',
+          ),
+          _buildStepper(tokens),
+          Expanded(child: _buildStepContent(tokens)),
+        ],
       ),
     );
   }
@@ -230,34 +236,17 @@ class _PlaceConfirmScreenState extends State<PlaceConfirmScreen> {
           ),
           SizedBox(height: tokens.spaceMd),
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(tokens.radiusLg),
-              child: FlutterMap(
-                options: MapOptions(
-                  initialCenter: LatLng(widget.result.lat, widget.result.lon),
-                  initialZoom: 16,
-                  interactionOptions: const InteractionOptions(
-                    flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                  ),
+            child: DesignMapCard(
+              height: null,
+              center: LatLng(widget.result.lat, widget.result.lon),
+              initialZoom: 16,
+              markers: [
+                designMapMarker(
+                  point: LatLng(widget.result.lat, widget.result.lon),
+                  icon: Icons.location_on_rounded,
+                  color: tokens.danger,
                 ),
-                children: [
-                  TileLayer(
-                    urlTemplate: OsmConfig.tileUrlTemplate,
-                    userAgentPackageName: OsmConfig.tileUserAgent,
-                    tileProvider: osmTileProvider(),
-                  ),
-                  MarkerLayer(
-                    markers: [
-                      designMapMarker(
-                        point: LatLng(widget.result.lat, widget.result.lon),
-                        icon: Icons.location_on_rounded,
-                        color: tokens.danger,
-                      ),
-                    ],
-                  ),
-                  const DesignMapAttribution(),
-                ],
-              ),
+              ],
             ),
           ),
           SizedBox(height: tokens.spaceLg),
@@ -314,43 +303,65 @@ class _PlaceConfirmScreenState extends State<PlaceConfirmScreen> {
         ? 'Gastronomie'
         : 'Freizeit';
 
-    return Padding(
-      padding: EdgeInsets.all(tokens.spaceLg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          DesignText(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            tokens.spaceLg,
+            tokens.spaceLg,
+            tokens.spaceLg,
+            tokens.spaceSm,
+          ),
+          child: DesignText(
             'Diese Informationen werden übernommen:',
             style: DesignTextStyle.subtitle,
             color: tokens.textHigh,
           ),
-          SizedBox(height: tokens.spaceMd),
-          Expanded(
-            child: SingleChildScrollView(
-              child: DesignCard(
-                padding: EdgeInsets.all(tokens.spaceLg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _infoRow(Icons.store_rounded, widget.result.name, tokens),
-                    _infoRow(Icons.category_rounded, categoryName, tokens),
-                    if (preview.cuisine != null)
-                      _infoRow(Icons.restaurant_rounded, preview.cuisine!, tokens),
-                  ],
-                ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              tokens.spaceLg,
+              tokens.spaceSm,
+              tokens.spaceLg,
+              tokens.spaceXl,
+            ),
+            child: DesignCard(
+              margin: EdgeInsets.zero,
+              padding: EdgeInsets.all(tokens.spaceLg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _infoRow(Icons.store_rounded, widget.result.name, tokens),
+                  _infoRow(Icons.category_rounded, categoryName, tokens),
+                  if (preview.cuisine != null)
+                    _infoRow(
+                      Icons.restaurant_rounded,
+                      translateCuisine(preview.cuisine),
+                      tokens,
+                    ),
+                ],
               ),
             ),
           ),
-          SizedBox(height: tokens.spaceLg),
-          DesignButton(
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            tokens.spaceLg,
+            tokens.spaceSm,
+            tokens.spaceLg,
+            tokens.spaceLg,
+          ),
+          child: DesignButton(
             variant: DesignButtonVariant.filled,
             label: 'Informationen bestätigen',
             fullWidth: true,
             icon: Icons.check_rounded,
             onPressed: _confirmInfo,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -372,6 +383,7 @@ class _PlaceConfirmScreenState extends State<PlaceConfirmScreen> {
               final filled = i < _rating;
               return DesignIconButton(
                 icon: filled ? Icons.star_rounded : Icons.star_border_rounded,
+                semanticLabel: '${i + 1} von 5 Sternen',
                 onPressed: () => setState(() => _rating = i + 1),
               );
             }),
@@ -379,7 +391,8 @@ class _PlaceConfirmScreenState extends State<PlaceConfirmScreen> {
           SizedBox(height: tokens.spaceXl),
           DesignTextField(
             controller: _commentController,
-            hint: 'Bewertungskommentar *',
+            label: 'Bewertungskommentar *',
+            hint: 'Dein Kommentar zur Bewertung…',
             maxLines: 4,
           ),
           const Spacer(),

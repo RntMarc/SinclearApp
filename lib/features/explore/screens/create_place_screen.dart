@@ -7,6 +7,7 @@ import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
@@ -65,7 +66,14 @@ class _CreatePlaceScreenState extends State<CreatePlaceScreen> {
     return DesignSurface(
       child: Column(
         children: [
-          const DesignSubpageHeader(title: 'Ort hinzufügen'),
+          DesignSubpageHeader(
+            leading: DesignIconButton(
+              icon: Icons.arrow_back_rounded,
+              semanticLabel: 'Zurück',
+              onPressed: () => context.pop(),
+            ),
+            title: 'Ort hinzufügen',
+          ),
           Expanded(child: _buildBody(tokens)),
         ],
       ),
@@ -85,8 +93,10 @@ class _CreatePlaceScreenState extends State<CreatePlaceScreen> {
             children: [
               DesignTextField(
                 controller: _searchController,
+                label: 'Suchbegriff',
                 hint: 'Name oder Ort suchen…',
                 prefixIcon: Icons.search_rounded,
+                onSubmitted: (_) => _search(),
               ),
               SizedBox(height: tokens.spaceMd),
               DesignButton(
@@ -110,67 +120,68 @@ class _CreatePlaceScreenState extends State<CreatePlaceScreen> {
         ),
         SizedBox(height: tokens.spaceLg),
         Expanded(
-          child: _results.isEmpty
-              ? Padding(
-                  padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-                  child: Center(
-                    child: DesignText(
-                      'Gib einen Namen oder Ort ein, um nach Einträgen zu suchen.',
-                      textAlign: TextAlign.center,
-                      style: DesignTextStyle.body,
-                      color: tokens.textLow,
-                    ),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              tokens.spaceLg,
+              0,
+              tokens.spaceLg,
+              tokens.spaceXl,
+            ),
+            children: [
+              if (_results.isEmpty)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: tokens.spaceXl),
+                  child: DesignText(
+                    'Gib einen Namen oder Ort ein, um nach Einträgen zu suchen.',
+                    textAlign: TextAlign.center,
+                    style: DesignTextStyle.body,
+                    color: tokens.textLow,
                   ),
-                )
-              : ListView(
-                  padding: EdgeInsets.only(
-                    left: tokens.spaceLg,
-                    right: tokens.spaceLg,
-                    bottom: tokens.spaceLg,
-                  ),
-                  children: [
-                    DesignCard.list(
-                      margin: EdgeInsets.zero,
-                      spacing: 0,
-                      children: [
-                        ..._results.map(
-                          (result) => DesignListTile(
-                            leading: Icon(
-                              result.osmType == 'N'
-                                  ? Icons.location_on_rounded
-                                  : result.osmType == 'W'
-                                  ? Icons.route_rounded
-                                  : Icons.layers_rounded,
-                              color: tokens.primary,
-                            ),
-                            title: result.name,
-                            subtitle: 'OSM-ID: ${result.osmId}',
-                            trailing: Icon(
-                              Icons.add_circle_outline,
-                              color: tokens.primary,
-                            ),
-                            onTap: () => context.push(
-                              '/entdecken/neu/bestaetigen',
-                              extra: result,
-                            ),
-                          ),
-                        ),
-                        DesignListTile(
-                          leading: Icon(
-                            Icons.add_location_alt_rounded,
-                            color: tokens.primary,
-                          ),
-                          title: 'Ort nicht gefunden? Manuell einreichen',
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            color: tokens.primary,
-                          ),
-                          onTap: () => context.push('/entdecken/neu/melden'),
-                        ),
-                      ],
-                    ),
-                  ],
                 ),
+              DesignCard.list(
+                margin: EdgeInsets.zero,
+                spacing: 0,
+                children: [
+                  ..._results.map(
+                    (result) => DesignListTile(
+                      padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+                      leading: Icon(
+                        result.osmType == 'N'
+                            ? Icons.location_on_rounded
+                            : result.osmType == 'W'
+                            ? Icons.route_rounded
+                            : Icons.layers_rounded,
+                        color: tokens.primary,
+                      ),
+                      title: result.name,
+                      subtitle: 'OSM-ID: ${result.osmId}',
+                      trailing: Icon(
+                        Icons.add_circle_outline,
+                        color: tokens.primary,
+                      ),
+                      onTap: () => context.push(
+                        '/entdecken/neu/bestaetigen',
+                        extra: result,
+                      ),
+                    ),
+                  ),
+                  DesignListTile(
+                    padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+                    leading: Icon(
+                      Icons.add_location_alt_rounded,
+                      color: tokens.primary,
+                    ),
+                    title: 'Ort nicht gefunden? Manuell einreichen',
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: tokens.primary,
+                    ),
+                    onTap: () => context.push('/entdecken/neu/melden'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ],
     );

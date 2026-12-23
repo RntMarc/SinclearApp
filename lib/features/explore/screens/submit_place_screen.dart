@@ -1,5 +1,4 @@
 import 'dart:convert';
-import '../../../design/widgets/composite/design_toast.dart';
 import 'dart:developer' as developer;
 import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
@@ -8,19 +7,21 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
-import '../../../core/config/osm_config.dart';
-import '../../../core/services/location_service.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/image/image_compressor.dart';
+import '../../../core/services/location_service.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_map_card.dart';
+import '../../../design/widgets/composite/design_map_marker.dart';
+import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
+import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
-import '../../../design/widgets/composite/design_bottom_sheet.dart';
-import '../../../design/widgets/composite/design_subpage_header.dart';
-import '../../../design/widgets/composite/design_map_attribution.dart';
-import '../../../design/widgets/composite/design_map_marker.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/explore_models.dart';
 
 class SubmitPlaceScreen extends StatefulWidget {
@@ -114,8 +115,8 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             DesignText(
-              'Foto hinzufuegen',
-              style: DesignTextStyle.title,
+              'Foto hinzufügen',
+              style: DesignTextStyle.subtitle,
               color: tokens.textHigh,
             ),
             SizedBox(height: tokens.spaceLg),
@@ -187,28 +188,22 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
   }
 
   Future<void> _submit() async {
-    debugPrint('[submit] === _submit() called ===');
     if (!_formKey.currentState!.validate()) {
-      debugPrint('[submit] Form validation failed');
       return;
     }
     if (_selectedLocation == null) {
-      debugPrint('[submit] No location selected');
-      setState(() => _error = 'Bitte waehle einen Standort auf der Karte.');
+      setState(() => _error = 'Bitte wähle einen Standort auf der Karte.');
       return;
     }
     if (_rating == 0) {
-      debugPrint('[submit] No rating set');
-      setState(() => _error = 'Bitte vergebe eine Bewertung (1-5 Sterne).');
+      setState(() => _error = 'Bitte vergebe eine Bewertung (1–5 Sterne).');
       return;
     }
     if (_commentController.text.trim().isEmpty) {
-      debugPrint('[submit] No review comment');
       setState(() => _error = 'Bitte schreibe einen Bewertungskommentar.');
       return;
     }
 
-    debugPrint('[submit] Validation passed, starting submission');
     setState(() {
       _submitting = true;
       _error = null;
@@ -217,9 +212,6 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
     try {
       final explore = AppScope.of(context).explore;
       final photo = _imageBytes != null ? base64Encode(_imageBytes!) : null;
-      debugPrint(
-        '[submit] explore service obtained, photo.length=${photo?.length ?? 0}',
-      );
 
       if (_isEditing) {
         final request = ExploreSubmissionUpdateRequest(
@@ -242,9 +234,7 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
               ? null
               : _noteController.text.trim(),
         );
-        debugPrint('[submit] Calling updateSubmission');
         await explore.updateSubmission(widget.initial!.id, request);
-        debugPrint('[submit] updateSubmission succeeded');
       } else {
         final request = ExploreSubmissionCreateRequest(
           name: _nameController.text.trim(),
@@ -266,40 +256,25 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
               ? null
               : _noteController.text.trim(),
         );
-        debugPrint('[submit] Calling createSubmission');
         await explore.createSubmission(request);
-        debugPrint('[submit] createSubmission succeeded');
       }
 
-      debugPrint('[submit] Checking mounted: $mounted');
-      if (!mounted) {
-        debugPrint('[submit] Not mounted after API call, returning early');
-        return;
-      }
-
-      debugPrint('[submit] Showing success snackbar');
-      showDesignToast(context, _isEditing
-                ? 'Einreichung aktualisiert.'
-                : 'Ort eingereicht. Ein Admin prueft deine Meldung.');
-
-      debugPrint('[submit] Popping route');
-      context.pop();
+      if (!mounted) return;
+      showDesignToast(
+        context,
+        _isEditing
+            ? 'Einreichung aktualisiert.'
+            : 'Ort eingereicht. Ein Admin prüft deine Meldung.',
+      );
+      context.pop(true);
     } catch (e, st) {
-      debugPrint('[submit] === EXCEPTION CAUGHT ===');
-      debugPrint('[submit] Type: ${e.runtimeType}');
-      debugPrint('[submit] Message: $e');
-      debugPrint('[submit] StackTrace: $st');
       developer.log('Failed to submit place', error: e, stackTrace: st);
-      if (!mounted) {
-        debugPrint('[submit] Not mounted in catch block, returning');
-        return;
-      }
+      if (!mounted) return;
       setState(() {
         _submitting = false;
         _error = 'Fehler beim Speichern. Bitte versuche es erneut.';
       });
     }
-    debugPrint('[submit] === _submit() finished ===');
   }
 
   @override
@@ -309,6 +284,11 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
       child: Column(
         children: [
           DesignSubpageHeader(
+            leading: DesignIconButton(
+              icon: Icons.arrow_back_rounded,
+              semanticLabel: 'Zurück',
+              onPressed: () => context.pop(),
+            ),
             title: _isEditing ? 'Einreichung bearbeiten' : 'Ort einreichen',
           ),
           Expanded(child: _buildBody(tokens)),
@@ -321,7 +301,12 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
     return Form(
       key: _formKey,
       child: ListView(
-        padding: EdgeInsets.all(tokens.spaceLg),
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          tokens.spaceLg,
+          tokens.spaceLg,
+          tokens.spaceXl,
+        ),
         children: [
           _buildMapSection(tokens),
           SizedBox(height: tokens.spaceLg),
@@ -375,48 +360,28 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
         ),
         SizedBox(height: tokens.spaceSm),
         DesignText(
-          'Tippe auf die Karte, um den Standort waehlen.',
+          'Tippe auf die Karte, um den Standort zu wählen.',
           style: DesignTextStyle.body,
           color: tokens.textLow,
         ),
         SizedBox(height: tokens.spaceSm),
-        SizedBox(
+        DesignMapCard(
           height: 250,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(tokens.radiusMd),
-            child: FlutterMap(
-              mapController: _mapController,
-              options: MapOptions(
-                initialCenter:
-                    _selectedLocation ?? const LatLng(51.1657, 10.4515),
-                initialZoom: _selectedLocation != null ? 15 : 6,
-                interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                ),
-                onTap: (tapPosition, latLng) {
-                  setState(() => _selectedLocation = latLng);
-                },
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate: OsmConfig.tileUrlTemplate,
-                  userAgentPackageName: OsmConfig.tileUserAgent,
-                  tileProvider: osmTileProvider(),
-                ),
-                if (_selectedLocation != null)
-                  MarkerLayer(
-                    markers: [
-                      designMapMarker(
-                        point: _selectedLocation!,
-                        icon: Icons.location_on_rounded,
-                        color: tokens.danger,
-                      ),
-                    ],
+          mapController: _mapController,
+          center: _selectedLocation ?? const LatLng(51.1657, 10.4515),
+          initialZoom: _selectedLocation != null ? 15 : 6,
+          onMapTap: (_, latLng) {
+            setState(() => _selectedLocation = latLng);
+          },
+          markers: _selectedLocation != null
+              ? [
+                  designMapMarker(
+                    point: _selectedLocation!,
+                    icon: Icons.location_on_rounded,
+                    color: tokens.danger,
                   ),
-                const DesignMapAttribution(),
-              ],
-            ),
-          ),
+                ]
+              : const [],
         ),
         if (_selectedLocation != null) ...[
           SizedBox(height: tokens.spaceSm),
@@ -455,29 +420,22 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
                 ),
               ),
               Positioned(
-                top: tokens.spaceSm,
-                right: tokens.spaceSm,
-                child: GestureDetector(
-                  onTap: () => setState(() => _imageBytes = null),
-                  child: Container(
-                    padding: EdgeInsets.all(tokens.spaceXs),
-                    decoration: BoxDecoration(
-                      color: tokens.surface.withValues(alpha: 0.9),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 20,
-                      color: tokens.textHigh,
-                    ),
-                  ),
+                top: tokens.spaceXs,
+                right: tokens.spaceXs,
+                child: DesignIconButton(
+                  icon: Icons.close_rounded,
+                  tinted: true,
+                  semanticLabel: 'Foto entfernen',
+                  onPressed: () => setState(() => _imageBytes = null),
                 ),
               ),
             ],
           )
         else
-          GestureDetector(
+          PressScale(
             onTap: _showImagePicker,
+            borderRadius: BorderRadius.circular(tokens.radiusMd),
+            semanticLabel: 'Foto hinzufügen',
             child: Container(
               height: 120,
               decoration: BoxDecoration(
@@ -496,7 +454,7 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
                     ),
                     SizedBox(height: tokens.spaceSm),
                     DesignText(
-                      'Foto hinzufuegen',
+                      'Foto hinzufügen',
                       style: DesignTextStyle.body,
                       color: tokens.textLow,
                     ),
@@ -515,31 +473,36 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
       children: [
         DesignTextField(
           controller: _nameController,
-          hint: 'Name des Ortes *',
+          label: 'Name des Ortes *',
+          hint: 'Name des Ortes',
           prefixIcon: Icons.store_rounded,
         ),
         SizedBox(height: tokens.spaceMd),
         DesignTextField(
           controller: _addressController,
-          hint: 'Adresse (optional)',
+          label: 'Adresse (optional)',
+          hint: 'Straße, Hausnummer, Ort',
           prefixIcon: Icons.location_on_outlined,
         ),
         SizedBox(height: tokens.spaceMd),
         DesignTextField(
           controller: _websiteController,
-          hint: 'Website (optional)',
+          label: 'Website (optional)',
+          hint: 'https://…',
           prefixIcon: Icons.language_rounded,
         ),
         SizedBox(height: tokens.spaceMd),
         DesignTextField(
           controller: _mapLinkController,
-          hint: 'Google Maps Link (optional)',
+          label: 'Google Maps Link (optional)',
+          hint: 'https://maps.google.com/…',
           prefixIcon: Icons.map_rounded,
         ),
         SizedBox(height: tokens.spaceMd),
         DesignTextField(
           controller: _noteController,
-          hint: 'Notiz fuer Admins (optional)',
+          label: 'Notiz für Admins (optional)',
+          hint: 'Zusätzliche Hinweise',
           prefixIcon: Icons.info_outline_rounded,
         ),
       ],
@@ -560,16 +523,10 @@ class _SubmitPlaceScreenState extends State<SubmitPlaceScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: List.generate(5, (i) {
             final filled = i < _rating;
-            return GestureDetector(
-              onTap: () => setState(() => _rating = i + 1),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: tokens.spaceXs),
-                child: Icon(
-                  filled ? Icons.star_rounded : Icons.star_border_rounded,
-                  size: 40,
-                  color: tokens.primary,
-                ),
-              ),
+            return DesignIconButton(
+              icon: filled ? Icons.star_rounded : Icons.star_border_rounded,
+              semanticLabel: '${i + 1} von 5 Sternen',
+              onPressed: () => setState(() => _rating = i + 1),
             );
           }),
         ),

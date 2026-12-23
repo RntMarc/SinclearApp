@@ -20,6 +20,7 @@ import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../../../core/widgets/open_in_map_button.dart';
 import '../../../core/utils/map_helper.dart';
 import '../../user/models/user_models.dart';
@@ -75,7 +76,7 @@ class PlaceDetailWide extends StatelessWidget {
                 flex: 2,
                 child: Column(
                   children: [
-                    SizedBox(height: 200, child: PlaceMapCard(place: place)),
+                    PlaceMapCard(place: place),
                     SizedBox(height: tokens.spaceLg),
                     PlaceReviewsSection(
                       reviews: reviews,
@@ -138,17 +139,27 @@ class PlaceDetailNarrow extends StatelessWidget {
     final tokens = DesignTheme.of(context);
     return _PlaceDetailNarrowTabs(
       infoTab: SingleChildScrollView(
-        padding: EdgeInsets.all(tokens.spaceLg),
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          tokens.spaceLg,
+          tokens.spaceLg,
+          tokens.spaceXl,
+        ),
         child: Column(
           children: [
             PlaceInfoContent(place: place),
             SizedBox(height: tokens.spaceLg),
-            SizedBox(height: 200, child: PlaceMapCard(place: place)),
+            PlaceMapCard(place: place),
           ],
         ),
       ),
       reviewsTab: SingleChildScrollView(
-        padding: EdgeInsets.all(tokens.spaceLg),
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          tokens.spaceLg,
+          tokens.spaceLg,
+          tokens.spaceXl,
+        ),
         child: PlaceReviewsSection(
           reviews: reviews,
           loading: loadingReviews,
@@ -503,13 +514,16 @@ class PlaceReviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     return DesignCard(
+      margin: EdgeInsets.zero,
       padding: EdgeInsets.all(tokens.spaceLg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (reviewUser != null) ...[
-            GestureDetector(
-              onTap: () => context.go('/kontakte/${review.userId}'),
+            PressScale(
+              onTap: () => context.push('/kontakte/${review.userId}'),
+              borderRadius: BorderRadius.circular(tokens.radiusSm),
+              semanticLabel: 'Profil von ${reviewUser!.displayName} öffnen',
               child: Padding(
                 padding: EdgeInsets.only(bottom: tokens.spaceSm),
                 child: Row(
@@ -520,10 +534,14 @@ class PlaceReviewCard extends StatelessWidget {
                       size: 28,
                     ),
                     SizedBox(width: tokens.spaceSm),
-                    DesignText(
-                      reviewUser!.displayName,
-                      style: DesignTextStyle.body,
-                      color: tokens.textHigh,
+                    Expanded(
+                      child: DesignText(
+                        reviewUser!.displayName,
+                        style: DesignTextStyle.body,
+                        color: tokens.textHigh,
+                        linkify: false,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                 ),
@@ -534,11 +552,20 @@ class PlaceReviewCard extends StatelessWidget {
             children: [
               PlaceStarRating(rating: review.rating, size: 16),
               const Spacer(),
-              DesignIconButton(icon: Icons.flag_rounded, onPressed: onReport),
+              DesignIconButton(
+                icon: Icons.flag_rounded,
+                semanticLabel: 'Bewertung melden',
+                onPressed: onReport,
+              ),
               if (isOwn) ...[
-                DesignIconButton(icon: Icons.edit_rounded, onPressed: onEdit),
+                DesignIconButton(
+                  icon: Icons.edit_rounded,
+                  semanticLabel: 'Bewertung bearbeiten',
+                  onPressed: onEdit,
+                ),
                 DesignIconButton(
                   icon: Icons.delete_rounded,
+                  semanticLabel: 'Bewertung löschen',
                   onPressed: onDelete,
                 ),
               ],
@@ -674,35 +701,32 @@ class _PlaceReviewFormState extends State<PlaceReviewForm> {
     final tokens = DesignTheme.of(context);
     showDesignSheet<bool>(
       context: context,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DesignText(
-              'Foto hinzufügen',
-              style: DesignTextStyle.title,
-              color: tokens.textHigh,
-            ),
-            SizedBox(height: tokens.spaceLg),
-            DesignButton(
-              variant: DesignButtonVariant.outlined,
-              icon: Icons.camera_alt_rounded,
-              label: 'Kamera',
-              fullWidth: true,
-              onPressed: () => Navigator.pop(context, true),
-            ),
-            SizedBox(height: tokens.spaceSm),
-            DesignButton(
-              variant: DesignButtonVariant.outlined,
-              icon: Icons.photo_library_rounded,
-              label: 'Galerie',
-              fullWidth: true,
-              onPressed: () => Navigator.pop(context, false),
-            ),
-          ],
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            'Foto hinzufügen',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          DesignButton(
+            variant: DesignButtonVariant.outlined,
+            icon: Icons.camera_alt_rounded,
+            label: 'Kamera',
+            fullWidth: true,
+            onPressed: () => Navigator.pop(context, true),
+          ),
+          SizedBox(height: tokens.spaceSm),
+          DesignButton(
+            variant: DesignButtonVariant.outlined,
+            icon: Icons.photo_library_rounded,
+            label: 'Galerie',
+            fullWidth: true,
+            onPressed: () => Navigator.pop(context, false),
+          ),
+        ],
       ),
     ).then((useCamera) {
       if (useCamera == null || !mounted) return;
@@ -727,12 +751,13 @@ class _PlaceReviewFormState extends State<PlaceReviewForm> {
               Expanded(
                 child: DesignText(
                   isEditing ? 'Bewertung bearbeiten' : 'Bewertung schreiben',
-                  style: DesignTextStyle.title,
+                  style: DesignTextStyle.subtitle,
                   color: tokens.textHigh,
                 ),
               ),
               DesignIconButton(
                 icon: Icons.close_rounded,
+                semanticLabel: 'Schließen',
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -744,6 +769,7 @@ class _PlaceReviewFormState extends State<PlaceReviewForm> {
               final filled = i < _rating;
               return DesignIconButton(
                 icon: filled ? Icons.star_rounded : Icons.star_border_rounded,
+                semanticLabel: '${i + 1} von 5 Sternen',
                 onPressed: () => setState(() => _rating = i + 1),
               );
             }),
@@ -768,10 +794,11 @@ class _PlaceReviewFormState extends State<PlaceReviewForm> {
                     fit: BoxFit.cover,
                   ),
                   Positioned(
-                    top: 4,
-                    right: 4,
+                    top: tokens.spaceXs,
+                    right: tokens.spaceXs,
                     child: DesignIconButton(
                       icon: Icons.close_rounded,
+                      semanticLabel: 'Foto entfernen',
                       onPressed: () => setState(() => _photoBytes = null),
                     ),
                   ),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
 import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
@@ -163,10 +164,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
       );
     }
-    return ListView.builder(
-      padding: EdgeInsets.all(tokens.spaceLg),
-      itemCount: _bookmarks.length,
-      itemBuilder: (context, index) => PlaceCard(place: _bookmarks[index]),
+    return DesignRefreshIndicator(
+      onRefresh: _loadBookmarks,
+      child: ListView.separated(
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          tokens.spaceSm,
+          tokens.spaceLg,
+          tokens.spaceXl,
+        ),
+        itemCount: _bookmarks.length,
+        separatorBuilder: (_, _) => SizedBox(height: tokens.spaceMd),
+        itemBuilder: (context, index) => PlaceCard(place: _bookmarks[index]),
+      ),
     );
   }
 
@@ -209,10 +219,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
       );
     }
-    return ListView.builder(
-      padding: EdgeInsets.all(tokens.spaceLg),
-      itemCount: _myPlaces.length,
-      itemBuilder: (context, index) => PlaceCard(place: _myPlaces[index]),
+    return DesignRefreshIndicator(
+      onRefresh: _loadMyPlaces,
+      child: ListView.separated(
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          tokens.spaceSm,
+          tokens.spaceLg,
+          tokens.spaceXl,
+        ),
+        itemCount: _myPlaces.length,
+        separatorBuilder: (_, _) => SizedBox(height: tokens.spaceMd),
+        itemBuilder: (context, index) => PlaceCard(place: _myPlaces[index]),
+      ),
     );
   }
 }

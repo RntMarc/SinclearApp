@@ -19,6 +19,7 @@ import '../../moderation/models/moderation_models.dart';
 import '../../moderation/widgets/moderation_request_sheet.dart';
 import '../../user/models/user_models.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
 import '../models/explore_models.dart';
 import '../widgets/detail_widgets.dart';
 
@@ -148,7 +149,7 @@ class _DetailScreenState extends State<DetailScreen> {
           children: [
             DesignText(
               'Ort löschen',
-              style: DesignTextStyle.title,
+              style: DesignTextStyle.subtitle,
               color: tokens.textHigh,
             ),
             SizedBox(height: tokens.spaceMd),
@@ -257,68 +258,68 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Widget _buildMenuButton() {
+    return DesignIconButton(
+      icon: Icons.more_vert_rounded,
+      semanticLabel: 'Weitere Optionen',
+      onPressed: _showMenuSheet,
+    );
+  }
+
+  Future<void> _showMenuSheet() async {
     final tokens = DesignTheme.of(context);
-    return Material(
-      type: MaterialType.transparency,
-      child: PopupMenuButton<_PlaceMenuAction>(
-        onSelected: _onMenuSelected,
-        offset: const Offset(0, 44),
-        color: tokens.surface,
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: tokens.surfaceVariant,
-            borderRadius: BorderRadius.circular(tokens.radiusMd),
-          ),
-          child: Icon(
-            Icons.more_vert_rounded,
-            size: 20,
+    final admin = AppScope.of(context).auth.isAdmin;
+    final adminDelete = admin && !_canDeleteAsOwner;
+    final action = await showDesignSheet<_PlaceMenuAction>(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            _place?.name ?? 'Ort',
+            style: DesignTextStyle.subtitle,
             color: tokens.textHigh,
           ),
-        ),
-        itemBuilder: (context) {
-          final admin = AppScope.of(context).auth.isAdmin;
-          final adminDelete = admin && !_canDeleteAsOwner;
-          return [
-            const PopupMenuItem(
-              value: _PlaceMenuAction.refresh,
-              child: _PlaceMenuEntry(
-                icon: Icons.refresh_rounded,
-                label: 'OSM-Daten aktualisieren',
-              ),
+          SizedBox(height: tokens.spaceLg),
+          DesignListTile(
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+            leading: Icon(Icons.refresh_rounded, color: tokens.primary),
+            title: 'OSM-Daten aktualisieren',
+            onTap: () => Navigator.pop(context, _PlaceMenuAction.refresh),
+          ),
+          if (adminDelete)
+            DesignListTile(
+              padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+              leading: Icon(Icons.delete_rounded, color: tokens.danger),
+              title: '👑 Ort löschen',
+              onTap: () => Navigator.pop(context, _PlaceMenuAction.delete),
             ),
-            if (adminDelete)
-              const PopupMenuItem(
-                value: _PlaceMenuAction.delete,
-                child: _PlaceMenuEntry(
-                  icon: Icons.delete_rounded,
-                  label: '👑 Ort löschen',
-                  danger: true,
-                ),
-              ),
-            PopupMenuItem(
-              value: _canDeleteAsOwner
+          DesignListTile(
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+            leading: Icon(
+              _canDeleteAsOwner ? Icons.delete_rounded : Icons.flag_rounded,
+              color: _canDeleteAsOwner ? tokens.danger : tokens.primary,
+            ),
+            title: _canDeleteAsOwner
+                ? 'Ort löschen'
+                : _isOwner
+                ? 'Löschung beantragen'
+                : 'Ort melden',
+            onTap: () => Navigator.pop(
+              context,
+              _canDeleteAsOwner
                   ? _PlaceMenuAction.delete
                   : _isOwner
                   ? _PlaceMenuAction.requestDeletion
                   : _PlaceMenuAction.report,
-              child: _PlaceMenuEntry(
-                icon: _canDeleteAsOwner
-                    ? Icons.delete_rounded
-                    : Icons.flag_rounded,
-                label: _canDeleteAsOwner
-                    ? 'Ort löschen'
-                    : _isOwner
-                    ? 'Löschung beantragen'
-                    : 'Ort melden',
-                danger: _canDeleteAsOwner,
-              ),
             ),
-          ];
-        },
+          ),
+        ],
       ),
     );
+    if (action != null && mounted) {
+      _onMenuSelected(action);
+    }
   }
 
   void _onMenuSelected(_PlaceMenuAction action) {
@@ -462,7 +463,7 @@ class _DetailScreenState extends State<DetailScreen> {
           children: [
             DesignText(
               'Bewertung löschen',
-              style: DesignTextStyle.title,
+              style: DesignTextStyle.subtitle,
               color: tokens.textHigh,
             ),
             SizedBox(height: tokens.spaceMd),
@@ -513,32 +514,33 @@ class _DetailScreenState extends State<DetailScreen> {
     final tokens = DesignTheme.of(context);
     final guest = !AppScope.of(context).auth.isLoggedIn;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: DesignSurface(
-        child: Column(
-          children: [
-            DesignSubpageHeader(
-              leading: DesignIconButton(
-                icon: Icons.arrow_back_rounded,
-                onPressed: () => context.pop(),
-              ),
-              title: _place?.name ?? 'Details',
-              actions: [
-                if (!guest) ...[
-                  DesignIconButton(
-                    icon: _bookmarked == true
-                        ? Icons.bookmark_rounded
-                        : Icons.bookmark_border_rounded,
-                    onPressed: _bookmarkToggling ? null : _toggleBookmark,
-                  ),
-                  if (_place != null) _buildMenuButton(),
-                ],
-              ],
+    return DesignSurface(
+      child: Column(
+        children: [
+          DesignSubpageHeader(
+            leading: DesignIconButton(
+              icon: Icons.arrow_back_rounded,
+              semanticLabel: 'Zurück',
+              onPressed: () => context.pop(),
             ),
-            Expanded(child: _buildBody(tokens, guest)),
-          ],
-        ),
+            title: _place?.name ?? 'Details',
+            actions: [
+              if (!guest) ...[
+                DesignIconButton(
+                  icon: _bookmarked == true
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                  semanticLabel: _bookmarked == true
+                      ? 'Lesezeichen entfernen'
+                      : 'Lesezeichen hinzufügen',
+                  onPressed: _bookmarkToggling ? null : _toggleBookmark,
+                ),
+                if (_place != null) _buildMenuButton(),
+              ],
+            ],
+          ),
+          Expanded(child: _buildBody(tokens, guest)),
+        ],
       ),
     );
   }
@@ -619,31 +621,6 @@ class _DetailScreenState extends State<DetailScreen> {
         onDeleteReview: _confirmDeleteReview,
         onReportReview: _reportReview,
       ),
-    );
-  }
-}
-
-/// Zeile im Header-Menü: Icon + Label im Design-Styling.
-class _PlaceMenuEntry extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool danger;
-
-  const _PlaceMenuEntry({
-    required this.icon,
-    required this.label,
-    this.danger = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = DesignTheme.of(context);
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: danger ? tokens.danger : tokens.primary),
-        const SizedBox(width: 12),
-        DesignText(label, style: DesignTextStyle.body),
-      ],
     );
   }
 }

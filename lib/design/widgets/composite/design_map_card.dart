@@ -12,10 +12,19 @@ class DesignMapCard extends StatelessWidget {
   final LatLng? center;
   final double initialZoom;
   final List<Marker> markers;
-  final double height;
+
+  /// Fixed height of the map card. Pass `null` when inside an `Expanded`
+  /// or bounded parent to fill the available space.
+  final double? height;
   final EdgeInsetsGeometry? margin;
   final bool interactive;
   final VoidCallback? onTap;
+
+  /// Optional callback invoked when the user taps a coordinate on the map.
+  final void Function(TapPosition, LatLng)? onMapTap;
+
+  /// Optional controller for programmatic camera movement.
+  final MapController? mapController;
   final String emptyMessage;
 
   const DesignMapCard({
@@ -27,6 +36,8 @@ class DesignMapCard extends StatelessWidget {
     this.margin = EdgeInsets.zero,
     this.interactive = true,
     this.onTap,
+    this.onMapTap,
+    this.mapController,
     this.emptyMessage = 'Keine Koordinaten verfügbar',
   });
 
@@ -57,9 +68,11 @@ class DesignMapCard extends StatelessWidget {
     }
 
     final mapWidget = FlutterMap(
+      mapController: mapController,
       options: MapOptions(
         initialCenter: effectiveCenter,
         initialZoom: initialZoom,
+        onTap: onMapTap,
         interactionOptions: InteractionOptions(
           flags: interactive
               ? (InteractiveFlag.all & ~InteractiveFlag.rotate)
@@ -77,25 +90,26 @@ class DesignMapCard extends StatelessWidget {
       ],
     );
 
+    final content = ClipRRect(
+      borderRadius: BorderRadius.circular(tokens.radiusLg),
+      child: onTap != null
+          ? GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: interactive
+                  ? mapWidget
+                  : AbsorbPointer(child: mapWidget),
+            )
+          : mapWidget,
+    );
+
     return DesignCard(
       useGlass: false,
       margin: margin,
       padding: EdgeInsets.zero,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(tokens.radiusLg),
-        child: SizedBox(
-          height: height,
-        child: onTap != null
-            ? GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onTap,
-                child: interactive
-                    ? mapWidget
-                    : AbsorbPointer(child: mapWidget),
-              )
-            : mapWidget,
-        ),
-      ),
+      child: height != null
+          ? SizedBox(height: height, child: content)
+          : content,
     );
   }
 }

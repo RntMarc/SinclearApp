@@ -64,6 +64,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   void dispose() {
+    _showMap.dispose();
     _searchScrollController.removeListener(_onSearchScroll);
     _searchScrollController.dispose();
     super.dispose();
@@ -184,44 +185,34 @@ class _ExploreScreenState extends State<ExploreScreen> {
       });
     } on LocationServicesOffException {
       if (!mounted) return;
-      setState(() => _error = 'Standortdienste sind deaktiviert.');
+      showDesignToast(
+        context,
+        'Standortdienste sind deaktiviert.',
+        tone: DesignToastTone.warning,
+      );
     } on LocationPermissionDeniedForeverException {
       if (!mounted) return;
       _showLocationSettingsPrompt();
     } on LocationPermissionDeniedException {
       if (!mounted) return;
-      setState(() => _error = 'Standortzugriff wurde verweigert.');
+      showDesignToast(
+        context,
+        'Standortzugriff wurde verweigert.',
+        tone: DesignToastTone.warning,
+      );
     } catch (e, st) {
       developer.log('Failed to search by location', error: e, stackTrace: st);
       if (!mounted) return;
-      setState(() => _error = 'Standort konnte nicht ermittelt werden.');
+      showDesignToast(
+        context,
+        'Standort konnte nicht ermittelt werden.',
+        tone: DesignToastTone.danger,
+      );
     }
   }
 
   Future<void> _openSearch() async {
-    final result = await Navigator.push<ExploreListResponse>(
-      context,
-      PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            const ExploreSearchOverlay(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return SlideTransition(
-            position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
-                .animate(
-                  CurvedAnimation(
-                    parent: animation,
-                    curve: Curves.easeInOutCubic,
-                  ),
-                ),
-            child: child,
-          );
-        },
-        transitionDuration: const Duration(milliseconds: 350),
-        reverseTransitionDuration: const Duration(milliseconds: 250),
-        opaque: false,
-        barrierColor: Colors.black.withValues(alpha: 0.3),
-      ),
-    );
+    final result = await showExploreSearchSheet(context);
 
     if (result != null && mounted) {
       setState(() {
@@ -229,6 +220,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
         _searchMeta = result.meta;
       });
     }
+  }
+
+  Future<void> _refreshAll() async {
+    await Future.wait([
+      _loadSuggestions(),
+      _loadNewPlaces(),
+      _loadBookmarks(),
+      _loadMapPlaces(),
+    ]);
   }
 
   void _clearSearch() {
@@ -349,6 +349,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         DesignIconButton(
                           icon: Icons.my_location_rounded,
                           tinted: true,
+                          semanticLabel: 'Standortsuche',
                           onPressed: _searchByLocation,
                         ),
                         if (!guest) ...[
@@ -356,6 +357,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           DesignIconButton(
                             icon: Icons.bookmark_rounded,
                             tinted: true,
+                            semanticLabel: 'Sammlung öffnen',
                             onPressed: () =>
                                 context.push('/entdecken/sammlung'),
                           ),
@@ -391,6 +393,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 icon: showMap
                                     ? Icons.list_rounded
                                     : Icons.map_rounded,
+                                semanticLabel: showMap
+                                    ? 'Listenansicht'
+                                    : 'Kartenansicht',
                                 onPressed: () =>
                                     _showMap.value = !_showMap.value,
                               ),
@@ -434,6 +439,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       bookmarks: _bookmarks,
                       onRetry: _loadSuggestions,
                       onRetryBookmarks: _loadBookmarks,
+                      onRefresh: _refreshAll,
                     );
                   },
                 ),

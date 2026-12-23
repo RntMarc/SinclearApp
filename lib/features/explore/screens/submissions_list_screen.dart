@@ -7,6 +7,7 @@ import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
@@ -116,10 +117,10 @@ class _SubmissionsListScreenState extends State<SubmissionsListScreen> {
 
   String _statusLabel(String status) {
     return switch (status) {
-      'pending' => 'In Pruefung',
+      'pending' => 'In Prüfung',
       'approved' => 'Freigegeben',
       'rejected' => 'Abgelehnt',
-      'transferred' => 'Uebernommen',
+      'transferred' => 'Übernommen',
       _ => status,
     };
   }
@@ -133,7 +134,8 @@ class _SubmissionsListScreenState extends State<SubmissionsListScreen> {
           DesignSubpageHeader(
             leading: DesignIconButton(
               icon: Icons.arrow_back_rounded,
-              onPressed: () => Navigator.pop(context),
+              semanticLabel: 'Zurück',
+              onPressed: () => context.pop(),
             ),
             title: 'Meine Einreichungen',
           ),
@@ -192,9 +194,14 @@ class _SubmissionsListScreenState extends State<SubmissionsListScreen> {
       onRefresh: _load,
       child: ListView.separated(
         controller: _scrollController,
-        padding: EdgeInsets.all(tokens.spaceLg),
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          tokens.spaceSm,
+          tokens.spaceLg,
+          tokens.spaceXl,
+        ),
         itemCount: _submissions.length + (_loadingMore ? 1 : 0),
-        separatorBuilder: (_, _) => SizedBox(height: tokens.spaceSm),
+        separatorBuilder: (_, _) => SizedBox(height: tokens.spaceMd),
         itemBuilder: (context, index) {
           if (index >= _submissions.length) {
             return Center(
@@ -238,6 +245,7 @@ class _SubmissionTile extends StatelessWidget {
     final tokens = DesignTheme.of(context);
     return DesignCard(
       onTap: onTap,
+      margin: EdgeInsets.zero,
       padding: EdgeInsets.all(tokens.spaceMd),
       child: Row(
         children: [
@@ -269,21 +277,8 @@ class _SubmissionTile extends StatelessWidget {
               ],
             ),
           ),
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: tokens.spaceSm,
-              vertical: tokens.spaceXs,
-            ),
-            decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(tokens.radiusSm),
-            ),
-            child: DesignText(
-              statusLabel,
-              style: DesignTextStyle.label,
-              color: statusColor,
-            ),
-          ),
+          SizedBox(width: tokens.spaceSm),
+          DesignBadge(label: statusLabel, color: statusColor),
         ],
       ),
     );

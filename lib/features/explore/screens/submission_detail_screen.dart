@@ -1,20 +1,21 @@
 import 'dart:developer' as developer;
 import 'package:material_ui/material_ui.dart';
-import '../../../design/widgets/primitives/design_spinner.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
-import '../../../core/config/osm_config.dart';
 import '../../../core/di/app_scope.dart';
-import '../../../design/widgets/primitives/design_adaptive_image.dart';
+import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_map_card.dart';
+import '../../../design/widgets/composite/design_map_marker.dart';
+import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/widgets/primitives/design_adaptive_image.dart';
+import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
+import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
-import '../../../design/widgets/composite/design_subpage_header.dart';
-import '../../../design/widgets/composite/design_map_attribution.dart';
-import '../../../design/widgets/composite/design_map_marker.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../models/explore_models.dart';
 import '../screens/submit_place_screen.dart';
 import '../widgets/detail_widgets.dart';
@@ -76,10 +77,10 @@ class _SubmissionDetailScreenState extends State<SubmissionDetailScreen> {
 
   String _statusLabel(String status) {
     return switch (status) {
-      'pending' => 'In Pruefung',
+      'pending' => 'In Prüfung',
       'approved' => 'Freigegeben',
       'rejected' => 'Abgelehnt',
-      'transferred' => 'Uebernommen',
+      'transferred' => 'Übernommen',
       _ => status,
     };
   }
@@ -110,6 +111,7 @@ class _SubmissionDetailScreenState extends State<SubmissionDetailScreen> {
           DesignSubpageHeader(
             leading: DesignIconButton(
               icon: Icons.arrow_back_rounded,
+              semanticLabel: 'Zurück',
               onPressed: () => context.pop(),
             ),
             title: 'Einreichung',
@@ -152,7 +154,12 @@ class _SubmissionDetailScreenState extends State<SubmissionDetailScreen> {
     final statusColor = _statusColor(tokens, s.status);
 
     return SingleChildScrollView(
-      padding: EdgeInsets.all(tokens.spaceLg),
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        tokens.spaceLg,
+        tokens.spaceLg,
+        tokens.spaceXl,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -161,25 +168,12 @@ class _SubmissionDetailScreenState extends State<SubmissionDetailScreen> {
               Expanded(
                 child: DesignText(
                   s.name,
-                  style: DesignTextStyle.title,
+                  style: DesignTextStyle.subtitle,
                   color: tokens.textHigh,
                 ),
               ),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.spaceSm,
-                  vertical: tokens.spaceXs,
-                ),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(tokens.radiusSm),
-                ),
-                child: DesignText(
-                  _statusLabel(s.status),
-                  style: DesignTextStyle.label,
-                  color: statusColor,
-                ),
-              ),
+              SizedBox(width: tokens.spaceSm),
+              DesignBadge(label: _statusLabel(s.status), color: statusColor),
             ],
           ),
           SizedBox(height: tokens.spaceLg),
@@ -222,13 +216,9 @@ class _SubmissionDetailScreenState extends State<SubmissionDetailScreen> {
               color: tokens.textHigh,
             ),
             SizedBox(height: tokens.spaceSm),
-            Container(
+            DesignCard(
+              margin: EdgeInsets.zero,
               padding: EdgeInsets.all(tokens.spaceMd),
-              decoration: BoxDecoration(
-                color: tokens.surface,
-                borderRadius: BorderRadius.circular(tokens.radiusMd),
-                border: Border.all(color: tokens.border),
-              ),
               child: DesignText(
                 s.adminNote!,
                 style: DesignTextStyle.body,
@@ -262,37 +252,17 @@ class _SubmissionDetailScreenState extends State<SubmissionDetailScreen> {
   Widget _mapCard(DesignTokens tokens) {
     final s = _submission!;
     final latLng = LatLng(s.latitude, s.longitude);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(tokens.radiusMd),
-      child: SizedBox(
-        height: 180,
-        child: FlutterMap(
-          options: MapOptions(
-            initialCenter: latLng,
-            initialZoom: 15,
-            interactionOptions: const InteractionOptions(
-              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-            ),
-          ),
-          children: [
-            TileLayer(
-              urlTemplate: OsmConfig.tileUrlTemplate,
-              userAgentPackageName: OsmConfig.tileUserAgent,
-              tileProvider: osmTileProvider(),
-            ),
-            MarkerLayer(
-              markers: [
-                designMapMarker(
-                  point: latLng,
-                  icon: Icons.location_on_rounded,
-                  color: tokens.danger,
-                ),
-              ],
-            ),
-            const DesignMapAttribution(),
-          ],
+    return DesignMapCard(
+      center: latLng,
+      initialZoom: 15,
+      height: 180,
+      markers: [
+        designMapMarker(
+          point: latLng,
+          icon: Icons.location_on_rounded,
+          color: tokens.danger,
         ),
-      ),
+      ],
     );
   }
 
@@ -341,12 +311,22 @@ class _SubmissionDetailScreenState extends State<SubmissionDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _metaRow('Erstellt', s.createdAt, tokens),
-        _metaRow('Aktualisiert', s.updatedAt, tokens),
+        _metaRow('Erstellt', _formatDate(s.createdAt), tokens),
+        _metaRow('Aktualisiert', _formatDate(s.updatedAt), tokens),
         if (s.targetPlaceId != null)
-          _metaRow('Uebernommen als Place-ID', s.targetPlaceId!, tokens),
+          _metaRow('Übernommen als Place-ID', s.targetPlaceId!, tokens),
       ],
     );
+  }
+
+  String _formatDate(String iso) {
+    try {
+      final dt = parseApiDate(iso);
+      return '${dt.day.toString().padLeft(2, '0')}.'
+          '${dt.month.toString().padLeft(2, '0')}.${dt.year}';
+    } catch (_) {
+      return iso.length >= 10 ? iso.substring(0, 10) : iso;
+    }
   }
 
   Widget _metaRow(String label, String value, DesignTokens tokens) {
@@ -384,7 +364,9 @@ class _SubmissionDetailScreenState extends State<SubmissionDetailScreen> {
             fullWidth: true,
             onPressed: _edit,
           ),
-        if (s.targetPlaceId != null) ...[
+        if (s.isPending && s.targetPlaceId != null)
+          SizedBox(height: tokens.spaceMd),
+        if (s.targetPlaceId != null)
           DesignButton(
             variant: DesignButtonVariant.filled,
             icon: Icons.location_on_rounded,
@@ -392,8 +374,6 @@ class _SubmissionDetailScreenState extends State<SubmissionDetailScreen> {
             fullWidth: true,
             onPressed: _openPlace,
           ),
-          SizedBox(height: tokens.spaceSm),
-        ],
       ],
     );
   }

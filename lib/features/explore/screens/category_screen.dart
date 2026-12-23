@@ -8,7 +8,6 @@ import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
-import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_fab.dart';
@@ -69,6 +68,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
 
   @override
   void dispose() {
+    _showMap.dispose();
     _scrollController.dispose();
     _searchScrollController.removeListener(_onSearchScroll);
     _searchScrollController.dispose();
@@ -190,43 +190,36 @@ class _CategoryScreenState extends State<CategoryScreen> {
       });
     } on LocationServicesOffException {
       if (!mounted) return;
-      setState(() => _error = 'Standortdienste sind deaktiviert.');
+      showDesignToast(
+        context,
+        'Standortdienste sind deaktiviert.',
+        tone: DesignToastTone.warning,
+      );
     } on LocationPermissionDeniedForeverException {
       if (!mounted) return;
       _showLocationSettingsPrompt();
     } on LocationPermissionDeniedException {
       if (!mounted) return;
-      setState(() => _error = 'Standortzugriff wurde verweigert.');
+      showDesignToast(
+        context,
+        'Standortzugriff wurde verweigert.',
+        tone: DesignToastTone.warning,
+      );
     } catch (e, st) {
       developer.log('Failed to search by location', error: e, stackTrace: st);
       if (!mounted) return;
-      setState(() => _error = 'Standort konnte nicht ermittelt werden.');
+      showDesignToast(
+        context,
+        'Standort konnte nicht ermittelt werden.',
+        tone: DesignToastTone.danger,
+      );
     }
   }
 
   Future<void> _openSearch() async {
-    final result = await Navigator.push<ExploreListResponse>(
+    final result = await showExploreSearchSheet(
       context,
-      PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            const ExploreSearchOverlay(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return SlideTransition(
-            position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
-                .animate(
-                  CurvedAnimation(
-                    parent: animation,
-                    curve: Curves.easeInOutCubic,
-                  ),
-                ),
-            child: child,
-          );
-        },
-        transitionDuration: const Duration(milliseconds: 350),
-        reverseTransitionDuration: const Duration(milliseconds: 250),
-        opaque: false,
-        barrierColor: Colors.black.withValues(alpha: 0.3),
-      ),
+      initialCategory: widget.category,
     );
 
     if (result != null && mounted) {
@@ -326,7 +319,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
                       children: [
                         DesignIconButton(
                           icon: Icons.arrow_back_rounded,
-                          onPressed: () => Navigator.pop(context),
+                          semanticLabel: 'Zurück',
+                          onPressed: () => context.pop(),
                         ),
                         SizedBox(width: tokens.spaceSm),
                         Expanded(
@@ -359,6 +353,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                         SizedBox(width: tokens.spaceSm),
                         DesignIconButton(
                           icon: Icons.my_location_rounded,
+                          semanticLabel: 'Standortsuche',
                           onPressed: _searchByLocation,
                         ),
                         SizedBox(width: tokens.spaceXs),
@@ -369,31 +364,17 @@ class _CategoryScreenState extends State<CategoryScreen> {
                                 icon: showMap
                                     ? Icons.list_rounded
                                     : Icons.map_rounded,
+                                semanticLabel: showMap
+                                    ? 'Listenansicht'
+                                    : 'Kartenansicht',
                                 onPressed: () =>
                                     _showMap.value = !_showMap.value,
                               ),
                         ),
                       ],
                     ),
-                    SizedBox(height: tokens.spaceSm),
-                    if (_searchResults != null)
-                      Row(
-                        children: [
-                          DesignText(
-                            'Suchergebnisse',
-                            style: DesignTextStyle.subtitle,
-                            color: tokens.textHigh,
-                          ),
-                          const Spacer(),
-                          DesignButton(
-                            variant: DesignButtonVariant.text,
-                            icon: Icons.close_rounded,
-                            label: 'Schließen',
-                            onPressed: _clearSearch,
-                          ),
-                        ],
-                      )
-                    else
+                    if (_searchResults == null) ...[
+                      SizedBox(height: tokens.spaceSm),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         clipBehavior: Clip.none,
@@ -411,6 +392,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                           ],
                         ),
                       ),
+                    ],
                   ],
                 ),
               ),

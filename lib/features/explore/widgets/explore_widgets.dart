@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -128,6 +129,7 @@ class ExploreSuggestionsList extends StatelessWidget {
   final List<ExplorePlace> bookmarks;
   final VoidCallback onRetry;
   final VoidCallback onRetryBookmarks;
+  final Future<void> Function()? onRefresh;
 
   const ExploreSuggestionsList({
     super.key,
@@ -145,6 +147,7 @@ class ExploreSuggestionsList extends StatelessWidget {
     required this.bookmarks,
     required this.onRetry,
     required this.onRetryBookmarks,
+    this.onRefresh,
   });
 
   @override
@@ -178,7 +181,7 @@ class ExploreSuggestionsList extends StatelessWidget {
       );
     }
 
-    return CustomScrollView(
+    final scrollView = CustomScrollView(
       slivers: [
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
@@ -274,21 +277,7 @@ class ExploreSuggestionsList extends StatelessWidget {
                     ),
                   )
                 else
-                  SizedBox(
-                    height: 200,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      clipBehavior: Clip.none,
-                      padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-                      itemCount: newPlaces.length,
-                      separatorBuilder: (_, _) =>
-                          SizedBox(width: tokens.spaceMd),
-                      itemBuilder: (context, index) => SizedBox(
-                        width: 260,
-                        child: PlaceCard(place: newPlaces[index]),
-                      ),
-                    ),
-                  ),
+                  _HorizontalPlaceCarousel(places: newPlaces),
               ],
             ),
           ),
@@ -360,28 +349,42 @@ class ExploreSuggestionsList extends StatelessWidget {
                       ),
                     )
                   else
-                    SizedBox(
-                      height: 200,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        clipBehavior: Clip.none,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: tokens.spaceLg,
-                        ),
-                        itemCount: bookmarks.length,
-                        separatorBuilder: (_, _) =>
-                            SizedBox(width: tokens.spaceMd),
-                        itemBuilder: (context, index) => SizedBox(
-                          width: 260,
-                          child: PlaceCard(place: bookmarks[index]),
-                        ),
-                      ),
-                    ),
+                    _HorizontalPlaceCarousel(places: bookmarks),
                 ],
               ),
             ),
           ),
       ],
+    );
+    if (onRefresh == null) return scrollView;
+    return DesignRefreshIndicator(onRefresh: onRefresh!, child: scrollView);
+  }
+}
+
+/// Horizontal scrolling place row that adapts height cleanly to text scaling.
+class _HorizontalPlaceCarousel extends StatelessWidget {
+  final List<ExplorePlace> places;
+
+  const _HorizontalPlaceCarousel({required this.places});
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, place) in places.indexed) ...[
+              if (index > 0) SizedBox(width: tokens.spaceMd),
+              SizedBox(width: 260, child: PlaceCard(place: place)),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
