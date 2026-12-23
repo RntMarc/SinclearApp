@@ -131,7 +131,7 @@ class ExploreSuggestionsList extends StatelessWidget {
   final VoidCallback onRetryBookmarks;
   final Future<void> Function()? onRefresh;
 
-  /// Optional catalog entry shown above the random suggestions.
+  /// Optional catalog entry shown at the bottom of the list.
   final String? catalogLabel;
   final VoidCallback? onOpenCatalog;
 
@@ -189,28 +189,10 @@ class ExploreSuggestionsList extends StatelessWidget {
 
     final scrollView = CustomScrollView(
       slivers: [
-        if (onOpenCatalog != null && catalogLabel != null)
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              tokens.spaceLg,
-              tokens.spaceSm,
-              tokens.spaceLg,
-              tokens.spaceLg,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: DesignButton(
-                variant: DesignButtonVariant.outlined,
-                icon: Icons.grid_view_rounded,
-                label: catalogLabel!,
-                fullWidth: true,
-                onPressed: onOpenCatalog,
-              ),
-            ),
-          ),
         SliverPadding(
           padding: EdgeInsets.fromLTRB(
             tokens.spaceLg,
-            onOpenCatalog == null ? tokens.spaceSm : 0,
+            tokens.spaceSm,
             tokens.spaceLg,
             0,
           ),
@@ -380,6 +362,24 @@ class ExploreSuggestionsList extends StatelessWidget {
                   else
                     _HorizontalPlaceCarousel(places: bookmarks),
                 ],
+              ),
+            ),
+          ),
+        if (onOpenCatalog != null && catalogLabel != null)
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              tokens.spaceLg,
+              0,
+              tokens.spaceLg,
+              tokens.spaceXl,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: DesignButton(
+                variant: DesignButtonVariant.outlined,
+                icon: Icons.grid_view_rounded,
+                label: catalogLabel!,
+                fullWidth: true,
+                onPressed: onOpenCatalog,
               ),
             ),
           ),
