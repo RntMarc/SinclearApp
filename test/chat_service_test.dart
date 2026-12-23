@@ -980,6 +980,24 @@ void main() {
     expect(service.lastSeenAt('u3'), isNotNull);
   });
 
+  test('fetchUserPresence übernimmt lastSeen aus der API', () async {
+    api.responses.add({
+      'data': {
+        'online': false,
+        'lastJoin': null,
+        'lastLeave': null,
+        'lastSeen': '2026-12-23T16:30:00Z',
+      },
+    });
+
+    await service.fetchUserPresence('u2');
+    expect(api.calledPaths, ['/chat/presence/u2']);
+    expect(
+      service.lastSeenAt('u2'),
+      DateTime.utc(2026, 12, 23, 16, 30),
+    );
+  });
+
   test(
     'presence markiert reine Minecraft-Clients als online in Minecraft',
     () async {

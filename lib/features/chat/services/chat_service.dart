@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:logging/logging.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/date_utils.dart';
 import '../../auth/services/auth_service.dart';
 import '../../notifications/services/notification_service.dart';
 import '../models/chat_models.dart';
@@ -641,6 +642,29 @@ class ChatService extends ChangeNotifier with WidgetsBindingObserver {
     );
     _upsertConversation(conversation);
     return conversation;
+  }
+
+  /// Lädt den letzten bekannten Online-/Aktivitätszeitpunkt für [userId]
+  /// (`GET /chat/presence/{userId}`) als Fallback für „zuletzt online".
+  Future<void> fetchUserPresence(String userId) async {
+    try {
+      final response = await _api.get(
+        '/chat/presence/$userId',
+        token: await _token(),
+      );
+      final data = response['data'];
+      if (data is! Map<String, dynamic>) return;
+      final lastSeenRaw = data['lastSeen'];
+      if (lastSeenRaw is! String || lastSeenRaw.isEmpty) return;
+      final parsed = parseApiInstant(lastSeenRaw);
+      final existing = _lastSeenAt[userId];
+      if (existing == null || parsed.isAfter(existing)) {
+        _lastSeenAt[userId] = parsed;
+        notifyListeners();
+      }
+    } catch (e, st) {
+      _log.warning('fetchUserPresence($userId) failed', e, st);
+    }
   }
 
   /// Konversations-Details (`GET /chat/conversations/{id}`).

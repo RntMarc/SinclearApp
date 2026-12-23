@@ -169,6 +169,10 @@ class _ConversationBodyState extends State<ConversationBody> {
         _conversation = conversation;
         _loading = false;
       });
+      final otherId = conversation.otherUser?.id;
+      if (conversation.type != 'group' && otherId != null) {
+        unawaited(scope.chat.fetchUserPresence(otherId));
+      }
       await _markRead();
       final storyId = widget.initialReplyStoryId;
       if (storyId != null && storyId.isNotEmpty) {
