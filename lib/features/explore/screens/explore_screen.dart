@@ -5,10 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/services/location_service.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
-import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_fab.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
@@ -16,6 +16,49 @@ import '../models/explore_models.dart';
 import '../widgets/explore_map.dart';
 import '../widgets/explore_search_overlay.dart';
 import '../widgets/explore_widgets.dart';
+
+typedef _SearchParams = ({
+  String mode,
+  String query,
+  String? category,
+  double radius,
+});
+
+/// Holds independent state for one category tab (gastronomy or leisure).
+class _CategoryTabState {
+  final String category;
+  final String label;
+  final String catalogRoute;
+  final ScrollController searchScrollController = ScrollController();
+
+  bool initialized = false;
+  List<ExplorePlace> suggestions = [];
+  List<ExplorePlace> newPlaces = [];
+  List<ExplorePlace> bookmarks = [];
+  List<ExplorePlace> mapPlaces = [];
+
+  bool loading = true;
+  bool loadingNew = true;
+  bool loadingBookmarks = true;
+  bool bookmarksError = false;
+  String? error;
+  String? newPlacesError;
+
+  List<ExplorePlace>? searchResults;
+  PaginationMeta? searchMeta;
+  bool loadingMoreSearch = false;
+  _SearchParams? lastSearch;
+
+  _CategoryTabState({
+    required this.category,
+    required this.label,
+    required this.catalogRoute,
+  });
+
+  void dispose() {
+    searchScrollController.dispose();
+  }
+}
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -25,161 +68,214 @@ class ExploreScreen extends StatefulWidget {
 }
 
 class _ExploreScreenState extends State<ExploreScreen> {
-  List<ExplorePlace> _suggestions = [];
-  List<ExplorePlace> _newPlaces = [];
-  List<ExplorePlace> _bookmarks = [];
-  List<ExplorePlace> _mapPlaces = [];
-  bool _loading = true;
-  bool _loadingNew = true;
-  bool _loadingBookmarks = true;
-  bool _bookmarksError = false;
-  final ValueNotifier<bool> _showMap = ValueNotifier(false);
-  String? _error;
-  String? _newPlacesError;
-  bool _hasLoaded = false;
+  static const _tabs = <DesignTabBarItem>[
+    DesignTabBarItem(icon: Icons.restaurant_rounded, label: 'Gastronomie'),
+    DesignTabBarItem(icon: Icons.park_rounded, label: 'Freizeit'),
+  ];
 
-  List<ExplorePlace>? _searchResults;
-  PaginationMeta? _searchMeta;
-  bool _loadingMoreSearch = false;
-  final _searchScrollController = ScrollController();
-  ({String mode, String query, String? category, double radius})? _lastSearch;
+  late final List<_CategoryTabState> _tabStates;
+  int _activeIndex = 0;
+  final ValueNotifier<bool> _showMap = ValueNotifier(false);
+  bool _hasLoadedInitial = false;
+
+  _CategoryTabState get _activeState => _tabStates[_activeIndex];
 
   @override
   void initState() {
     super.initState();
-    _searchScrollController.addListener(_onSearchScroll);
+    _tabStates = [
+      _CategoryTabState(
+        category: 'gastronomy',
+        label: 'Gastronomie',
+        catalogRoute: '/entdecken/gastronomie',
+      ),
+      _CategoryTabState(
+        category: 'leisure',
+        label: 'Freizeit',
+        catalogRoute: '/entdecken/freizeit',
+      ),
+    ];
+    for (final tab in _tabStates) {
+      tab.searchScrollController.addListener(() => _onSearchScroll(tab));
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_hasLoaded) {
-      _hasLoaded = true;
-      _loadSuggestions();
-      _loadNewPlaces();
-      _loadBookmarks();
-      _loadMapPlaces();
+    if (!_hasLoadedInitial) {
+      _hasLoadedInitial = true;
+      _ensureTabLoaded(_tabStates[0]);
     }
   }
 
   @override
   void dispose() {
     _showMap.dispose();
-    _searchScrollController.removeListener(_onSearchScroll);
-    _searchScrollController.dispose();
+    for (final tab in _tabStates) {
+      tab.dispose();
+    }
     super.dispose();
   }
 
-  void _onSearchScroll() {
-    if (_searchScrollController.position.pixels >=
-            _searchScrollController.position.maxScrollExtent - 200 &&
-        !_loadingMoreSearch &&
-        _searchMeta?.hasMore == true) {
-      _loadMoreSearch();
+  void _ensureTabLoaded(_CategoryTabState tab) {
+    if (tab.initialized) return;
+    tab.initialized = true;
+    _loadTabAll(tab);
+  }
+
+  Future<void> _loadTabAll(_CategoryTabState tab) async {
+    await Future.wait([
+      _loadSuggestions(tab),
+      _loadNewPlaces(tab),
+      _loadBookmarks(tab),
+      _loadMapPlaces(tab),
+    ]);
+  }
+
+  void _onTabChanged(int index) {
+    if (index == _activeIndex) return;
+    setState(() => _activeIndex = index);
+    _ensureTabLoaded(_tabStates[index]);
+  }
+
+  void _onSearchScroll(_CategoryTabState tab) {
+    final controller = tab.searchScrollController;
+    if (!controller.hasClients) return;
+    if (controller.position.pixels >=
+            controller.position.maxScrollExtent - 200 &&
+        !tab.loadingMoreSearch &&
+        tab.searchMeta?.hasMore == true) {
+      _loadMoreSearch(tab);
     }
   }
 
-  Future<void> _loadSuggestions() async {
-    setState(() => _loading = true);
+  Future<void> _loadSuggestions(_CategoryTabState tab) async {
+    setState(() => tab.loading = true);
     try {
       final explore = AppScope.of(context).explore;
-      final response = await explore.random(limit: 3);
+      final response = await explore.random(category: tab.category, limit: 3);
       if (!mounted) return;
       setState(() {
-        _suggestions = response.data;
-        _loading = false;
-        _error = null;
+        tab.suggestions = response.data;
+        tab.loading = false;
+        tab.error = null;
       });
     } catch (e, st) {
-      developer.log('Failed to load suggestions', error: e, stackTrace: st);
+      developer.log(
+        'Failed to load suggestions for ${tab.category}',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       setState(() {
-        _loading = false;
-        _error = 'Vorschläge konnten nicht geladen werden.';
+        tab.loading = false;
+        tab.error = 'Vorschläge konnten nicht geladen werden.';
       });
     }
   }
 
-  Future<void> _loadNewPlaces() async {
-    setState(() => _loadingNew = true);
+  Future<void> _loadNewPlaces(_CategoryTabState tab) async {
+    setState(() => tab.loadingNew = true);
     try {
       final explore = AppScope.of(context).explore;
-      final response = await explore.list(sort: 'created_desc', limit: 10);
+      final response = await explore.list(
+        category: tab.category,
+        sort: 'created_desc',
+        limit: 10,
+      );
       if (!mounted) return;
       setState(() {
-        _newPlaces = response.data;
-        _loadingNew = false;
-        _newPlacesError = null;
+        tab.newPlaces = response.data;
+        tab.loadingNew = false;
+        tab.newPlacesError = null;
       });
     } catch (e, st) {
-      developer.log('Failed to load new places', error: e, stackTrace: st);
+      developer.log(
+        'Failed to load new places for ${tab.category}',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       setState(() {
-        _loadingNew = false;
-        _newPlacesError = 'Neue Orte konnten nicht geladen werden.';
+        tab.loadingNew = false;
+        tab.newPlacesError = 'Neue Orte konnten nicht geladen werden.';
       });
     }
   }
 
-  Future<void> _loadMapPlaces() async {
+  Future<void> _loadMapPlaces(_CategoryTabState tab) async {
     try {
       final explore = AppScope.of(context).explore;
-      final response = await explore.list(limit: 100);
+      final response = await explore.list(category: tab.category, limit: 100);
       if (!mounted) return;
-      setState(() => _mapPlaces = response.data);
+      setState(() => tab.mapPlaces = response.data);
     } catch (e, st) {
-      developer.log('Failed to load map places', error: e, stackTrace: st);
+      developer.log(
+        'Failed to load map places for ${tab.category}',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 
-  Future<void> _loadBookmarks() async {
+  Future<void> _loadBookmarks(_CategoryTabState tab) async {
     if (!AppScope.of(context).auth.isLoggedIn) {
       setState(() {
-        _loadingBookmarks = false;
-        _bookmarksError = false;
+        tab.loadingBookmarks = false;
+        tab.bookmarksError = false;
       });
       return;
     }
     setState(() {
-      _loadingBookmarks = true;
-      _bookmarksError = false;
+      tab.loadingBookmarks = true;
+      tab.bookmarksError = false;
     });
     try {
       final explore = AppScope.of(context).explore;
-      final response = await explore.getBookmarks(limit: 20);
+      final response = await explore.getBookmarks(
+        category: tab.category,
+        limit: 20,
+      );
       if (!mounted) return;
       setState(() {
-        _bookmarks = response.data;
-        _loadingBookmarks = false;
+        tab.bookmarks = response.data;
+        tab.loadingBookmarks = false;
       });
     } catch (e, st) {
-      developer.log('Failed to load bookmarks', error: e, stackTrace: st);
+      developer.log(
+        'Failed to load bookmarks for ${tab.category}',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       setState(() {
-        _loadingBookmarks = false;
-        _bookmarksError = true;
+        tab.loadingBookmarks = false;
+        tab.bookmarksError = true;
       });
     }
   }
 
   Future<void> _searchByLocation() async {
+    final tab = _activeState;
     try {
       final position = await LocationService.determinePosition();
       if (!mounted) return;
       final explore = AppScope.of(context).explore;
       final response = await explore.search(
+        category: tab.category,
         lat: position.latitude,
         lon: position.longitude,
         radius: 5000,
       );
       if (!mounted) return;
       setState(() {
-        _searchResults = response.data;
-        _searchMeta = response.meta;
-        _lastSearch = (
+        tab.searchResults = response.data;
+        tab.searchMeta = response.meta;
+        tab.lastSearch = (
           mode: 'geolocation',
           query: '',
-          category: null,
+          category: tab.category,
           radius: 5000,
         );
       });
@@ -212,31 +308,27 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   Future<void> _openSearch() async {
-    final result = await showExploreSearchSheet(context);
+    final tab = _activeState;
+    final result = await showExploreSearchSheet(
+      context,
+      initialCategory: tab.category,
+      lockCategory: true,
+    );
 
     if (result != null && mounted) {
       setState(() {
-        _searchResults = result.data;
-        _searchMeta = result.meta;
+        tab.searchResults = result.data;
+        tab.searchMeta = result.meta;
       });
     }
   }
 
-  Future<void> _refreshAll() async {
-    await Future.wait([
-      _loadSuggestions(),
-      _loadNewPlaces(),
-      _loadBookmarks(),
-      _loadMapPlaces(),
-    ]);
-  }
-
-  void _clearSearch() {
+  void _clearSearch(_CategoryTabState tab) {
     setState(() {
-      _searchResults = null;
-      _searchMeta = null;
-      _loadingMoreSearch = false;
-      _lastSearch = null;
+      tab.searchResults = null;
+      tab.searchMeta = null;
+      tab.loadingMoreSearch = false;
+      tab.lastSearch = null;
     });
   }
 
@@ -251,37 +343,37 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Future<void> _loadMoreSearch() async {
-    if (_loadingMoreSearch ||
-        _searchMeta == null ||
-        !_searchMeta!.hasMore ||
-        _lastSearch == null) {
+  Future<void> _loadMoreSearch(_CategoryTabState tab) async {
+    if (tab.loadingMoreSearch ||
+        tab.searchMeta == null ||
+        !tab.searchMeta!.hasMore ||
+        tab.lastSearch == null) {
       return;
     }
 
-    setState(() => _loadingMoreSearch = true);
+    setState(() => tab.loadingMoreSearch = true);
     try {
       final explore = AppScope.of(context).explore;
-      final params = _lastSearch!;
+      final params = tab.lastSearch!;
       final response = params.mode == 'name'
           ? await explore.search(
               q: params.query,
               category: params.category,
-              page: _searchMeta!.page + 1,
+              page: tab.searchMeta!.page + 1,
               limit: 20,
             )
           : await explore.search(
               location: params.query,
               radius: params.radius.round(),
               category: params.category,
-              page: _searchMeta!.page + 1,
+              page: tab.searchMeta!.page + 1,
               limit: 20,
             );
       if (!mounted) return;
       setState(() {
-        _searchResults!.addAll(response.data);
-        _searchMeta = response.meta;
-        _loadingMoreSearch = false;
+        tab.searchResults?.addAll(response.data);
+        tab.searchMeta = response.meta;
+        tab.loadingMoreSearch = false;
       });
     } catch (e, st) {
       developer.log(
@@ -290,8 +382,50 @@ class _ExploreScreenState extends State<ExploreScreen> {
         stackTrace: st,
       );
       if (!mounted) return;
-      setState(() => _loadingMoreSearch = false);
+      setState(() => tab.loadingMoreSearch = false);
     }
+  }
+
+  Widget _buildTabContent(
+    _CategoryTabState tab,
+    bool showMap,
+    int crossAxisCount,
+    bool guest,
+  ) {
+    if (tab.searchResults != null && tab.searchResults!.isNotEmpty) {
+      return ExploreSearchResults(
+        results: tab.searchResults!,
+        crossAxisCount: crossAxisCount,
+        loadingMore: tab.loadingMoreSearch,
+        scrollController: tab.searchScrollController,
+        onClear: () => _clearSearch(tab),
+      );
+    }
+    if (tab.searchResults != null) {
+      return ExploreSearchEmpty(onBack: () => _clearSearch(tab));
+    }
+    if (showMap) {
+      return ExploreMap(places: tab.mapPlaces, zoom: 6);
+    }
+    return ExploreSuggestionsList(
+      loading: tab.loading,
+      suggestions: tab.suggestions,
+      crossAxisCount: crossAxisCount,
+      error: tab.error,
+      loadingNew: tab.loadingNew,
+      newPlaces: tab.newPlaces,
+      newPlacesError: tab.newPlacesError,
+      onRetryNew: () => _loadNewPlaces(tab),
+      showBookmarks: !guest,
+      loadingBookmarks: tab.loadingBookmarks,
+      bookmarksError: tab.bookmarksError,
+      bookmarks: tab.bookmarks,
+      onRetry: () => _loadSuggestions(tab),
+      onRetryBookmarks: () => _loadBookmarks(tab),
+      onRefresh: () => _loadTabAll(tab),
+      catalogLabel: 'Alle ${tab.label}-Orte anzeigen',
+      onOpenCatalog: () => context.push(tab.catalogRoute),
+    );
   }
 
   @override
@@ -312,136 +446,80 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   tokens.spaceLg,
                   tokens.spaceLg,
                   tokens.spaceLg,
-                  tokens.spaceSm,
+                  0,
                 ),
-                child: Column(
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DesignCard(
-                            onTap: _openSearch,
-                            padding: EdgeInsets.symmetric(
-                              horizontal: tokens.spaceLg,
-                              vertical: tokens.spaceMd,
-                            ),
-                            margin: EdgeInsets.zero,
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.search_rounded,
-                                  color: tokens.textLow,
-                                ),
-                                SizedBox(width: tokens.spaceMd),
-                                Flexible(
-                                  child: DesignText(
-                                    'Orte, Städte, Kategorien…',
-                                    style: DesignTextStyle.body,
-                                    color: tokens.textLow,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                    Expanded(
+                      child: DesignCard(
+                        onTap: _openSearch,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: tokens.spaceLg,
+                          vertical: tokens.spaceMd,
                         ),
-                        SizedBox(width: tokens.spaceSm),
-                        DesignIconButton(
-                          icon: Icons.my_location_rounded,
-                          tinted: true,
-                          semanticLabel: 'Standortsuche',
-                          onPressed: _searchByLocation,
-                        ),
-                        if (!guest) ...[
-                          SizedBox(width: tokens.spaceSm),
-                          DesignIconButton(
-                            icon: Icons.bookmark_rounded,
-                            tinted: true,
-                            semanticLabel: 'Sammlung öffnen',
-                            onPressed: () =>
-                                context.push('/entdecken/sammlung'),
-                          ),
-                        ],
-                      ],
-                    ),
-                    SizedBox(height: tokens.spaceMd),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DesignButton(
-                            variant: DesignButtonVariant.outlined,
-                            icon: Icons.restaurant_rounded,
-                            label: 'Gastronomie',
-                            onPressed: () =>
-                                context.go('/entdecken/gastronomie'),
-                          ),
-                        ),
-                        SizedBox(width: tokens.spaceMd),
-                        Expanded(
-                          child: DesignButton(
-                            variant: DesignButtonVariant.outlined,
-                            icon: Icons.park_rounded,
-                            label: 'Freizeit',
-                            onPressed: () => context.go('/entdecken/freizeit'),
-                          ),
-                        ),
-                        SizedBox(width: tokens.spaceSm),
-                        ValueListenableBuilder<bool>(
-                          valueListenable: _showMap,
-                          builder: (context, showMap, child) =>
-                              DesignIconButton(
-                                icon: showMap
-                                    ? Icons.list_rounded
-                                    : Icons.map_rounded,
-                                semanticLabel: showMap
-                                    ? 'Listenansicht'
-                                    : 'Kartenansicht',
-                                onPressed: () =>
-                                    _showMap.value = !_showMap.value,
+                        margin: EdgeInsets.zero,
+                        child: Row(
+                          children: [
+                            Icon(Icons.search_rounded, color: tokens.textLow),
+                            SizedBox(width: tokens.spaceMd),
+                            Flexible(
+                              child: DesignText(
+                                '${_activeState.label} durchsuchen…',
+                                style: DesignTextStyle.body,
+                                color: tokens.textLow,
+                                overflow: TextOverflow.ellipsis,
                               ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
+                    ),
+                    SizedBox(width: tokens.spaceSm),
+                    DesignIconButton(
+                      icon: Icons.my_location_rounded,
+                      tinted: true,
+                      semanticLabel: 'Standortsuche',
+                      onPressed: _searchByLocation,
+                    ),
+                    if (!guest) ...[
+                      SizedBox(width: tokens.spaceSm),
+                      DesignIconButton(
+                        icon: Icons.bookmark_rounded,
+                        tinted: true,
+                        semanticLabel: 'Sammlung öffnen',
+                        onPressed: () => context.push('/entdecken/sammlung'),
+                      ),
+                    ],
+                    SizedBox(width: tokens.spaceSm),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: _showMap,
+                      builder: (context, showMap, child) => DesignIconButton(
+                        icon: showMap ? Icons.list_rounded : Icons.map_rounded,
+                        tinted: true,
+                        semanticLabel: showMap
+                            ? 'Listenansicht'
+                            : 'Kartenansicht',
+                        onPressed: () => _showMap.value = !_showMap.value,
+                      ),
                     ),
                   ],
                 ),
               ),
+              DesignTabBar(
+                items: _tabs,
+                index: _activeIndex,
+                onChanged: _onTabChanged,
+              ),
               Expanded(
                 child: ValueListenableBuilder<bool>(
                   valueListenable: _showMap,
-                  builder: (context, showMap, child) {
-                    if (_searchResults != null && _searchResults!.isNotEmpty) {
-                      return ExploreSearchResults(
-                        results: _searchResults!,
-                        crossAxisCount: crossAxisCount,
-                        loadingMore: _loadingMoreSearch,
-                        scrollController: _searchScrollController,
-                        onClear: _clearSearch,
-                      );
-                    }
-                    if (_searchResults != null) {
-                      return ExploreSearchEmpty(onBack: _clearSearch);
-                    }
-                    if (showMap) {
-                      return ExploreMap(places: _mapPlaces, zoom: 6);
-                    }
-                    return ExploreSuggestionsList(
-                      loading: _loading,
-                      suggestions: _suggestions,
-                      crossAxisCount: crossAxisCount,
-                      error: _error,
-                      loadingNew: _loadingNew,
-                      newPlaces: _newPlaces,
-                      newPlacesError: _newPlacesError,
-                      onRetryNew: _loadNewPlaces,
-                      showBookmarks: !guest,
-                      loadingBookmarks: _loadingBookmarks,
-                      bookmarksError: _bookmarksError,
-                      bookmarks: _bookmarks,
-                      onRetry: _loadSuggestions,
-                      onRetryBookmarks: _loadBookmarks,
-                      onRefresh: _refreshAll,
-                    );
-                  },
+                  builder: (context, showMap, child) => IndexedStack(
+                    index: _activeIndex,
+                    children: [
+                      for (final tab in _tabStates)
+                        _buildTabContent(tab, showMap, crossAxisCount, guest),
+                    ],
+                  ),
                 ),
               ),
             ],

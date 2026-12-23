@@ -75,6 +75,7 @@ class ExploreService {
   }
 
   Future<ExploreListResponse> getBookmarks({
+    String? category,
     int page = 1,
     int limit = 20,
   }) async {
@@ -82,6 +83,7 @@ class ExploreService {
       'page': page.toString(),
       'limit': limit.toString(),
     };
+    if (category != null) params['category'] = category;
     final data = await _api.get(
       '/explore/bookmarks',
       queryParams: params,

@@ -16,17 +16,29 @@ import '../models/explore_models.dart';
 Future<ExploreListResponse?> showExploreSearchSheet(
   BuildContext context, {
   String? initialCategory,
+  bool lockCategory = false,
 }) {
   return showDesignSheet<ExploreListResponse>(
     context: context,
-    child: ExploreSearchOverlay(initialCategory: initialCategory),
+    child: ExploreSearchOverlay(
+      initialCategory: initialCategory,
+      lockCategory: lockCategory,
+    ),
   );
 }
 
 class ExploreSearchOverlay extends StatefulWidget {
   final String? initialCategory;
 
-  const ExploreSearchOverlay({super.key, this.initialCategory});
+  /// When true, the search is locked to [initialCategory] and category chips
+  /// are hidden so the caller's tab separation remains strict.
+  final bool lockCategory;
+
+  const ExploreSearchOverlay({
+    super.key,
+    this.initialCategory,
+    this.lockCategory = false,
+  });
 
   @override
   State<ExploreSearchOverlay> createState() => _ExploreSearchOverlayState();
@@ -90,9 +102,19 @@ class _ExploreSearchOverlayState extends State<ExploreSearchOverlay> {
     }
   }
 
+  String _categoryLabel(String? category) => switch (category) {
+    'gastronomy' => 'Gastronomie',
+    'leisure' => 'Freizeit',
+    _ => 'Alle',
+  };
+
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
+    final isLocked = widget.lockCategory && widget.initialCategory != null;
+    final sheetTitle = isLocked
+        ? '${_categoryLabel(widget.initialCategory)} durchsuchen'
+        : 'Suchen';
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
@@ -103,7 +125,7 @@ class _ExploreSearchOverlayState extends State<ExploreSearchOverlay> {
             children: [
               Expanded(
                 child: DesignText(
-                  'Suchen',
+                  sheetTitle,
                   style: DesignTextStyle.subtitle,
                   color: tokens.textHigh,
                 ),
@@ -158,34 +180,36 @@ class _ExploreSearchOverlayState extends State<ExploreSearchOverlay> {
               ),
             ],
           ),
-          SizedBox(height: tokens.spaceLg),
-          DesignText(
-            'Kategorie',
-            style: DesignTextStyle.subtitle,
-            color: tokens.textLow,
-          ),
-          SizedBox(height: tokens.spaceSm),
-          Wrap(
-            spacing: tokens.spaceSm,
-            runSpacing: tokens.spaceXs,
-            children: [
-              DesignChip(
-                label: 'Alle',
-                selected: _selectedCategory == null,
-                onTap: () => setState(() => _selectedCategory = null),
-              ),
-              DesignChip(
-                label: 'Gastronomie',
-                selected: _selectedCategory == 'gastronomy',
-                onTap: () => setState(() => _selectedCategory = 'gastronomy'),
-              ),
-              DesignChip(
-                label: 'Freizeit',
-                selected: _selectedCategory == 'leisure',
-                onTap: () => setState(() => _selectedCategory = 'leisure'),
-              ),
-            ],
-          ),
+          if (!isLocked) ...[
+            SizedBox(height: tokens.spaceLg),
+            DesignText(
+              'Kategorie',
+              style: DesignTextStyle.subtitle,
+              color: tokens.textLow,
+            ),
+            SizedBox(height: tokens.spaceSm),
+            Wrap(
+              spacing: tokens.spaceSm,
+              runSpacing: tokens.spaceXs,
+              children: [
+                DesignChip(
+                  label: 'Alle',
+                  selected: _selectedCategory == null,
+                  onTap: () => setState(() => _selectedCategory = null),
+                ),
+                DesignChip(
+                  label: 'Gastronomie',
+                  selected: _selectedCategory == 'gastronomy',
+                  onTap: () => setState(() => _selectedCategory = 'gastronomy'),
+                ),
+                DesignChip(
+                  label: 'Freizeit',
+                  selected: _selectedCategory == 'leisure',
+                  onTap: () => setState(() => _selectedCategory = 'leisure'),
+                ),
+              ],
+            ),
+          ],
           if (_searchMode == 'location') ...[
             SizedBox(height: tokens.spaceLg),
             DesignSlider(
