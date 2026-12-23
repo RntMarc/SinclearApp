@@ -92,6 +92,8 @@ import '../features/games/screens/siege_screen.dart';
 import '../features/games/screens/game_compare_screen.dart';
 import '../features/games/screens/minecraft_screen.dart';
 import '../features/games/screens/manage_games_screen.dart';
+import '../features/arcade/models/arcade_models.dart';
+import '../features/arcade/screens/arcade_leaderboard_screen.dart';
 import '../features/arcade/screens/arcade_screen.dart';
 
 GoRouter createRouter(AuthService auth, {String? initialLocation}) {
@@ -457,6 +459,17 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
           GoRoute(
             path: '/arcade',
             builder: (context, state) => const ArcadeScreen(),
+            routes: [
+              GoRoute(
+                path: ':slug',
+                builder: (context, state) => ArcadeLeaderboardScreen(
+                  slug: state.pathParameters['slug']!,
+                  initialGame: state.extra is ArcadeGame
+                      ? state.extra as ArcadeGame
+                      : null,
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: '/kontakte',

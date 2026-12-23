@@ -30,6 +30,45 @@ class ArcadeService {
         .toList();
   }
 
+  /// Detail eines aktiven Spiels.
+  Future<ArcadeGame> getGame(String slug) async {
+    final data = await _api.get('/arcade/games/$slug', token: await _token());
+    final raw = data['data'];
+    if (raw is! Map<String, dynamic>) {
+      throw const FormatException('Ungültige Spielantwort');
+    }
+    return ArcadeGame.fromJson(raw);
+  }
+
+  /// Paginiertes Leaderboard (Bestwert je Spieler inkl. eigenem Eintrag).
+  Future<ArcadeLeaderboard> getLeaderboard(
+    String slug, {
+    int page = 1,
+    int limit = 20,
+  }) async {
+    final data = await _api.get(
+      '/arcade/games/$slug/leaderboard',
+      queryParams: <String, String>{'page': '$page', 'limit': '$limit'},
+      token: await _token(),
+    );
+    return ArcadeLeaderboard.fromJson(data);
+  }
+
+  /// Paginierte Score-Historie eines Spielers für ein Spiel.
+  Future<ArcadeScoreHistory> getScoreHistory(
+    String slug,
+    String userId, {
+    int page = 1,
+    int limit = 20,
+  }) async {
+    final data = await _api.get(
+      '/arcade/games/$slug/scores/$userId',
+      queryParams: <String, String>{'page': '$page', 'limit': '$limit'},
+      token: await _token(),
+    );
+    return ArcadeScoreHistory.fromJson(data);
+  }
+
   /// Stellt ein Session-Token aus und liefert die spielbare Session.
   Future<ArcadeSession> startSession(String slug) async {
     final data = await _api.post(

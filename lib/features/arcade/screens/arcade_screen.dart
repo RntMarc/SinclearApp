@@ -1,18 +1,21 @@
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
-import '../../../design/widgets/composite/design_refresh_indicator.dart';
-import '../../../design/widgets/composite/design_toast.dart';
-import '../../../design/widgets/primitives/design_spinner.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../models/arcade_models.dart';
 
 /// Window target for opening an arcade game on the current platform.
@@ -28,6 +31,41 @@ import '../models/arcade_models.dart';
 @visibleForTesting
 String? arcadeWindowName({required bool isWeb}) => isWeb ? '_self' : null;
 
+/// Stellt ein kurzlebiges Session-Token für [slug] aus und öffnet das Spiel.
+Future<void> launchArcadeGame(BuildContext context, String slug) async {
+  void showError() {
+    if (!context.mounted) return;
+    showDesignToast(context, 'Spiel konnte nicht gestartet werden.');
+  }
+
+  try {
+    final session = await AppScope.of(context).arcade.startSession(slug);
+    final uri = Uri.tryParse(session.playUrl);
+    if (uri == null || uri.host.isEmpty) {
+      showError();
+      return;
+    }
+    final launched = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+      webOnlyWindowName: arcadeWindowName(isWeb: kIsWeb),
+    );
+    // url_launcher_web always reports success because it opens with
+    // `noopener`, so only native launch results are meaningful.
+    if (!kIsWeb && !launched) {
+      showError();
+    }
+  } catch (e, st) {
+    developer.log(
+      'Failed to start arcade game',
+      error: e,
+      stackTrace: st,
+      name: 'arcade',
+    );
+    showError();
+  }
+}
+
 /// Übersicht der selbst gehosteten Arcade-Browser-Spiele.
 ///
 /// „Spielen“ stellt über `POST /arcade/games/{slug}/session` ein kurzlebiges
@@ -42,6 +80,8 @@ class ArcadeScreen extends StatefulWidget {
 
 class _ArcadeScreenState extends State<ArcadeScreen> {
   List<ArcadeGame> _games = const <ArcadeGame>[];
+  Map<String, ArcadeLeaderboard> _previews =
+      const <String, ArcadeLeaderboard>{};
   final Set<String> _starting = <String>{};
   bool _loading = true;
   String? _error;
@@ -61,13 +101,15 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
       _loading = true;
       _error = null;
     });
+    final arcade = AppScope.of(context).arcade;
     try {
-      final games = await AppScope.of(context).arcade.listGames();
+      final games = await arcade.listGames();
       if (!mounted) return;
       setState(() {
         _games = games;
         _loading = false;
       });
+      await _loadPreviews(games);
     } catch (e, st) {
       developer.log(
         'Failed to load arcade games',
@@ -83,42 +125,55 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
     }
   }
 
+  Future<void> _loadPreviews(List<ArcadeGame> games) async {
+    if (games.isEmpty) {
+      if (mounted) {
+        setState(() => _previews = const <String, ArcadeLeaderboard>{});
+      }
+      return;
+    }
+    final arcade = AppScope.of(context).arcade;
+    final results = await Future.wait<MapEntry<String, ArcadeLeaderboard>?>(
+      games.map((game) async {
+        try {
+          final board = await arcade.getLeaderboard(
+            game.slug,
+            page: 1,
+            limit: 3,
+          );
+          return MapEntry<String, ArcadeLeaderboard>(game.slug, board);
+        } catch (e, st) {
+          developer.log(
+            'Failed to load arcade leaderboard preview for ${game.slug}',
+            error: e,
+            stackTrace: st,
+            name: 'arcade',
+          );
+          return null;
+        }
+      }),
+    );
+    if (!mounted) return;
+    setState(() {
+      _previews = <String, ArcadeLeaderboard>{
+        for (final entry in results)
+          if (entry != null) entry.key: entry.value,
+      };
+    });
+  }
+
   Future<void> _play(ArcadeGame game) async {
     if (_starting.contains(game.slug)) return;
     setState(() => _starting.add(game.slug));
     try {
-      final session = await AppScope.of(context).arcade.startSession(game.slug);
-      final uri = Uri.tryParse(session.playUrl);
-      if (uri == null || uri.host.isEmpty) {
-        _showError();
-        return;
-      }
-      final launched = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-        webOnlyWindowName: arcadeWindowName(isWeb: kIsWeb),
-      );
-      // url_launcher_web always reports success because it opens with
-      // `noopener`, so only native launch results are meaningful.
-      if (!kIsWeb && !launched) {
-        _showError();
-      }
-    } catch (e, st) {
-      developer.log(
-        'Failed to start arcade game',
-        error: e,
-        stackTrace: st,
-        name: 'arcade',
-      );
-      _showError();
+      await launchArcadeGame(context, game.slug);
     } finally {
       if (mounted) setState(() => _starting.remove(game.slug));
     }
   }
 
-  void _showError() {
-    if (!mounted) return;
-    showDesignToast(context, 'Spiel konnte nicht gestartet werden.');
+  void _openScoreboard(ArcadeGame game) {
+    context.push('/arcade/${game.slug}', extra: game);
   }
 
   @override
@@ -189,8 +244,10 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
               for (final game in _games)
                 _GameCard(
                   game: game,
+                  preview: _previews[game.slug],
                   starting: _starting.contains(game.slug),
                   onPlay: () => _play(game),
+                  onOpenScoreboard: () => _openScoreboard(game),
                 ),
           ],
         ),
@@ -202,13 +259,17 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
 class _GameCard extends StatelessWidget {
   const _GameCard({
     required this.game,
+    required this.preview,
     required this.starting,
     required this.onPlay,
+    required this.onOpenScoreboard,
   });
 
   final ArcadeGame game;
+  final ArcadeLeaderboard? preview;
   final bool starting;
   final VoidCallback onPlay;
+  final VoidCallback onOpenScoreboard;
 
   @override
   Widget build(BuildContext context) {
@@ -216,6 +277,10 @@ class _GameCard extends StatelessWidget {
     final better = game.scoreDirection == ScoreDirection.desc
         ? 'mehr ist besser'
         : 'weniger ist besser';
+    final topEntries = preview?.entries ?? const <ArcadeLeaderboardEntry>[];
+    final me = preview?.me;
+    final showSeparateMe =
+        me != null && !topEntries.any((e) => e.userId == me.userId);
 
     return DesignCard(
       child: Column(
@@ -243,13 +308,96 @@ class _GameCard extends StatelessWidget {
             style: DesignTextStyle.label,
             color: tokens.textLow,
           ),
+          if (topEntries.isNotEmpty) ...<Widget>[
+            SizedBox(height: tokens.spaceMd),
+            const DesignDivider(),
+            SizedBox(height: tokens.spaceSm),
+            for (final entry in topEntries)
+              _PreviewRow(
+                entry: entry,
+                isMe: me != null && entry.userId == me.userId,
+              ),
+            if (showSeparateMe) ...<Widget>[
+              SizedBox(height: tokens.spaceXs),
+              const DesignDivider(),
+              SizedBox(height: tokens.spaceXs),
+              _PreviewRow(entry: me, isMe: true),
+            ],
+          ],
           SizedBox(height: tokens.spaceLg),
-          DesignButton(
-            label: 'Spielen',
-            icon: Icons.play_arrow_rounded,
-            loading: starting,
-            fullWidth: true,
-            onPressed: starting ? null : onPlay,
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: DesignButton(
+                  label: 'Scoreboard',
+                  icon: Icons.leaderboard_rounded,
+                  variant: DesignButtonVariant.outlined,
+                  fullWidth: true,
+                  onPressed: onOpenScoreboard,
+                ),
+              ),
+              SizedBox(width: tokens.spaceSm),
+              Expanded(
+                child: DesignButton(
+                  label: 'Spielen',
+                  icon: Icons.play_arrow_rounded,
+                  loading: starting,
+                  fullWidth: true,
+                  onPressed: starting ? null : onPlay,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PreviewRow extends StatelessWidget {
+  const _PreviewRow({required this.entry, required this.isMe});
+
+  final ArcadeLeaderboardEntry entry;
+  final bool isMe;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final rankColor = switch (entry.rank) {
+      1 => tokens.warning,
+      2 => tokens.secondary,
+      3 => tokens.accentB,
+      _ => tokens.textLow,
+    };
+
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: tokens.spaceXs / 2),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: 24,
+            child: DesignText(
+              '${entry.rank}.',
+              style: DesignTextStyle.label,
+              color: rankColor,
+            ),
+          ),
+          DesignAvatar(imageUrl: entry.image, name: entry.name, size: 22),
+          SizedBox(width: tokens.spaceSm),
+          Expanded(
+            child: DesignText(
+              isMe ? '${entry.name} (Du)' : entry.name,
+              style: DesignTextStyle.label,
+              color: isMe ? tokens.primary : tokens.textHigh,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          SizedBox(width: tokens.spaceSm),
+          DesignText(
+            formatArcadeScore(entry.score),
+            style: DesignTextStyle.label,
+            color: isMe ? tokens.primary : tokens.textHigh,
           ),
         ],
       ),
