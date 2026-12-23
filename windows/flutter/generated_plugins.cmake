@@ -7,6 +7,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   file_selector_windows
   firebase_core
   flutter_timezone
+  gal
   geolocator_windows
   screen_brightness_windows
   screen_retriever_windows

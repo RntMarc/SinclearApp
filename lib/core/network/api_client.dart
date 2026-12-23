@@ -427,6 +427,44 @@ class ApiClient {
     );
   }
 
+  /// Lädt binäre Antwortdaten (z. B. ZIP-Exporte) per GET oder POST.
+  ///
+  /// Bei Fehlerstatus wird eine [ApiException] geworfen (JSON-Fehlerkörper
+  /// wird dabei ausgewertet). Sendet bewusst kein `X-Media-Quality: low`,
+  /// damit Exporte immer Originaldaten erhalten.
+  Future<({Uint8List bytes, Map<String, String> headers})> fetchBytes(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    String? token,
+  }) async {
+    final uri = Uri.parse('$baseUrl$path');
+    final headers = _headers(token: token, lowData: false);
+    final encoded = body != null ? jsonEncode(body) : null;
+    final response = await _send(method, uri, headers: headers, body: encoded);
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return (bytes: response.bodyBytes, headers: response.headers);
+    }
+
+    final decoded = utf8.decode(response.bodyBytes, allowMalformed: true);
+    Map<String, dynamic> errorBody = const {};
+    try {
+      final parsed = jsonDecode(decoded);
+      if (parsed is Map<String, dynamic>) errorBody = parsed;
+    } catch (_) {}
+
+    throw ApiException(
+      errorCode: errorBody['error'] as String? ?? 'unknown_error',
+      message: errorBody['message'] as String?,
+      statusCode: response.statusCode,
+      responseSize: response.bodyBytes.length,
+      responsePreview: decoded.length > 500
+          ? '${decoded.substring(0, 500)}...'
+          : decoded,
+    );
+  }
+
   void dispose() {
     _client.close();
   }

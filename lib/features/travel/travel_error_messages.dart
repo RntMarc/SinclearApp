@@ -18,6 +18,11 @@ String travelErrorMessage(ApiException error) {
     'trip_not_active' =>
       'Die Reise ist noch in Planung und kann erst nach der Aktivierung '
           'bearbeitet werden.',
+    'trip_not_ongoing' =>
+      'Die Story liegt außerhalb des Reisezeitraums (± 1 Tag).',
+    'no_memories_found' => 'Keine passenden Erinnerungen gefunden.',
+    'zip_creation_failed' => 'Die ZIP-Datei konnte nicht erstellt werden.',
+    'invalid_story_ids' => 'Bitte wähle mindestens eine Erinnerung aus.',
     'name_required' => 'Bitte gib einen Namen an.',
     'trip_required' => 'Bitte wähle eine Reise aus.',
     'invalid_role' => 'Die Rolle ist ungültig.',

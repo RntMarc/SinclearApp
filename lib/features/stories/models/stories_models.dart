@@ -64,6 +64,7 @@ class StoryReactionsResponse {
 /// `image` ist Base64 (ggf. mit `data:`-Präfix) und wird vom Client dekodiert.
 class Story {
   final String id;
+  final String? tripId;
   final String image;
   final String? caption;
   final String createdAt;
@@ -72,6 +73,7 @@ class Story {
 
   const Story({
     required this.id,
+    this.tripId,
     required this.image,
     this.caption,
     required this.createdAt,
@@ -82,6 +84,7 @@ class Story {
   factory Story.fromJson(Map<String, dynamic> json) {
     return Story(
       id: json['id'] as String,
+      tripId: json['tripId'] as String?,
       image: json['image'] as String,
       caption: json['caption'] as String?,
       createdAt: json['createdAt'] as String,
@@ -136,12 +139,14 @@ class StoryFeedResponse {
 class StoryCreateRequest {
   final String image;
   final String? caption;
+  final String? tripId;
 
-  const StoryCreateRequest({required this.image, this.caption});
+  const StoryCreateRequest({required this.image, this.caption, this.tripId});
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{'image': image};
     if (caption != null) map['caption'] = caption;
+    if (tripId != null && tripId!.isNotEmpty) map['tripId'] = tripId;
     return map;
   }
 }
@@ -152,6 +157,8 @@ class StoryCreateRequest {
 /// sowie vollständige Author-Daten.
 class StoryDetail {
   final String id;
+  final String? tripId;
+  final String? tripName;
   final String image;
   final String? caption;
   final String createdAt;
@@ -162,6 +169,8 @@ class StoryDetail {
 
   const StoryDetail({
     required this.id,
+    this.tripId,
+    this.tripName,
     required this.image,
     this.caption,
     required this.createdAt,
@@ -178,6 +187,8 @@ class StoryDetail {
         : StoryAuthor(userId: json['userId'] as String? ?? '', displayName: '');
     return StoryDetail(
       id: json['id'] as String,
+      tripId: json['tripId'] as String?,
+      tripName: json['tripName'] as String?,
       image: json['image'] as String,
       caption: json['caption'] as String?,
       createdAt: json['createdAt'] as String,

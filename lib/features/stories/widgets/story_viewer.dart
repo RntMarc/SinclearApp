@@ -13,6 +13,9 @@ import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
+import '../../travel/models/trip_memory_models.dart';
+import '../../travel/travel_error_messages.dart';
+import '../../../core/network/api_client.dart';
 import '../models/stories_models.dart';
 import '../services/stories_service.dart';
 import 'pinch_zoom.dart';
@@ -37,11 +40,24 @@ class StoryViewer extends StatefulWidget {
     required this.onReported,
     this.initialStoryId,
     this.onClose,
+    this.tripIdById,
+    this.createdAtById,
+    this.onMemoryChanged,
     super.key,
   });
 
   final List<StoryItem> items;
   final int initialIndex;
+
+  /// Optionale Zuordnung Story-ID → Reise-ID (für eigene Stories).
+  final Map<String, String?>? tripIdById;
+
+  /// Optionale Zuordnung Story-ID → Erstellungszeitpunkt (UTC-String) für die
+  /// nachträgliche Reise-Zuordnung (`GET /trips/ongoing?at=...`).
+  final Map<String, String>? createdAtById;
+
+  /// Callback nach dem Hinzufügen oder Entfernen einer Reise-Erinnerung.
+  final VoidCallback? onMemoryChanged;
 
   /// Optionale konkrete Story-ID zum direkten Einstieg (z. B. beim Öffnen
   /// eines Story-Zitats aus dem Chat). Überschreibt den Start bei
@@ -77,6 +93,7 @@ class _StoryViewerState extends State<StoryViewer> {
   /// Ob die vertikale Emoji-Auswahl über dem Reaktions-Button offen ist.
   bool _pickerOpen = false;
   bool _reactionBusy = false;
+  final Map<String, String?> _tripIdOverrides = {};
 
   @override
   void initState() {
@@ -202,6 +219,155 @@ class _StoryViewerState extends State<StoryViewer> {
   bool _isDeletable(String storyId) => widget.deletableById[storyId] ?? false;
 
   bool _isReportable(String storyId) => widget.reportableById[storyId] ?? false;
+
+  String? _tripIdFor(String storyId) {
+    if (_tripIdOverrides.containsKey(storyId)) {
+      return _tripIdOverrides[storyId];
+    }
+    return widget.tripIdById?[storyId];
+  }
+
+  Future<void> _manageMemory(String storyId) async {
+    final existingTripId = _tripIdFor(storyId);
+    final tokens = DesignTheme.of(context);
+    final scope = AppScope.of(context);
+
+    if (existingTripId != null && existingTripId.isNotEmpty) {
+      final remove = await showDesignSheet<bool>(
+        context: context,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DesignText(
+              'Aus Reise-Erinnerungen entfernen?',
+              style: DesignTextStyle.subtitle,
+              color: tokens.textHigh,
+            ),
+            SizedBox(height: tokens.spaceSm),
+            DesignText(
+              'Die Story bleibt weiterhin regulär sichtbar, wird aber nicht '
+              'mehr dauerhaft in den Erinnerungen der Reise gespeichert.',
+              style: DesignTextStyle.body,
+              color: tokens.textLow,
+            ),
+            SizedBox(height: tokens.spaceLg),
+            Row(
+              children: [
+                Expanded(
+                  child: DesignButton(
+                    variant: DesignButtonVariant.outlined,
+                    label: 'Abbrechen',
+                    onPressed: () => Navigator.pop(context, false),
+                  ),
+                ),
+                SizedBox(width: tokens.spaceMd),
+                Expanded(
+                  child: DesignButton(
+                    variant: DesignButtonVariant.filled,
+                    label: 'Entfernen',
+                    onPressed: () => Navigator.pop(context, true),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      if (remove != true || !mounted) return;
+      setState(() => _busy = true);
+      try {
+        await widget.service.removeMemoryTrip(storyId);
+        if (!mounted) return;
+        setState(() {
+          _tripIdOverrides[storyId] = null;
+          _busy = false;
+        });
+        widget.onMemoryChanged?.call();
+        showDesignToast(context, 'Aus Erinnerungen entfernt.');
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        setState(() => _busy = false);
+        showDesignToast(context, travelErrorMessage(e));
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _busy = false);
+        showDesignToast(context, 'Konnte nicht entfernt werden.');
+      }
+      return;
+    }
+
+    setState(() => _busy = true);
+    List<OngoingTripSummary> trips;
+    try {
+      trips = await scope.travel.getOngoingTrips(
+        at: widget.createdAtById?[storyId],
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showDesignToast(context, 'Reisen konnten nicht geladen werden.');
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    if (trips.isEmpty) {
+      showDesignToast(
+        context,
+        'Keine passende aktive Reise für diese Story gefunden.',
+      );
+      return;
+    }
+
+    final selectedId = await showDesignSheet<String>(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DesignText(
+            'Als Reise-Erinnerung speichern',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceMd),
+          for (final trip in trips)
+            Padding(
+              padding: EdgeInsets.only(bottom: tokens.spaceXs),
+              child: DesignButton(
+                variant: DesignButtonVariant.outlined,
+                icon: Icons.photo_album_rounded,
+                label: trip.name,
+                fullWidth: true,
+                onPressed: () => Navigator.pop(context, trip.id),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (selectedId == null || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await widget.service.setMemoryTrip(storyId, selectedId);
+      if (!mounted) return;
+      setState(() {
+        _tripIdOverrides[storyId] = selectedId;
+        _busy = false;
+      });
+      widget.onMemoryChanged?.call();
+      showDesignToast(context, 'In Reise-Erinnerungen gespeichert.');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showDesignToast(context, travelErrorMessage(e));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showDesignToast(context, 'Konnte nicht gespeichert werden.');
+    }
+  }
 
   void _showViewers(String storyId) {
     showStoryViewersSheet(context, storyId: storyId, service: widget.service);
@@ -432,6 +598,13 @@ class _StoryViewerState extends State<StoryViewer> {
                     items: widget.items,
                     actions: [
                       if (!_isReportable(storyId)) ...[
+                        _MemoryButton(
+                          saved:
+                              _tripIdFor(storyId) != null &&
+                              _tripIdFor(storyId)!.isNotEmpty,
+                          onTap: _busy ? null : () => _manageMemory(storyId),
+                        ),
+                        const SizedBox(width: 8),
                         _ViewersButton(
                           onTap: _busy ? null : () => _showViewers(storyId),
                         ),
@@ -751,6 +924,44 @@ class _DeleteButton extends StatelessWidget {
                   color: Colors.white,
                   size: 20,
                 ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MemoryButton extends StatelessWidget {
+  const _MemoryButton({required this.saved, required this.onTap});
+
+  final bool saved;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: saved
+          ? 'Aus Reise-Erinnerungen entfernen'
+          : 'Als Reise-Erinnerung speichern',
+      button: true,
+      child: PressScale(
+        onTap: onTap,
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.black.withValues(alpha: 0.55),
+            border: Border.all(
+              color: saved
+                  ? DesignTheme.of(context).accentA
+                  : Colors.white.withValues(alpha: 0.3),
+            ),
+          ),
+          child: Icon(
+            saved ? Icons.photo_album_rounded : Icons.photo_album_outlined,
+            color: saved ? DesignTheme.of(context).accentA : Colors.white,
+            size: 20,
+          ),
         ),
       ),
     );

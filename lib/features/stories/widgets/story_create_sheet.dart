@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -10,7 +11,9 @@ import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
+import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
+import '../../travel/models/trip_memory_models.dart';
 
 /// Öffnet das Erstellungs-Sheet und liefert `true`, wenn eine Story angelegt
 /// wurde (der Aufrufer aktualisiert dann den Feed).
@@ -34,6 +37,35 @@ class _StoryCreateSheetState extends State<_StoryCreateSheet> {
   Uint8List? _imageBytes;
   bool _submitting = false;
   String? _error;
+
+  bool _loadingTrips = false;
+  bool _tripsLoaded = false;
+  List<OngoingTripSummary> _ongoingTrips = const [];
+  String? _selectedTripId;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_tripsLoaded) {
+      _tripsLoaded = true;
+      unawaited(_loadOngoingTrips());
+    }
+  }
+
+  Future<void> _loadOngoingTrips() async {
+    setState(() => _loadingTrips = true);
+    try {
+      final trips = await AppScope.of(context).travel.getOngoingTrips();
+      if (!mounted) return;
+      setState(() {
+        _ongoingTrips = trips;
+        _loadingTrips = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingTrips = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -81,6 +113,7 @@ class _StoryCreateSheetState extends State<_StoryCreateSheet> {
       await AppScope.of(context).stories.create(
         image: base64Encode(image),
         caption: caption.isEmpty ? null : caption,
+        tripId: _selectedTripId,
       );
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -157,6 +190,34 @@ class _StoryCreateSheetState extends State<_StoryCreateSheet> {
           maxLines: 2,
           maxLength: 1000,
         ),
+        if (!_loadingTrips && _ongoingTrips.isNotEmpty) ...[
+          SizedBox(height: tokens.spaceMd),
+          DesignText(
+            'Als Reise-Erinnerung speichern (optional)',
+            style: DesignTextStyle.label,
+            color: tokens.textLow,
+          ),
+          SizedBox(height: tokens.spaceXs),
+          Wrap(
+            spacing: tokens.spaceXs,
+            runSpacing: tokens.spaceXs,
+            children: [
+              for (final trip in _ongoingTrips)
+                DesignChip(
+                  label: trip.name,
+                  icon: '🧳',
+                  selected: _selectedTripId == trip.id,
+                  onTap: _submitting
+                      ? null
+                      : () => setState(() {
+                          _selectedTripId = _selectedTripId == trip.id
+                              ? null
+                              : trip.id;
+                        }),
+                ),
+            ],
+          ),
+        ],
         SizedBox(height: tokens.spaceLg),
         DesignButton(
           variant: DesignButtonVariant.filled,

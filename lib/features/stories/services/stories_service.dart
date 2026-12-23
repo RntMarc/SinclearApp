@@ -72,16 +72,39 @@ class StoriesService extends ChangeNotifier {
     }
   }
 
-  Future<void> create({required String image, String? caption}) async {
+  Future<void> create({
+    required String image,
+    String? caption,
+    String? tripId,
+  }) async {
     await _api.post(
       '/stories',
-      body: StoryCreateRequest(image: image, caption: caption).toJson(),
+      body: StoryCreateRequest(
+        image: image,
+        caption: caption,
+        tripId: tripId,
+      ).toJson(),
       token: await _token(),
     );
   }
 
   Future<void> delete(String id) async {
     await _api.delete('/stories/$id', token: await _token());
+  }
+
+  /// Ordnet eine eigene Story einer laufenden/passenden Reise als Erinnerung zu.
+  Future<StoryDetail> setMemoryTrip(String storyId, String tripId) async {
+    final data = await _api.put(
+      '/stories/$storyId/memory',
+      body: {'tripId': tripId},
+      token: await _token(),
+    );
+    return StoryDetailResponse.fromJson(data).data;
+  }
+
+  /// Löst die Verknüpfung zu einer Reise-Erinnerung (Story bleibt bestehen).
+  Future<void> removeMemoryTrip(String storyId) async {
+    await _api.delete('/stories/$storyId/memory', token: await _token());
   }
 
   /// Einzelne Story mit viewCount und Autor-Info laden.

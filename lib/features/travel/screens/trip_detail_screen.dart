@@ -25,6 +25,7 @@ import '../travel_error_messages.dart';
 import '../widgets/manage_participants_sheet.dart';
 import '../widgets/ticket_form_sheet.dart';
 import '../widgets/trip_detail_widgets.dart';
+import '../widgets/trip_memories_section.dart';
 import '../widgets/embedded_forum_view.dart';
 import '../../chat/widgets/conversation_body.dart';
 
@@ -309,7 +310,8 @@ class _TripDetailScreenState extends State<TripDetailScreen>
           ),
           SizedBox(height: tokens.spaceSm),
           DesignText(
-            'Die Reise und alle zugehörigen Daten werden dauerhaft gelöscht.',
+            'Die Reise, zugehörige Erinnerungen (Stories) und alle weiteren '
+            'Daten werden dauerhaft gelöscht.',
             style: DesignTextStyle.body,
             color: tokens.textLow,
           ),
@@ -472,6 +474,11 @@ class _TripDetailScreenState extends State<TripDetailScreen>
         case 'Zahlungen':
           tabViews.add(TripPaymentsSection(controller: controller));
           break;
+        case 'Erinnerungen':
+          tabViews.add(
+            TripMemoriesSection(tripId: trip.id, onChanged: _refresh),
+          );
+          break;
         case 'Karte':
           tabViews.add(
             TripMapSection(
@@ -519,6 +526,7 @@ class _TripDetailScreenState extends State<TripDetailScreen>
     // endpoint hide the tab until the API exposes a count.
     if (hasTicketInfo) titles.add('Tickets');
     if (trip.subscriptionCount > 0) titles.add('Zahlungen');
+    if (trip.memoryCount > 0) titles.add('Erinnerungen');
     titles.add('Karte');
     return titles;
   }

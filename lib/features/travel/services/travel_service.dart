@@ -3,6 +3,7 @@ import '../../../core/utils/date_utils.dart';
 import '../../auth/services/auth_service.dart';
 import '../../subscription/models/subscription_models.dart';
 import '../models/travel_models.dart';
+import '../models/trip_memory_models.dart';
 
 // ignore_for_file: prefer_initializing_formals
 
@@ -812,6 +813,52 @@ class TravelService {
     if (osmId != null) body['OSMID'] = osmId;
     if (citySlug != null) body['citySlug'] = citySlug;
     return body;
+  }
+
+  /// Laufende Reisen des aktuellen Nutzers im Zeitfenster ± 1 Tag um `at` (bzw. jetzt).
+  Future<List<OngoingTripSummary>> getOngoingTrips({String? at}) async {
+    final data = await _api.get(
+      '/trips/ongoing',
+      queryParams: at != null && at.isNotEmpty ? {'at': at} : null,
+      token: await _token(),
+    );
+    final items = data['data'] as List<dynamic>? ?? const [];
+    return items
+        .whereType<Map<String, dynamic>>()
+        .map(OngoingTripSummary.fromJson)
+        .toList();
+  }
+
+  /// Gespeicherte Erinnerungen einer Reise (nur Teilnehmer oder Admins).
+  Future<TripMemoriesResponse> getTripMemories(String tripId) async {
+    final data = await _api.get(
+      '/trips/$tripId/memories',
+      token: await _token(),
+    );
+    return TripMemoriesResponse.fromJson(data);
+  }
+
+  /// Lädt alle oder ausgewählte Erinnerungen einer Reise als ZIP-Datei.
+  Future<DownloadedMemoryArchive> downloadTripMemoriesZip(
+    String tripId, {
+    List<String>? storyIds,
+  }) async {
+    final isSubset = storyIds != null && storyIds.isNotEmpty;
+    final result = await _api.fetchBytes(
+      isSubset ? 'POST' : 'GET',
+      '/trips/$tripId/memories/download',
+      body: isSubset ? {'storyIds': storyIds} : null,
+      token: await _token(),
+    );
+
+    final disposition =
+        result.headers['content-disposition'] ??
+        result.headers['Content-Disposition'] ??
+        '';
+    final match = RegExp(r'filename="([^"]+)"').firstMatch(disposition);
+    final filename = match?.group(1) ?? 'erinnerungen.zip';
+
+    return DownloadedMemoryArchive(bytes: result.bytes, filename: filename);
   }
 
   Map<String, dynamic> _timingBody({

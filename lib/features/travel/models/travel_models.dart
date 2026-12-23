@@ -41,6 +41,7 @@ class TravelTrip {
   final ForumBrief? forum;
   final String? conversationId;
   final int subscriptionCount;
+  final int memoryCount;
 
   /// Rolle des aktuellen Nutzers (`leader`/`participant`), sonst `null`.
   final String? role;
@@ -65,6 +66,7 @@ class TravelTrip {
     this.forum,
     this.conversationId,
     this.subscriptionCount = 0,
+    this.memoryCount = 0,
     this.role,
     this.canEdit = false,
   });
@@ -119,6 +121,7 @@ class TravelTrip {
           : null,
       conversationId: json['conversationId'] as String?,
       subscriptionCount: (json['subscriptionCount'] as num?)?.toInt() ?? 0,
+      memoryCount: (json['memoryCount'] as num?)?.toInt() ?? 0,
       role: json['role'] as String?,
       canEdit: json['canEdit'] == true || json['canEdit'] == 1,
     );
