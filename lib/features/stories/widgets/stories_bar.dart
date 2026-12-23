@@ -175,6 +175,10 @@ class _StoriesBarState extends State<StoriesBar>
       for (final group in groups)
         for (final story in group.stories) story.id: story.createdAt,
     };
+    final imageById = <String, String>{
+      for (final group in groups)
+        for (final story in group.stories) story.id: story.image,
+    };
     _currentStory.value = null;
     final items = _toStoryItems(groups, _onStoryShown);
     final storyIds = [
@@ -193,6 +197,7 @@ class _StoriesBarState extends State<StoriesBar>
           storyIds: storyIds,
           tripIdById: tripIdById,
           createdAtById: createdAtById,
+          imageById: imageById,
           onMemoryChanged: () => unawaited(widget.service.refreshFeed()),
           onDeleted: _onStoryDeleted,
           onReported: _onStoryReported,

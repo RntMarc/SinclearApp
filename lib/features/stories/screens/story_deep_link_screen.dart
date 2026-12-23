@@ -41,6 +41,8 @@ class _StoryDeepLinkScreenState extends State<StoryDeepLinkScreen> {
   int _initialIndex = 0;
   Map<String, bool> _deletableById = const <String, bool>{};
   Map<String, bool> _reportableById = const <String, bool>{};
+  Map<String, String> _createdAtById = const <String, String>{};
+  Map<String, String> _imageById = const <String, String>{};
   List<String> _storyIds = const <String>[];
 
   /// ID der im geöffneten Viewer aktuell sichtbaren Story (für die
@@ -110,6 +112,14 @@ class _StoryDeepLinkScreenState extends State<StoryDeepLinkScreen> {
       for (final group in groups)
         for (final story in group.stories) story.id: group.userId != ownId,
     };
+    final createdAtById = <String, String>{
+      for (final group in groups)
+        for (final story in group.stories) story.id: story.createdAt,
+    };
+    final imageById = <String, String>{
+      for (final group in groups)
+        for (final story in group.stories) story.id: story.image,
+    };
     final storyIds = [
       for (final group in groups)
         for (final story in group.stories) story.id,
@@ -120,6 +130,8 @@ class _StoryDeepLinkScreenState extends State<StoryDeepLinkScreen> {
       _initialIndex = groupIndex;
       _deletableById = deletableById;
       _reportableById = reportableById;
+      _createdAtById = createdAtById;
+      _imageById = imageById;
       _storyIds = storyIds;
       _loading = false;
     });
@@ -198,6 +210,8 @@ class _StoryDeepLinkScreenState extends State<StoryDeepLinkScreen> {
           currentStoryId: _currentStory,
           deletableById: _deletableById,
           reportableById: _reportableById,
+          createdAtById: _createdAtById,
+          imageById: _imageById,
           storyIds: _storyIds,
           onClose: _goHome,
           onDeleted: () {},

@@ -7,6 +7,8 @@ import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../moderation/models/moderation_models.dart';
 import '../../moderation/widgets/moderation_request_sheet.dart';
 import '../../../core/di/app_scope.dart';
+import '../../../core/image/image_provider_helper.dart';
+import '../../../core/utils/base64_helper.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -14,6 +16,7 @@ import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
 import '../../travel/models/trip_memory_models.dart';
+import '../../travel/services/memory_downloader.dart';
 import '../../travel/travel_error_messages.dart';
 import '../../../core/network/api_client.dart';
 import '../models/stories_models.dart';
@@ -42,6 +45,7 @@ class StoryViewer extends StatefulWidget {
     this.onClose,
     this.tripIdById,
     this.createdAtById,
+    this.imageById,
     this.onMemoryChanged,
     super.key,
   });
@@ -53,8 +57,11 @@ class StoryViewer extends StatefulWidget {
   final Map<String, String?>? tripIdById;
 
   /// Optionale Zuordnung Story-ID → Erstellungszeitpunkt (UTC-String) für die
-  /// nachträgliche Reise-Zuordnung (`GET /trips/ongoing?at=...`).
+  /// nachträgliche Reise-Zuordnung (`GET /trips/ongoing?at=...`) und Dateinamen.
   final Map<String, String>? createdAtById;
+
+  /// Optionale Zuordnung Story-ID → Bildquelle (für den Download eigener Stories).
+  final Map<String, String>? imageById;
 
   /// Callback nach dem Hinzufügen oder Entfernen einer Reise-Erinnerung.
   final VoidCallback? onMemoryChanged;
@@ -93,6 +100,7 @@ class _StoryViewerState extends State<StoryViewer> {
   /// Ob die vertikale Emoji-Auswahl über dem Reaktions-Button offen ist.
   bool _pickerOpen = false;
   bool _reactionBusy = false;
+  bool _downloading = false;
   final Map<String, String?> _tripIdOverrides = {};
 
   @override
@@ -373,6 +381,48 @@ class _StoryViewerState extends State<StoryViewer> {
     showStoryViewersSheet(context, storyId: storyId, service: widget.service);
   }
 
+  Future<void> _downloadStory(String storyId) async {
+    if (_downloading) return;
+    final rawImage = widget.imageById?[storyId];
+    if (rawImage == null || rawImage.isEmpty) return;
+
+    setState(() => _downloading = true);
+    try {
+      final parsed = parseImageSource(rawImage);
+      final Uint8List? bytes;
+      if (parsed.isPreview && parsed.fullQualityHash != null) {
+        bytes = await AppScope.of(
+          context,
+        ).media.loadFullQuality(parsed.fullQualityHash!);
+      } else {
+        bytes = decodeBase64Image(rawImage);
+      }
+      if (bytes == null || bytes.isEmpty) {
+        throw StateError('Bilddaten konnten nicht geladen werden.');
+      }
+      final format = detectImageFormat(bytes);
+      final shortId = storyId.length > 8 ? storyId.substring(0, 8) : storyId;
+      final createdAt = widget.createdAtById?[storyId];
+      final datePart =
+          createdAt != null && RegExp(r'^\d{4}-\d{2}-\d{2}').hasMatch(createdAt)
+          ? '${createdAt.substring(0, 10)}_'
+          : '';
+      final filename = 'story_$datePart$shortId.${format.extension}';
+      await saveMemoryImageToDevice(
+        bytes: bytes,
+        filename: filename,
+        mimeType: format.mimeType,
+      );
+      if (!mounted) return;
+      showDesignToast(context, 'Story gespeichert.');
+    } catch (e) {
+      if (!mounted) return;
+      showDesignToast(context, 'Speichern fehlgeschlagen: $e');
+    } finally {
+      if (mounted) setState(() => _downloading = false);
+    }
+  }
+
   Future<void> _confirmDelete(String storyId) async {
     final tokens = DesignTheme.of(context);
     final confirmed = await showDesignSheet<bool>(
@@ -533,6 +583,9 @@ class _StoryViewerState extends State<StoryViewer> {
     final userId = AppScope.of(context).auth.userId;
     final canReact = _canReact(storyId);
     final canReply = _canReply(storyId);
+    final canDownload =
+        !_isReportable(storyId) &&
+        (widget.imageById?[storyId]?.isNotEmpty ?? false);
     final authorId = widget.items[groupIndex].userId;
     final reactions = _reactionsByStory[storyId] ?? const <StoryReaction>[];
     String? selectedEmoji;
@@ -637,8 +690,8 @@ class _StoryViewerState extends State<StoryViewer> {
                   ),
                 ),
 
-                // Bottom-left: reaction button, picker and reactions bar
-                if (canReact || reactions.isNotEmpty)
+                // Bottom-left: download (author) / reaction button, picker and reactions bar
+                if (canDownload || canReact || reactions.isNotEmpty)
                   SafeArea(
                     child: Align(
                       alignment: Alignment.bottomLeft,
@@ -670,6 +723,13 @@ class _StoryViewerState extends State<StoryViewer> {
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
+                                if (canDownload)
+                                  _DownloadButton(
+                                    busy: _downloading,
+                                    onTap: _downloading
+                                        ? null
+                                        : () => _downloadStory(storyId),
+                                  ),
                                 if (canReply)
                                   _ReplyButton(
                                     onTap: _busy
@@ -688,7 +748,7 @@ class _StoryViewerState extends State<StoryViewer> {
                                           ),
                                   ),
                                 ],
-                                if ((canReact || canReply) &&
+                                if ((canDownload || canReact || canReply) &&
                                     reactions.isNotEmpty)
                                   const SizedBox(width: 8),
                                 if (reactions.isNotEmpty)
@@ -1029,6 +1089,43 @@ class _ViewersButton extends StatelessWidget {
 // =============================================================================
 // Story reactions
 // =============================================================================
+
+class _DownloadButton extends StatelessWidget {
+  const _DownloadButton({required this.onTap, required this.busy});
+
+  final VoidCallback? onTap;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Story speichern',
+      button: true,
+      child: PressScale(
+        onTap: onTap,
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.black.withValues(alpha: 0.55),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+          ),
+          child: busy
+              ? const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: DesignSpinner(strokeWidth: 2, color: Colors.white),
+                )
+              : const Icon(
+                  Icons.download_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+        ),
+      ),
+    );
+  }
+}
 
 class _ReplyButton extends StatelessWidget {
   const _ReplyButton({required this.onTap});

@@ -9,11 +9,13 @@ import '../../../core/di/app_scope.dart';
 import '../../../core/image/image_compressor.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
 import '../../travel/models/trip_memory_models.dart';
+import '../../travel/services/memory_downloader.dart';
 
 /// Öffnet das Erstellungs-Sheet und liefert `true`, wenn eine Story angelegt
 /// wurde (der Aufrufer aktualisiert dann den Feed).
@@ -35,6 +37,9 @@ class _StoryCreateSheet extends StatefulWidget {
 class _StoryCreateSheetState extends State<_StoryCreateSheet> {
   final _captionController = TextEditingController();
   Uint8List? _imageBytes;
+  Uint8List? _originalBytes;
+  ImageSource? _source;
+  bool _savingToDevice = false;
   bool _submitting = false;
   String? _error;
 
@@ -89,13 +94,46 @@ class _StoryCreateSheetState extends State<_StoryCreateSheet> {
       maxBytes: 1024 * 1024,
     );
     if (compressed == null) {
-      setState(() => _error = 'Bild konnte nicht verarbeitet werden.');
+      setState(() {
+        _originalBytes = source == ImageSource.camera ? bytes : null;
+        _source = source;
+        _error = 'Bild konnte nicht verarbeitet werden.';
+      });
       return;
     }
     setState(() {
       _imageBytes = compressed;
+      _originalBytes = source == ImageSource.camera ? bytes : null;
+      _source = source;
       _error = null;
     });
+  }
+
+  Future<void> _saveToDevice() async {
+    final bytes = _originalBytes;
+    if (_savingToDevice || bytes == null || bytes.isEmpty) return;
+    setState(() => _savingToDevice = true);
+    try {
+      final format = detectImageFormat(bytes);
+      final now = DateTime.now();
+      String two(int n) => n.toString().padLeft(2, '0');
+      final stamp =
+          '${now.year}-${two(now.month)}-${two(now.day)}'
+          '_${two(now.hour)}${two(now.minute)}${two(now.second)}';
+      final filename = 'story_$stamp.${format.extension}';
+      await saveMemoryImageToDevice(
+        bytes: bytes,
+        filename: filename,
+        mimeType: format.mimeType,
+      );
+      if (!mounted) return;
+      showDesignToast(context, 'Bild auf Gerät gespeichert.');
+    } catch (e) {
+      if (!mounted) return;
+      showDesignToast(context, 'Speichern fehlgeschlagen: $e');
+    } finally {
+      if (mounted) setState(() => _savingToDevice = false);
+    }
   }
 
   Future<void> _publish() async {
@@ -121,7 +159,9 @@ class _StoryCreateSheetState extends State<_StoryCreateSheet> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _error = 'Story konnte nicht veröffentlicht werden.';
+        _error = _source == ImageSource.camera && _originalBytes != null
+            ? 'Story konnte nicht veröffentlicht werden. Du kannst das Foto lokal speichern.'
+            : 'Story konnte nicht veröffentlicht werden.';
       });
     }
   }
@@ -148,6 +188,17 @@ class _StoryCreateSheetState extends State<_StoryCreateSheet> {
               width: double.infinity,
               fit: BoxFit.cover,
             ),
+          ),
+          SizedBox(height: tokens.spaceMd),
+        ],
+        if (_source == ImageSource.camera && _originalBytes != null) ...[
+          DesignButton(
+            variant: DesignButtonVariant.outlined,
+            icon: Icons.download_rounded,
+            label: 'Auf Gerät speichern',
+            fullWidth: true,
+            loading: _savingToDevice,
+            onPressed: _savingToDevice ? null : _saveToDevice,
           ),
           SizedBox(height: tokens.spaceMd),
         ],

@@ -105,20 +105,16 @@ class _TripMemoryViewerState extends State<TripMemoryViewer> {
       if (bytes == null || bytes.isEmpty) {
         throw StateError('Bilddaten konnten nicht geladen werden.');
       }
-      final ext = _detectExtension(bytes);
-      final mime = switch (ext) {
-        'png' => 'image/png',
-        'webp' => 'image/webp',
-        _ => 'image/jpeg',
-      };
+      final format = detectImageFormat(bytes);
       final shortId = memory.id.length > 8
           ? memory.id.substring(0, 8)
           : memory.id;
-      final filename = 'erinnerung_${memory.displayDay}_$shortId.$ext';
+      final filename =
+          'erinnerung_${memory.displayDay}_$shortId.${format.extension}';
       await saveMemoryImageToDevice(
         bytes: bytes,
         filename: filename,
-        mimeType: mime,
+        mimeType: format.mimeType,
       );
       if (!mounted) return;
       showDesignToast(context, 'Bild gespeichert.');
@@ -207,28 +203,6 @@ class _TripMemoryViewerState extends State<TripMemoryViewer> {
       setState(() => _detaching = false);
       showDesignToast(context, 'Konnte nicht entfernt werden.');
     }
-  }
-
-  static String _detectExtension(Uint8List bytes) {
-    if (bytes.length >= 8 &&
-        bytes[0] == 0x89 &&
-        bytes[1] == 0x50 &&
-        bytes[2] == 0x4E &&
-        bytes[3] == 0x47) {
-      return 'png';
-    }
-    if (bytes.length >= 12 &&
-        bytes[0] == 0x52 &&
-        bytes[1] == 0x49 &&
-        bytes[2] == 0x46 &&
-        bytes[3] == 0x46 &&
-        bytes[8] == 0x57 &&
-        bytes[9] == 0x45 &&
-        bytes[10] == 0x42 &&
-        bytes[11] == 0x50) {
-      return 'webp';
-    }
-    return 'jpg';
   }
 
   @override
