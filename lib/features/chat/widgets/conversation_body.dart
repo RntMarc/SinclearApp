@@ -159,6 +159,16 @@ class _ConversationBodyState extends State<ConversationBody> {
       _loading = true;
       _error = null;
     });
+    String? prefetchedPresenceUserId;
+    for (final c in scope.chat.conversations) {
+      if (c.id != widget.conversationId) continue;
+      final otherId = c.otherUser?.id;
+      if (c.type != 'group' && otherId != null) {
+        prefetchedPresenceUserId = otherId;
+        unawaited(scope.chat.fetchUserPresence(otherId));
+      }
+      break;
+    }
     try {
       await scope.chat.getMessages(widget.conversationId);
       final conversation = await scope.chat.loadConversation(
@@ -170,7 +180,9 @@ class _ConversationBodyState extends State<ConversationBody> {
         _loading = false;
       });
       final otherId = conversation.otherUser?.id;
-      if (conversation.type != 'group' && otherId != null) {
+      if (conversation.type != 'group' &&
+          otherId != null &&
+          otherId != prefetchedPresenceUserId) {
         unawaited(scope.chat.fetchUserPresence(otherId));
       }
       await _markRead();
@@ -1116,9 +1128,7 @@ class _ConversationBodyState extends State<ConversationBody> {
         label = 'online';
         color = tokens.success;
       } else {
-        final seen =
-            (otherId != null ? scope?.chat.lastSeenAt(otherId) : null) ??
-            conversation.lastSeenAt;
+        final seen = otherId != null ? scope?.chat.lastSeenAt(otherId) : null;
         if (seen != null) label = 'zuletzt online ${_relativeTime(seen)}';
       }
     }
