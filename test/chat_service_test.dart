@@ -135,8 +135,9 @@ class _FakeCentrifugo extends CentrifugoService {
     String conversationId,
     String clientId,
     String content,
-    String? replyToMessageId,
-  ) async {
+    String? replyToMessageId, {
+    String? replyToStoryId,
+  }) async {
     final error = messageException;
     if (error != null) throw error;
     messageCalls.add((

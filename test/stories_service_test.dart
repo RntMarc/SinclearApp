@@ -19,8 +19,9 @@ class _MockApiClient extends ApiClient {
     String? token,
   }) async {
     calledPaths.add(path);
-    if (throwOnGet)
+    if (throwOnGet) {
       throw const ApiException(errorCode: 'boom', statusCode: 500);
+    }
     if (feedResponses.isNotEmpty) return feedResponses.removeAt(0);
     return {'data': <Map<String, dynamic>>[]};
   }

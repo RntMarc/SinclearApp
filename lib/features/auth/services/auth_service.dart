@@ -284,8 +284,9 @@ class AuthService extends ChangeNotifier {
         );
       }
     } catch (e) {
-      if (kDebugMode)
+      if (kDebugMode) {
         developer.log('logout: server call failed: $e', name: 'auth');
+      }
     }
     _accessToken = null;
     _accessTokenExpiry = 0;
