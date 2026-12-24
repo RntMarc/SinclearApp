@@ -31,6 +31,13 @@ class PostCard extends StatelessWidget {
   /// pulsierenden Karten-Glow.
   final bool hasUnread;
 
+  /// Zeigt ein klickbares Forum-Badge (`post.forumName`) im Kartenkopf an
+  /// (für gemischte Feed-Ansichten).
+  final bool showForumBadge;
+
+  /// Wird beim Tippen auf das Forum-Badge ausgelöst.
+  final VoidCallback? onForumTap;
+
   const PostCard({
     super.key,
     required this.post,
@@ -41,6 +48,8 @@ class PostCard extends StatelessWidget {
     this.onReport,
     this.isAdmin = false,
     this.hasUnread = false,
+    this.showForumBadge = false,
+    this.onForumTap,
   });
 
   @override
@@ -149,6 +158,43 @@ class PostCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (showForumBadge &&
+              post.forumName != null &&
+              post.forumName!.isNotEmpty) ...[
+            SizedBox(height: tokens.spaceSm),
+            PressScale(
+              onTap: onForumTap,
+              borderRadius: BorderRadius.circular(tokens.radiusPill),
+              semanticButton: onForumTap != null,
+              semanticLabel: 'Forum ${post.forumName}',
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: tokens.spaceSm,
+                  vertical: tokens.spaceXs / 2 + 2,
+                ),
+                decoration: BoxDecoration(
+                  color: tokens.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(tokens.radiusPill),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.forum_rounded, size: 13, color: tokens.primary),
+                    SizedBox(width: tokens.spaceXs),
+                    Flexible(
+                      child: DesignText(
+                        post.forumName!,
+                        style: DesignTextStyle.label,
+                        color: tokens.primary,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (post.title != null && post.title!.isNotEmpty) ...[
             SizedBox(height: tokens.spaceSm),
             DesignText(

@@ -11,6 +11,9 @@ class Forum {
   /// Ob der eingeloggte Nutzer Mitglied ist (seit API-Update auch in der
   /// Listen-Antwort `GET /forums` enthalten).
   final bool isMember;
+
+  /// Ob das Forum mit einer Reise verknüpft ist (kann nicht verlassen werden).
+  final bool isTripLinked;
   final String createdAt;
   final String updatedAt;
 
@@ -21,9 +24,24 @@ class Forum {
     this.image,
     required this.memberCount,
     this.isMember = false,
+    this.isTripLinked = false,
     required this.createdAt,
     required this.updatedAt,
   });
+
+  Forum copyWith({bool? isMember, int? memberCount, bool? isTripLinked}) {
+    return Forum(
+      id: id,
+      name: name,
+      description: description,
+      image: image,
+      memberCount: memberCount ?? this.memberCount,
+      isMember: isMember ?? this.isMember,
+      isTripLinked: isTripLinked ?? this.isTripLinked,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
 
   factory Forum.fromJson(Map<String, dynamic> json) {
     return Forum(
@@ -33,6 +51,7 @@ class Forum {
       image: json['image'] as String?,
       memberCount: json['memberCount'] as int,
       isMember: json['isMember'] == true || json['isMember'] == 1,
+      isTripLinked: json['isTripLinked'] == true || json['isTripLinked'] == 1,
       createdAt: json['createdAt'] as String,
       updatedAt: json['updatedAt'] as String,
     );
@@ -47,6 +66,7 @@ class ForumDetail extends Forum {
     super.image,
     required super.memberCount,
     required super.isMember,
+    super.isTripLinked = false,
     required super.createdAt,
     required super.updatedAt,
   });
@@ -59,6 +79,7 @@ class ForumDetail extends Forum {
       image: json['image'] as String?,
       memberCount: json['memberCount'] as int,
       isMember: json['isMember'] == true || json['isMember'] == 1,
+      isTripLinked: json['isTripLinked'] == true || json['isTripLinked'] == 1,
       createdAt: json['createdAt'] as String,
       updatedAt: json['updatedAt'] as String,
     );
@@ -158,6 +179,7 @@ class FeedPost {
   final Map<String, dynamic> content;
   final int upvoteCount;
   final int commentCount;
+  final int? interactionScore;
   final bool hasVoted;
   final bool isDraft;
   final String createdAt;
@@ -174,11 +196,37 @@ class FeedPost {
     required this.content,
     required this.upvoteCount,
     required this.commentCount,
+    this.interactionScore,
     required this.hasVoted,
     this.isDraft = false,
     required this.createdAt,
     required this.updatedAt,
   });
+
+  FeedPost copyWith({
+    int? upvoteCount,
+    int? commentCount,
+    int? interactionScore,
+    bool? hasVoted,
+  }) {
+    return FeedPost(
+      id: id,
+      forumId: forumId,
+      forumName: forumName,
+      userId: userId,
+      userName: userName,
+      userImage: userImage,
+      type: type,
+      content: content,
+      upvoteCount: upvoteCount ?? this.upvoteCount,
+      commentCount: commentCount ?? this.commentCount,
+      interactionScore: interactionScore ?? this.interactionScore,
+      hasVoted: hasVoted ?? this.hasVoted,
+      isDraft: isDraft,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
 
   factory FeedPost.fromJson(Map<String, dynamic> json) {
     return FeedPost(
@@ -192,6 +240,7 @@ class FeedPost {
       content: json['content'] as Map<String, dynamic>,
       upvoteCount: (json['upvoteCount'] as num?)?.toInt() ?? 0,
       commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
+      interactionScore: (json['interactionScore'] as num?)?.toInt(),
       hasVoted: json['hasVoted'] == true || json['hasVoted'] == 1,
       isDraft: json['isDraft'] == true || json['isDraft'] == 1,
       createdAt: json['createdAt'] as String,
@@ -371,10 +420,7 @@ class FeedPostCreateRequest {
   });
 
   Map<String, dynamic> toJson() {
-    final map = <String, dynamic>{
-      'content': content,
-      'isDraft': isDraft,
-    };
+    final map = <String, dynamic>{'content': content, 'isDraft': isDraft};
     if (type != null) map['type'] = type;
     return map;
   }

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
@@ -166,21 +167,133 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     }
   }
 
-  Future<void> _toggleJoin() async {
+  Future<void> _joinForum() async {
     final forum = _forum;
-    if (forum == null) return;
+    if (forum == null || forum.isMember) return;
     try {
-      final forumService = AppScope.of(context).forum;
-      if (forum.isMember) {
-        await forumService.leave(forum.id);
-      } else {
-        await forumService.join(forum.id);
-      }
+      await AppScope.of(context).forum.join(forum.id);
       if (!mounted) return;
+      showDesignToast(context, 'Forum abonniert.');
       _load();
     } catch (e) {
-      developer.log('Join/leave failed', error: e);
+      developer.log('Join failed', error: e);
+      if (!mounted) return;
+      showDesignToast(context, 'Beitritt fehlgeschlagen.');
     }
+  }
+
+  Future<void> _confirmLeaveForum() async {
+    final forum = _forum;
+    if (forum == null || !forum.isMember || forum.isTripLinked) return;
+    final tokens = DesignTheme.of(context);
+    final confirmed = await showDesignSheet<bool>(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            'Forum verlassen',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceMd),
+          DesignText(
+            'Möchtest du „${forum.name}“ wirklich verlassen? Du erhältst '
+            'keine Beiträge mehr im „Für Dich“-Feed.',
+            style: DesignTextStyle.body,
+            color: tokens.textLow,
+          ),
+          SizedBox(height: tokens.spaceXl),
+          Row(
+            children: [
+              Expanded(
+                child: DesignButton(
+                  variant: DesignButtonVariant.outlined,
+                  label: 'Abbrechen',
+                  onPressed: () => Navigator.pop(context, false),
+                ),
+              ),
+              SizedBox(width: tokens.spaceSm),
+              Expanded(
+                child: DesignButton(
+                  variant: DesignButtonVariant.filled,
+                  label: 'Verlassen',
+                  onPressed: () => Navigator.pop(context, true),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await AppScope.of(context).forum.leave(forum.id);
+      if (!mounted) return;
+      showDesignToast(context, 'Forum verlassen.');
+      _load();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      final msg = e.errorCode == 'cannot_leave_trip_forum'
+          ? 'Reise-Foren können nicht verlassen werden.'
+          : 'Forum konnte nicht verlassen werden.';
+      showDesignToast(context, msg);
+    } catch (e) {
+      developer.log('Leave failed', error: e);
+      if (!mounted) return;
+      showDesignToast(context, 'Forum konnte nicht verlassen werden.');
+    }
+  }
+
+  void _showForumMenu() {
+    final forum = _forum;
+    if (forum == null) return;
+    final tokens = DesignTheme.of(context);
+    showDesignSheet<void>(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            forum.name,
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceMd),
+          DesignListTile(
+            leading: Icon(Icons.people_rounded, color: tokens.textHigh),
+            title: 'Mitglieder anzeigen',
+            subtitle: '${forum.memberCount} Mitglieder',
+            onTap: () {
+              Navigator.pop(context);
+              _showMembers();
+            },
+          ),
+          if (forum.isMember)
+            DesignListTile(
+              leading: Icon(Icons.edit_note_rounded, color: tokens.textHigh),
+              title: 'Meine Entwürfe',
+              onTap: () {
+                Navigator.pop(context);
+                _showDraftsSheet();
+              },
+            ),
+          if (forum.isMember && !forum.isTripLinked) ...[
+            const DesignDivider(),
+            DesignListTile(
+              leading: Icon(Icons.exit_to_app_rounded, color: tokens.danger),
+              title: 'Forum verlassen',
+              onTap: () {
+                Navigator.pop(context);
+                _confirmLeaveForum();
+              },
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Future<void> _showMembers() async {
@@ -209,24 +322,18 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
       }
       if (!mounted) return;
       setState(() {
-        _posts = _posts.map((p) {
-          if (p.id != post.id) return p;
-          return FeedPost(
-            id: p.id,
-            forumId: p.forumId,
-            userId: p.userId,
-            userName: p.userName,
-            userImage: p.userImage,
-            type: p.type,
-            content: p.content,
-            upvoteCount: p.hasVoted ? p.upvoteCount - 1 : p.upvoteCount + 1,
-            commentCount: p.commentCount,
-            hasVoted: !p.hasVoted,
-            isDraft: p.isDraft,
-            createdAt: p.createdAt,
-            updatedAt: p.updatedAt,
-          );
-        }).toList();
+        _posts = _posts
+            .map(
+              (p) => p.id == post.id
+                  ? p.copyWith(
+                      upvoteCount: p.hasVoted
+                          ? (p.upvoteCount > 0 ? p.upvoteCount - 1 : 0)
+                          : p.upvoteCount + 1,
+                      hasVoted: !p.hasVoted,
+                    )
+                  : p,
+            )
+            .toList();
       });
     } catch (e) {
       developer.log('Vote failed', error: e);
@@ -344,9 +451,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
             Padding(
               padding: EdgeInsets.all(DesignTheme.of(context).spaceLg),
               child: Center(
-                child: DesignSpinner(
-                  color: DesignTheme.of(context).primary,
-                ),
+                child: DesignSpinner(color: DesignTheme.of(context).primary),
               ),
             )
           else if (drafts.isEmpty)
@@ -427,25 +532,15 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 title: _forum?.name ?? 'Forum',
                 actions: [
                   DesignIconButton(
-                    icon: Icons.people_rounded,
-                    onPressed: _showMembers,
+                    icon: Icons.more_vert_rounded,
+                    onPressed: _forum != null ? _showForumMenu : null,
                   ),
                 ],
               ),
               Expanded(child: _buildBody(context, tokens, auth)),
             ],
           ),
-          if (_forum?.isMember == true) ...[
-            Positioned(
-              right: tokens.spaceLg,
-              bottom: tokens.spaceLg + 56 + tokens.spaceSm,
-              child: DesignFab(
-                size: DesignFabSize.small,
-                icon: Icons.edit_note_rounded,
-                onPressed: _showDraftsSheet,
-                tooltip: 'Entwürfe',
-              ),
-            ),
+          if (_forum?.isMember == true)
             Positioned(
               right: tokens.spaceLg,
               bottom: tokens.spaceLg,
@@ -455,7 +550,6 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 tooltip: 'Neuer Beitrag',
               ),
             ),
-          ],
         ],
       ),
     );
@@ -503,7 +597,11 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
         ),
         child: Column(
           children: [
-            ForumHeaderCard(forum: forum, onToggleJoin: _toggleJoin),
+            ForumHeaderCard(
+              forum: forum,
+              onJoin: forum.isMember ? null : _joinForum,
+              onMembersTap: _showMembers,
+            ),
             SizedBox(height: tokens.spaceMd),
             const DesignDivider(),
             SizedBox(height: tokens.spaceMd),

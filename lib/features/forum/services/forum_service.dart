@@ -31,6 +31,19 @@ class ForumService {
     return ForumListResponse.fromJson(data);
   }
 
+  /// Lädt alle für den Nutzer sichtbaren Foren seitenweise.
+  Future<List<Forum>> listAll({int pageSize = 50}) async {
+    final forums = <Forum>[];
+    var page = 1;
+    while (true) {
+      final response = await list(page: page, limit: pageSize);
+      forums.addAll(response.data);
+      if (!response.meta.hasMore || response.data.isEmpty) break;
+      page++;
+    }
+    return forums;
+  }
+
   Future<ForumDetail> get(String id) async {
     try {
       final data = await _api.get('/forums/$id', token: await _token());
@@ -72,13 +85,24 @@ class ForumService {
 
   // --- Posts ---
 
-  /// Aggregierter Feed: neueste Beiträge aller sichtbaren Foren (öffentliche
-  /// plus Mitgliedschaften), sortiert nach Erstellzeit. Trägt bei jedem
-  /// Beitrag `forumName` mit.
-  Future<FeedPostListResponse> getFeed({int page = 1, int limit = 20}) async {
+  /// Aggregierter Feed über sichtbare Foren (`membersOnly=false`) bzw. nur
+  /// abonnierte Foren (`membersOnly=true`, inkl. eigener Reise-Foren).
+  Future<FeedPostListResponse> getFeed({
+    int page = 1,
+    int limit = 20,
+    bool membersOnly = false,
+    String sort = 'newest',
+    int? interactionDays,
+    bool onlyWithInteractions = false,
+  }) async {
     final params = <String, String>{
       'page': page.toString(),
       'limit': limit.toString(),
+      if (membersOnly) 'membersOnly': '1',
+      if (sort != 'newest') 'sort': sort,
+      if (sort == 'interactions' && interactionDays != null)
+        'interactionDays': interactionDays.toString(),
+      if (onlyWithInteractions) 'onlyWithInteractions': '1',
     };
     final data = await _api.get(
       '/forums/feed',

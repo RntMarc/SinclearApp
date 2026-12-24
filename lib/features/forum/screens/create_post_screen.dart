@@ -5,13 +5,18 @@ import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_picker_field.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
+import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
+import '../models/forum_models.dart';
+import '../widgets/post_type.dart';
 
 /// Formular zum Erstellen und Bearbeiten von Forum-Beiträgen.
 ///
@@ -39,6 +44,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   String? _loadError;
   bool _hasLoaded = false;
   bool _isDraft = true;
+  String? _forumName;
 
   static const _types = [
     ('text', 'Text', Icons.text_fields_rounded),
@@ -60,10 +66,105 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_hasLoaded && widget.isEdit) {
+    if (!_hasLoaded) {
       _hasLoaded = true;
-      _load();
+      _loadForumName();
+      if (widget.isEdit) _load();
     }
+  }
+
+  Future<void> _loadForumName() async {
+    try {
+      final forum = await AppScope.of(context).forum.get(widget.forumId);
+      if (!mounted) return;
+      setState(() => _forumName = forum.name);
+    } catch (e) {
+      developer.log('Failed to load forum name', error: e);
+    }
+  }
+
+  Future<void> _showDraftsSheet() async {
+    List<FeedPost>? drafts;
+    String? error;
+    try {
+      final response = await AppScope.of(
+        context,
+      ).forum.listDrafts(widget.forumId, limit: 50);
+      drafts = response.data;
+    } catch (e) {
+      developer.log('Failed to load drafts', error: e);
+      error = 'Entwürfe konnten nicht geladen werden.';
+    }
+    if (!mounted) return;
+    final tokens = DesignTheme.of(context);
+    showDesignSheet<void>(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            'Entwürfe',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          if (error != null)
+            Center(child: DesignText(error, color: tokens.danger))
+          else if (drafts == null || drafts.isEmpty)
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: tokens.spaceLg),
+              child: Center(
+                child: DesignText(
+                  'Keine Entwürfe vorhanden.',
+                  color: tokens.textLow,
+                ),
+              ),
+            )
+          else
+            ...drafts.map(
+              (draft) => DesignCard(
+                margin: EdgeInsets.only(bottom: tokens.spaceSm),
+                padding: EdgeInsets.all(tokens.spaceSm),
+                onTap: () {
+                  Navigator.pop(context);
+                  context.go('/forum/${widget.forumId}/bearbeiten/${draft.id}');
+                },
+                child: Row(
+                  children: [
+                    Icon(
+                      postTypeIcon(draft.type),
+                      size: 22,
+                      color: tokens.textLow,
+                    ),
+                    SizedBox(width: tokens.spaceSm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          DesignText(
+                            draft.title ?? draft.text ?? 'Entwurf',
+                            style: DesignTextStyle.body,
+                            color: tokens.textHigh,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          DesignText(
+                            postTypeLabel(draft.type),
+                            style: DesignTextStyle.label,
+                            color: tokens.textLow,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: tokens.textLow),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -131,30 +232,22 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     final title = _titleController.text.trim();
     if (title.isNotEmpty) content['title'] = title;
 
-    if (_selectedType != 'text' && _urls.isNotEmpty) {
-      final urlList = _urls
-          .where((e) => e.urlController.text.trim().isNotEmpty)
-          .map((e) {
-            final platform = _selectedType == 'music'
-                ? e.selectedPlatform ?? 'other'
-                : _selectedType == 'video'
-                ? e.selectedPlatform ?? 'other'
-                : 'other';
-            return {'platform': platform, 'url': e.urlController.text.trim()};
-          })
-          .toList();
-      if (urlList.isNotEmpty) content['urls'] = urlList;
-    }
-
-    if (_selectedType == 'web') {
-      final urlList = _urls
-          .where((e) => e.urlController.text.trim().isNotEmpty)
-          .map((e) => e.urlController.text.trim())
-          .toList();
-      if (urlList.isNotEmpty) {
-        content.remove('urls');
-        content['urls'] = urlList;
-      }
+    final nonEmptyUrls = _urls
+        .where((e) => e.urlController.text.trim().isNotEmpty)
+        .toList();
+    if (_selectedType != 'text' && nonEmptyUrls.isNotEmpty) {
+      content['urls'] = switch (_selectedType) {
+        'web' => nonEmptyUrls.map((e) => e.urlController.text.trim()).toList(),
+        _ =>
+          nonEmptyUrls
+              .map(
+                (e) => {
+                  'platform': e.selectedPlatform ?? 'other',
+                  'url': e.urlController.text.trim(),
+                },
+              )
+              .toList(),
+      };
     }
 
     return content;
@@ -162,7 +255,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
   Future<void> _submit({required bool publish}) async {
     final content = _buildContent();
-    if (content.isEmpty) return;
+    if (content.isEmpty) {
+      showDesignToast(context, 'Bitte gib zuerst Text oder einen Link ein.');
+      return;
+    }
 
     setState(() => _submitting = true);
     try {
@@ -209,12 +305,17 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               onPressed: () => Navigator.pop(context),
             ),
             title: widget.isEdit ? 'Beitrag bearbeiten' : 'Neuer Beitrag',
+            actions: [
+              if (!widget.isEdit)
+                DesignIconButton(
+                  icon: Icons.edit_note_rounded,
+                  onPressed: _showDraftsSheet,
+                ),
+            ],
           ),
           if (_loading)
             Expanded(
-              child: Center(
-                child: DesignSpinner(color: tokens.primary),
-              ),
+              child: Center(child: DesignSpinner(color: tokens.primary)),
             )
           else if (_loadError != null)
             Expanded(
@@ -246,43 +347,44 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    DesignText(
-                      'Beitragstyp',
-                      style: DesignTextStyle.subtitle,
-                      color: tokens.textHigh,
-                    ),
-                    SizedBox(height: tokens.spaceMd),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final columns = constraints.maxWidth > 360 ? 4 : 2;
-                        final spacing = tokens.spaceSm;
-                        final buttonWidth =
-                            (constraints.maxWidth - spacing * (columns - 1)) /
-                            columns;
-                        return Wrap(
-                          spacing: spacing,
-                          runSpacing: spacing,
-                          children: _types.map((t) {
-                            final isSelected = _selectedType == t.$1;
-                            return SizedBox(
-                              width: buttonWidth,
-                              child: DesignButton(
-                                variant: isSelected
-                                    ? DesignButtonVariant.filled
-                                    : DesignButtonVariant.outlined,
-                                icon: t.$3,
-                                label: t.$2,
-                                onPressed: () {
-                                  setState(() {
-                                    _selectedType = t.$1;
-                                    _urls.clear();
-                                  });
-                                },
-                              ),
-                            );
-                          }).toList(),
-                        );
+                    if (_forumName != null && _forumName!.isNotEmpty) ...[
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.forum_rounded,
+                            size: 16,
+                            color: tokens.primary,
+                          ),
+                          SizedBox(width: tokens.spaceXs),
+                          Flexible(
+                            child: DesignText(
+                              _forumName!,
+                              style: DesignTextStyle.label,
+                              color: tokens.primary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: tokens.spaceMd),
+                    ],
+                    DesignTabBar(
+                      size: DesignTabBarSize.compact,
+                      scrollable: true,
+                      index: _types.indexWhere((t) => t.$1 == _selectedType),
+                      onChanged: (i) {
+                        setState(() {
+                          _selectedType = _types[i].$1;
+                          for (final entry in _urls) {
+                            entry.dispose();
+                          }
+                          _urls.clear();
+                        });
                       },
+                      items: _types
+                          .map((t) => DesignTabBarItem(icon: t.$3, label: t.$2))
+                          .toList(),
                     ),
                     SizedBox(height: tokens.spaceXl),
                     DesignTextField(
@@ -447,7 +549,7 @@ class _UrlFieldState extends State<_UrlField> {
       padding: EdgeInsets.only(bottom: tokens.spaceMd),
       child: Row(
         children: [
-          if (widget.type == 'music' || widget.type == 'video')
+          if (widget.type == 'music' || widget.type == 'video') ...[
             SizedBox(
               width: 140,
               child: DesignPickerField(
@@ -458,7 +560,8 @@ class _UrlFieldState extends State<_UrlField> {
                 hint: 'Plattform',
               ),
             ),
-          SizedBox(width: tokens.spaceSm),
+            SizedBox(width: tokens.spaceSm),
+          ],
           Expanded(
             child: DesignTextField(
               controller: widget.entry.urlController,

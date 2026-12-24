@@ -1,6 +1,8 @@
 import 'dart:developer' as developer;
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
@@ -53,22 +55,22 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     });
     try {
       final forumService = AppScope.of(context).forum;
-      final response = await forumService.listPosts(widget.forumId, limit: 100);
-      final match = response.data.where((p) => p.id == widget.postId);
+      final post = await forumService.getPost(widget.forumId, widget.postId);
       if (!mounted) return;
-      if (match.isEmpty) {
-        setState(() {
-          _loading = false;
-          _error = 'Post nicht gefunden.';
-        });
-        return;
-      }
       setState(() {
-        _post = match.first;
+        _post = post;
         _loading = false;
       });
       _markPostRead();
       _loadComments();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.statusCode == 404
+            ? 'Post nicht gefunden.'
+            : 'Post konnte nicht geladen werden.';
+      });
     } catch (e, st) {
       developer.log('Failed to load post', error: e, stackTrace: st);
       if (!mounted) return;
@@ -228,35 +230,27 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   }
 
   Future<void> _handleVote(FeedPost post) async {
+    final prev = post;
+    setState(() {
+      _post = post.copyWith(
+        hasVoted: !post.hasVoted,
+        upvoteCount: post.hasVoted
+            ? (post.upvoteCount > 0 ? post.upvoteCount - 1 : 0)
+            : post.upvoteCount + 1,
+      );
+    });
     try {
       final forumService = AppScope.of(context).forum;
-      if (post.hasVoted) {
-        await forumService.removeVotePost(widget.forumId, post.id);
+      if (prev.hasVoted) {
+        await forumService.removeVotePost(widget.forumId, prev.id);
       } else {
-        await forumService.votePost(widget.forumId, post.id);
+        await forumService.votePost(widget.forumId, prev.id);
       }
-      if (!mounted) return;
-      setState(() {
-        _post = FeedPost(
-          id: post.id,
-          forumId: post.forumId,
-          userId: post.userId,
-          userName: post.userName,
-          userImage: post.userImage,
-          type: post.type,
-          content: post.content,
-          upvoteCount: post.hasVoted
-              ? post.upvoteCount - 1
-              : post.upvoteCount + 1,
-          commentCount: post.commentCount,
-          hasVoted: !post.hasVoted,
-          isDraft: post.isDraft,
-          createdAt: post.createdAt,
-          updatedAt: post.updatedAt,
-        );
-      });
     } catch (e) {
       developer.log('Vote failed', error: e);
+      if (!mounted) return;
+      setState(() => _post = prev);
+      showDesignToast(context, 'Bewertung konnte nicht gespeichert werden.');
     }
   }
 
@@ -338,6 +332,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
               hasVoted: post.hasVoted,
               upvoteCount: post.upvoteCount,
               onVote: () => _handleVote(post),
+              onForumTap: () => context.go('/forum/${post.forumId}'),
             ),
             SizedBox(height: tokens.spaceMd),
             PostCommentsCard(

@@ -148,24 +148,18 @@ class _EmbeddedForumViewState extends State<EmbeddedForumView> {
       }
       if (!mounted) return;
       setState(() {
-        _posts = _posts.map((p) {
-          if (p.id != post.id) return p;
-          return FeedPost(
-            id: p.id,
-            forumId: p.forumId,
-            userId: p.userId,
-            userName: p.userName,
-            userImage: p.userImage,
-            type: p.type,
-            content: p.content,
-            upvoteCount: p.hasVoted ? p.upvoteCount - 1 : p.upvoteCount + 1,
-            commentCount: p.commentCount,
-            hasVoted: !p.hasVoted,
-            isDraft: p.isDraft,
-            createdAt: p.createdAt,
-            updatedAt: p.updatedAt,
-          );
-        }).toList();
+        _posts = _posts
+            .map(
+              (p) => p.id == post.id
+                  ? p.copyWith(
+                      upvoteCount: p.hasVoted
+                          ? (p.upvoteCount > 0 ? p.upvoteCount - 1 : 0)
+                          : p.upvoteCount + 1,
+                      hasVoted: !p.hasVoted,
+                    )
+                  : p,
+            )
+            .toList();
       });
     } catch (e) {
       developer.log('Vote failed', error: e);

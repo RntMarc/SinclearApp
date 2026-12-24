@@ -75,6 +75,7 @@ class PostDetailCard extends StatelessWidget {
   final bool hasVoted;
   final int upvoteCount;
   final VoidCallback onVote;
+  final VoidCallback? onForumTap;
 
   const PostDetailCard({
     super.key,
@@ -82,6 +83,7 @@ class PostDetailCard extends StatelessWidget {
     required this.hasVoted,
     required this.upvoteCount,
     required this.onVote,
+    this.onForumTap,
   });
 
   @override
@@ -94,6 +96,41 @@ class PostDetailCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildHeader(tokens),
+          if (post.forumName != null && post.forumName!.isNotEmpty) ...[
+            SizedBox(height: tokens.spaceSm),
+            PressScale(
+              onTap: onForumTap,
+              borderRadius: BorderRadius.circular(tokens.radiusPill),
+              semanticButton: onForumTap != null,
+              semanticLabel: 'Forum ${post.forumName}',
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: tokens.spaceSm,
+                  vertical: tokens.spaceXs / 2 + 2,
+                ),
+                decoration: BoxDecoration(
+                  color: tokens.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(tokens.radiusPill),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.forum_rounded, size: 13, color: tokens.primary),
+                    SizedBox(width: tokens.spaceXs),
+                    Flexible(
+                      child: DesignText(
+                        post.forumName!,
+                        style: DesignTextStyle.label,
+                        color: tokens.primary,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (post.text != null && post.text!.isNotEmpty) ...[
             SizedBox(height: tokens.spaceMd),
             DesignText(

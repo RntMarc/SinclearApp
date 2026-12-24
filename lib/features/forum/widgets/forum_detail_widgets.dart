@@ -1,103 +1,114 @@
 import 'package:material_ui/material_ui.dart';
-import '../../../design/widgets/primitives/design_spinner.dart';
 import 'package:go_router/go_router.dart';
-import '../../../design/widgets/primitives/design_adaptive_image.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/widgets/primitives/design_adaptive_image.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../../../design/widgets/primitives/design_chip.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../models/forum_models.dart';
 import 'post_card.dart';
 
 class ForumHeaderCard extends StatelessWidget {
   final ForumDetail forum;
-  final VoidCallback? onToggleJoin;
+  final VoidCallback? onJoin;
+  final VoidCallback? onMembersTap;
 
-  const ForumHeaderCard({super.key, required this.forum, this.onToggleJoin});
+  const ForumHeaderCard({
+    super.key,
+    required this.forum,
+    this.onJoin,
+    this.onMembersTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
+    final hasDescription =
+        forum.description != null && forum.description!.isNotEmpty;
+    final showJoinButton = !forum.isMember && onJoin != null;
+
     return DesignCard(
-      padding: EdgeInsets.zero,
+      padding: EdgeInsets.all(tokens.spaceLg),
       margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (forum.image != null)
-            Material(
-              type: MaterialType.transparency,
-              child: ClipRRect(
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(tokens.radiusLg),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DesignAdaptiveImage(
+                source: forum.image,
+                width: 56,
+                height: 56,
+                fit: BoxFit.cover,
+                enableHd: false,
+                borderRadius: BorderRadius.circular(tokens.radiusMd),
+                placeholder: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: tokens.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(tokens.radiusMd),
+                  ),
+                  child: Icon(
+                    forum.isTripLinked
+                        ? Icons.luggage_rounded
+                        : Icons.forum_rounded,
+                    size: 26,
+                    color: tokens.primary,
+                  ),
                 ),
-                child: DesignAdaptiveImage(
-                  source: forum.image,
-                  width: double.infinity,
-                  height: 120,
-                  fit: BoxFit.cover,
-                  placeholder: Container(
-                    height: 120,
-                    color: tokens.primary.withValues(alpha: 0.15),
-                    child: Center(
-                      child: Icon(
-                        Icons.forum_rounded,
-                        size: 48,
-                        color: tokens.primary,
+              ),
+              SizedBox(width: tokens.spaceMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (hasDescription)
+                      DesignText(
+                        forum.description!,
+                        style: DesignTextStyle.body,
+                        color: tokens.textHigh,
+                      )
+                    else
+                      DesignText(
+                        forum.name,
+                        style: DesignTextStyle.subtitle,
+                        color: tokens.textHigh,
                       ),
+                    SizedBox(height: tokens.spaceSm),
+                    Wrap(
+                      spacing: tokens.spaceSm,
+                      runSpacing: tokens.spaceXs,
+                      children: [
+                        DesignChip(
+                          label: '${forum.memberCount} Mitglieder',
+                          onTap: onMembersTap,
+                          semanticLabel: 'Mitglieder anzeigen',
+                        ),
+                        if (forum.isTripLinked)
+                          const DesignChip(label: 'Reise-Forum', selected: true)
+                        else if (forum.isMember)
+                          const DesignChip(label: 'Abonniert', selected: true),
+                      ],
                     ),
-                  ),
+                  ],
                 ),
               ),
-            )
-          else
-            Container(
-              height: 120,
-              decoration: BoxDecoration(
-                color: tokens.primary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(tokens.radiusLg),
-                ),
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.forum_rounded,
-                  size: 48,
-                  color: tokens.primary,
-                ),
-              ),
-            ),
-          Padding(
-            padding: EdgeInsets.all(tokens.spaceLg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (forum.description != null &&
-                    forum.description!.isNotEmpty) ...[
-                  DesignText(
-                    forum.description!,
-                    style: DesignTextStyle.body,
-                    color: tokens.textLow,
-                  ),
-                ],
-                if (onToggleJoin != null) ...[
-                  SizedBox(height: tokens.spaceLg),
-                  DesignButton(
-                    variant: forum.isMember
-                        ? DesignButtonVariant.outlined
-                        : DesignButtonVariant.filled,
-                    icon: forum.isMember
-                        ? Icons.exit_to_app_rounded
-                        : Icons.add_rounded,
-                    label: forum.isMember
-                        ? 'Forum verlassen'
-                        : 'Forum beitreten',
-                    onPressed: onToggleJoin,
-                  ),
-                ],
-              ],
-            ),
+            ],
           ),
+          if (showJoinButton) ...[
+            SizedBox(height: tokens.spaceMd),
+            DesignButton(
+              variant: DesignButtonVariant.filled,
+              icon: Icons.add_rounded,
+              label: 'Forum beitreten',
+              fullWidth: true,
+              onPressed: onJoin,
+            ),
+          ],
         ],
       ),
     );
@@ -188,9 +199,7 @@ class ForumPostList extends StatelessWidget {
         if (hasMorePosts && postsLoading)
           Padding(
             padding: EdgeInsets.all(tokens.spaceLg),
-            child: Center(
-              child: DesignSpinner(color: tokens.primary),
-            ),
+            child: Center(child: DesignSpinner(color: tokens.primary)),
           ),
       ],
     );
