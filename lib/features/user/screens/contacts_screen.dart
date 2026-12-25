@@ -85,7 +85,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
             ? closeFriendIds.add(user.id)
             : closeFriendIds.remove(user.id);
       });
-      showDesignToast(context, 'Enge-Freunde-Status konnte nicht geändert werden.');
+      showDesignToast(
+        context,
+        'Enge-Freunde-Status konnte nicht geändert werden.',
+      );
     }
   }
 
@@ -94,9 +97,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
     if (isLoading) {
       return DesignSurface(
         child: Center(
-          child: DesignSpinner(
-            color: DesignTheme.of(context).primary,
-          ),
+          child: DesignSpinner(color: DesignTheme.of(context).primary),
         ),
       );
     }

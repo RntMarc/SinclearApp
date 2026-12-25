@@ -166,9 +166,7 @@ class _NotificationSettingsScreenState
           ),
           Expanded(
             child: _loading
-                ? Center(
-                    child: DesignSpinner(color: tokens.primary),
-                  )
+                ? Center(child: DesignSpinner(color: tokens.primary))
                 : _error != null
                 ? _errorView(context, tokens)
                 : _content(context, tokens),
@@ -310,10 +308,7 @@ class _NotificationSettingsScreenState
             ? SizedBox(
                 width: 24,
                 height: 24,
-                child: DesignSpinner(
-                  strokeWidth: 2,
-                  color: tokens.primary,
-                ),
+                child: DesignSpinner(strokeWidth: 2, color: tokens.primary),
               )
             : Icon(Icons.tune_rounded, color: tokens.textLow),
         onTap: _saving.contains(type) ? null : () => _openCustomSheet(pref),
@@ -327,11 +322,7 @@ class _NotificationSettingsScreenState
           ? 'Aus'
           : 'Aktiv',
       trailing: _saving.contains(type)
-          ? DesignSpinner(
-              size: 24,
-              strokeWidth: 2,
-              color: tokens.primary,
-            )
+          ? DesignSpinner(size: 24, strokeWidth: 2, color: tokens.primary)
           : DesignSwitch(
               value: pref.state != NotificationPreferenceState.disabled,
               onChanged: (v) => _toggleEnabled(pref, v),

@@ -51,7 +51,10 @@ class _NoiseCache {
         if (v > 0.55) {
           final alpha = (v * opacity * 255).round().clamp(0, 255);
           paint.color = Color.fromARGB(alpha, 255, 255, 255);
-          canvas.drawRect(Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1), paint);
+          canvas.drawRect(
+            Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1),
+            paint,
+          );
         }
       }
     }
@@ -101,7 +104,9 @@ class _GrainOverlayState extends State<GrainOverlay> {
         if (widget.child != null) widget.child!,
         if (_image != null)
           Positioned.fill(
-            child: IgnorePointer(child: CustomPaint(painter: GrainPainter(_image!))),
+            child: IgnorePointer(
+              child: CustomPaint(painter: GrainPainter(_image!)),
+            ),
           ),
       ],
     );

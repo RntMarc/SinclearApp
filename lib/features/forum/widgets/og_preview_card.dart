@@ -52,10 +52,7 @@ class _OgPreviewCardState extends State<OgPreviewCard> {
           child: SizedBox(
             width: 20,
             height: 20,
-            child: DesignSpinner(
-              strokeWidth: 2,
-              color: tokens.primary,
-            ),
+            child: DesignSpinner(strokeWidth: 2, color: tokens.primary),
           ),
         ),
       );
@@ -72,9 +69,7 @@ class _OgPreviewCardState extends State<OgPreviewCard> {
       onTap: () => launchUrl(Uri.parse(widget.url)),
       child: Container(
         decoration: BoxDecoration(
-          border: Border.all(
-            color: tokens.border.withValues(alpha: 0.5),
-          ),
+          border: Border.all(color: tokens.border.withValues(alpha: 0.5)),
           borderRadius: BorderRadius.circular(tokens.radiusSm),
         ),
         clipBehavior: Clip.antiAlias,
@@ -94,7 +89,11 @@ class _OgPreviewCardState extends State<OgPreviewCard> {
                     width: 120,
                     height: 100,
                     color: tokens.surfaceVariant,
-                    child: Icon(Icons.language_rounded, size: 32, color: tokens.textLow),
+                    child: Icon(
+                      Icons.language_rounded,
+                      size: 32,
+                      color: tokens.textLow,
+                    ),
                   ),
                 ),
               ),
@@ -112,7 +111,8 @@ class _OgPreviewCardState extends State<OgPreviewCard> {
                         style: DesignTextStyle.label,
                         color: tokens.textHigh,
                       ),
-                    if (_data?.description != null && _data!.description!.isNotEmpty) ...[
+                    if (_data?.description != null &&
+                        _data!.description!.isNotEmpty) ...[
                       SizedBox(height: tokens.spaceXs),
                       DesignText(
                         _data!.description!,
@@ -125,7 +125,11 @@ class _OgPreviewCardState extends State<OgPreviewCard> {
                     SizedBox(height: tokens.spaceXs),
                     Row(
                       children: [
-                        Icon(Icons.language_rounded, size: 12, color: tokens.textLow),
+                        Icon(
+                          Icons.language_rounded,
+                          size: 12,
+                          color: tokens.textLow,
+                        ),
                         SizedBox(width: tokens.spaceXs),
                         Expanded(
                           child: DesignText(

@@ -11,14 +11,6 @@ steps:
       - pip install --no-cache-dir -q pillow
       - python3 -m unittest discover -s test -p "*_test.py" -v
 
-  - name: dart-format
-    image: mobiledevops/flutter-sdk-image:latest
-    pull: true
-    when:
-      status: [success, failure]
-    commands:
-      - dart format --output=none --set-exit-if-changed lib test
-
   - name: flutter-checks
     image: mobiledevops/flutter-sdk-image:latest
     pull: true
@@ -28,3 +20,12 @@ steps:
       - flutter pub get
       - flutter analyze
       - flutter test
+
+  - name: dart-format
+    image: mobiledevops/flutter-sdk-image:latest
+    pull: true
+    when:
+      status: [success, failure]
+    commands:
+      - dart --version
+      - dart format --output=none --set-exit-if-changed lib test

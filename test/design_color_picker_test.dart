@@ -11,9 +11,7 @@ void main() {
       home: DesignScope(
         variant: ValueNotifier<DesignVariant>(DesignVariant.materiaPop),
         child: Scaffold(
-          body: Center(
-            child: SizedBox(width: 300, child: child),
-          ),
+          body: Center(child: SizedBox(width: 300, child: child)),
         ),
       ),
     );
@@ -95,8 +93,14 @@ void main() {
 
     expect(picked, isNotNull);
     final lightness = HSLColor.fromColor(picked!).lightness;
-    expect(lightness, lessThanOrEqualTo(DesignColorPicker.maxLightness + 0.005));
-    expect(lightness, greaterThanOrEqualTo(DesignColorPicker.minLightness - 0.005));
+    expect(
+      lightness,
+      lessThanOrEqualTo(DesignColorPicker.maxLightness + 0.005),
+    );
+    expect(
+      lightness,
+      greaterThanOrEqualTo(DesignColorPicker.minLightness - 0.005),
+    );
   });
 
   testWidgets('hue tap in the middle reports a hue near 180', (tester) async {

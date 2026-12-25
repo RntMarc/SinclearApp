@@ -24,11 +24,7 @@ class OnboardingWelcomePage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.waving_hand_rounded,
-              size: 72,
-              color: tokens.primary,
-            ),
+            Icon(Icons.waving_hand_rounded, size: 72, color: tokens.primary),
             const SizedBox(height: 24),
             const DesignText(
               'Willkommen bei Beyond!',
@@ -72,16 +68,9 @@ class OnboardingConsentPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.info_outline_rounded,
-            size: 48,
-            color: tokens.primary,
-          ),
+          Icon(Icons.info_outline_rounded, size: 48, color: tokens.primary),
           const SizedBox(height: 24),
-          const DesignText(
-            'Wichtige Hinweise',
-            style: DesignTextStyle.title,
-          ),
+          const DesignText('Wichtige Hinweise', style: DesignTextStyle.title),
           const SizedBox(height: 24),
           DesignCard(
             margin: EdgeInsets.zero,
@@ -105,7 +94,8 @@ class OnboardingConsentPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 DesignListTile(
-                  title: 'Ich habe zur Kenntnis genommen, dass die App '
+                  title:
+                      'Ich habe zur Kenntnis genommen, dass die App '
                       'mit KI erstellt wurde.',
                   trailing: DesignChip(
                     label: aiConsent ? 'Bestätigt' : 'Bestätigen',
@@ -198,10 +188,7 @@ class OnboardingProfilePage extends StatelessWidget {
       padding: const EdgeInsets.all(32),
       child: Column(
         children: [
-          const DesignText(
-            'Dein Profil',
-            style: DesignTextStyle.title,
-          ),
+          const DesignText('Dein Profil', style: DesignTextStyle.title),
           const SizedBox(height: 8),
           DesignText(
             'Alles ist freiwillig. Du kannst dein Profil '
@@ -241,9 +228,7 @@ class OnboardingProfilePage extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           DesignButton(
-            label: avatarUrl != null
-                ? 'Bild ändern'
-                : 'Profilbild hinzufügen',
+            label: avatarUrl != null ? 'Bild ändern' : 'Profilbild hinzufügen',
             variant: DesignButtonVariant.text,
             icon: Icons.edit_rounded,
             onPressed: onPickImage,
@@ -280,11 +265,7 @@ class OnboardingSocialHintPage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.people_rounded,
-              size: 64,
-              color: tokens.primary,
-            ),
+            Icon(Icons.people_rounded, size: 64, color: tokens.primary),
             const SizedBox(height: 24),
             const DesignText(
               'Social Media & Messenger',
@@ -317,11 +298,7 @@ class OnboardingPwaHintPage extends StatelessWidget {
       padding: const EdgeInsets.all(32),
       child: Column(
         children: [
-          Icon(
-            Icons.phone_android_rounded,
-            size: 64,
-            color: tokens.primary,
-          ),
+          Icon(Icons.phone_android_rounded, size: 64, color: tokens.primary),
           const SizedBox(height: 24),
           const DesignText(
             'App-Installation',
@@ -354,10 +331,7 @@ class OnboardingPwaHintPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                DesignText(
-                  'Android-App',
-                  style: DesignTextStyle.subtitle,
-                ),
+                DesignText('Android-App', style: DesignTextStyle.subtitle),
                 SizedBox(height: 8),
                 DesignText(
                   'Für das beste Erlebnis steht dir eine '
@@ -385,11 +359,7 @@ class OnboardingDonePage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.celebration_rounded,
-              size: 72,
-              color: tokens.primary,
-            ),
+            Icon(Icons.celebration_rounded, size: 72, color: tokens.primary),
             const SizedBox(height: 24),
             const DesignText(
               'Alles fertig!',

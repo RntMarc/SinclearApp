@@ -8,9 +8,8 @@ class LiquidPulseTokens extends DesignTokens {
   const LiquidPulseTokens(super.brightness);
 
   @override
-  Color get background => isDark
-      ? const Color(0xFF0A0A0F)
-      : const Color(0xFFF5F3FF);
+  Color get background =>
+      isDark ? const Color(0xFF0A0A0F) : const Color(0xFFF5F3FF);
 
   @override
   Gradient get backgroundGradient => isDark
@@ -34,28 +33,24 @@ class LiquidPulseTokens extends DesignTokens {
         );
 
   @override
-  Color get surface => isDark
-      ? const Color(0xFF20202C)
-      : const Color(0xFFFFFFFF);
+  Color get surface =>
+      isDark ? const Color(0xFF20202C) : const Color(0xFFFFFFFF);
 
   @override
-  Color get surfaceVariant => isDark
-      ? const Color(0xFF2A2A36)
-      : const Color(0xFFF0FFF5);
+  Color get surfaceVariant =>
+      isDark ? const Color(0xFF2A2A36) : const Color(0xFFF0FFF5);
 
   @override
-  Color get primary => isDark
-      ? const Color(0xFF1ED760)
-      : const Color(0xFF15803D);
+  Color get primary =>
+      isDark ? const Color(0xFF1ED760) : const Color(0xFF15803D);
 
   @override
   Color get onPrimary =>
       isDark ? const Color(0xFF04130A) : const Color(0xFFFFFFFF);
 
   @override
-  Color get secondary => isDark
-      ? const Color(0xFFB14BFF)
-      : const Color(0xFF8A2BE2);
+  Color get secondary =>
+      isDark ? const Color(0xFFB14BFF) : const Color(0xFF8A2BE2);
 
   @override
   Color get onSecondary =>
@@ -84,9 +79,7 @@ class LiquidPulseTokens extends DesignTokens {
       isDark ? const Color(0xFF20202C) : const Color(0xFFE6F5EC);
 
   @override
-  Color get glow => isDark
-      ? const Color(0xFF1ED760)
-      : const Color(0xFF15803D);
+  Color get glow => isDark ? const Color(0xFF1ED760) : const Color(0xFF15803D);
 
   @override
   Color get success => const Color(0xFF1ED760);

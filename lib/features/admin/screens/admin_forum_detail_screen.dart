@@ -723,8 +723,9 @@ class _AddForumMemberSheetState extends State<_AddForumMemberSheet> {
       _error = null;
     });
     try {
-      final response = await AppScope.of(context).admin
-          .users(query: query, page: 1, limit: 30);
+      final response = await AppScope.of(
+        context,
+      ).admin.users(query: query, page: 1, limit: 30);
       if (!mounted) return;
       setState(() {
         _users = response.data;

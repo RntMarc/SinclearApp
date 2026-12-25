@@ -90,7 +90,9 @@ class _DesignSliderState extends State<DesignSlider> {
     const thumbSize = 14.0;
     const thumbInset = 8.0;
     final range = widget.max - widget.min;
-    final t = range > 0 ? ((widget.value - widget.min) / range).clamp(0.0, 1.0) : 0.0;
+    final t = range > 0
+        ? ((widget.value - widget.min) / range).clamp(0.0, 1.0)
+        : 0.0;
 
     return Semantics(
       slider: true,
@@ -183,9 +185,7 @@ class _DesignSliderState extends State<DesignSlider> {
                 },
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTapDown: _enabled
-                      ? (d) => pick(d.localPosition.dx)
-                      : null,
+                  onTapDown: _enabled ? (d) => pick(d.localPosition.dx) : null,
                   onHorizontalDragStart: _enabled
                       ? (d) => pick(d.localPosition.dx)
                       : null,

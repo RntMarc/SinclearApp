@@ -41,9 +41,7 @@ class YouTubePlayerEmbed extends StatelessWidget {
                     width: double.infinity,
                     height: 220,
                     color: tokens.surfaceVariant,
-                    child: Center(
-                      child: DesignSpinner(color: tokens.primary),
-                    ),
+                    child: Center(child: DesignSpinner(color: tokens.primary)),
                   ),
                   errorWidget: (_, _, _) => Container(
                     width: double.infinity,

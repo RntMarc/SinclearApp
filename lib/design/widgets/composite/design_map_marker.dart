@@ -13,26 +13,31 @@ Marker designMapMarker({
   required Color color,
   double size = 36,
   VoidCallback? onTap,
-}) =>
-    Marker(
-      point: point,
-      width: size,
-      height: size,
-      alignment: Alignment.topCenter,
-      child: onTap != null
-          ? GestureDetector(
-              onTap: onTap,
-              child: _PinBadge(icon: icon, color: color, size: size),
-            )
-          : _PinBadge(icon: icon, color: color, size: size),
-    );
+}) => Marker(
+  point: point,
+  width: size,
+  height: size,
+  alignment: Alignment.topCenter,
+  child: onTap != null
+      ? GestureDetector(
+          onTap: onTap,
+          child: _PinBadge(icon: icon, color: color, size: size),
+        )
+      : _PinBadge(icon: icon, color: color, size: size),
+);
 
 /// Geometry of the pin's outline for a badge of [size] pixels.
 ///
 /// The taper sides are tangent to the head circle, so the transition between
 /// the circular head and the tip is smooth (no kink or seam).
-({Offset center, double radius, Offset leftTangent, Offset rightTangent,
-  Offset tip}) pinGeometry(double size) {
+({
+  Offset center,
+  double radius,
+  Offset leftTangent,
+  Offset rightTangent,
+  Offset tip,
+})
+pinGeometry(double size) {
   final headSize = size * 0.72;
   final radius = headSize / 2;
   final cx = size / 2;
@@ -102,7 +107,9 @@ class _PinBadge extends StatelessWidget {
       child: Stack(
         children: [
           Positioned.fill(
-            child: CustomPaint(painter: _PinPainter(color: color, pinSize: size)),
+            child: CustomPaint(
+              painter: _PinPainter(color: color, pinSize: size),
+            ),
           ),
           Positioned(
             left: g.center.dx - iconSize / 2,

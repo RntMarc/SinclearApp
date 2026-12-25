@@ -20,13 +20,14 @@ class WidgetTheme {
 
   /// Baut das Theme für [variant] (+ optional [customAccent] für die
   /// „Eigene Farbe"-Variante).
-  static WidgetTheme fromVariant(
-    DesignVariant variant, {
-    Color? customAccent,
-  }) {
+  static WidgetTheme fromVariant(DesignVariant variant, {Color? customAccent}) {
     return WidgetTheme(
       light: _colors(
-        AppDesign.resolve(variant, Brightness.light, customAccent: customAccent),
+        AppDesign.resolve(
+          variant,
+          Brightness.light,
+          customAccent: customAccent,
+        ),
       ),
       dark: _colors(
         AppDesign.resolve(variant, Brightness.dark, customAccent: customAccent),

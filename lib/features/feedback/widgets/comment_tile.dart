@@ -40,7 +40,11 @@ class CommentTile extends StatelessWidget {
         children: [
           if (canEdit)
             DesignListTile(
-              leading: Icon(Icons.edit_outlined, color: tokens.textHigh, size: 20),
+              leading: Icon(
+                Icons.edit_outlined,
+                color: tokens.textHigh,
+                size: 20,
+              ),
               title: 'Bearbeiten',
               onTap: () {
                 Navigator.of(context).pop();
@@ -122,10 +126,7 @@ class CommentTile extends StatelessWidget {
             color: tokens.textLow,
           )
         else
-          DesignText(
-            comment.text!,
-            style: DesignTextStyle.body,
-          ),
+          DesignText(comment.text!, style: DesignTextStyle.body),
         SizedBox(height: tokens.spaceXs),
         PressScale(
           onTap: () => onReply(comment.id),

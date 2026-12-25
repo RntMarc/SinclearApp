@@ -25,17 +25,11 @@ void main() {
     });
 
     test('setup does not throw when not supported', () async {
-      expect(
-        () => service.setup(token: 'test-token'),
-        returnsNormally,
-      );
+      expect(() => service.setup(token: 'test-token'), returnsNormally);
     });
 
     test('unsubscribe does not throw when not supported', () async {
-      expect(
-        () => service.unsubscribe(token: 'test-token'),
-        returnsNormally,
-      );
+      expect(() => service.unsubscribe(token: 'test-token'), returnsNormally);
     });
   });
 }

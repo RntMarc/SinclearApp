@@ -96,10 +96,7 @@ class _SpotifyThumbnailState extends State<SpotifyThumbnail> {
           child: SizedBox(
             width: 20,
             height: 20,
-            child: DesignSpinner(
-              strokeWidth: 2,
-              color: tokens.primary,
-            ),
+            child: DesignSpinner(strokeWidth: 2, color: tokens.primary),
           ),
         ),
       );

@@ -7,9 +7,8 @@ class AuroraGlassTokens extends DesignTokens {
   const AuroraGlassTokens(super.brightness);
 
   @override
-  Color get background => isDark
-      ? const Color(0xFF0B1220)
-      : const Color(0xFFEEF3FB);
+  Color get background =>
+      isDark ? const Color(0xFF0B1220) : const Color(0xFFEEF3FB);
 
   @override
   Gradient get backgroundGradient => isDark
@@ -33,28 +32,24 @@ class AuroraGlassTokens extends DesignTokens {
         );
 
   @override
-  Color get surface => isDark
-      ? const Color(0xFF1E2A42)
-      : const Color(0xFFFFFFFF);
+  Color get surface =>
+      isDark ? const Color(0xFF1E2A42) : const Color(0xFFFFFFFF);
 
   @override
-  Color get surfaceVariant => isDark
-      ? const Color(0xFF283650)
-      : const Color(0xFFEAF1FC);
+  Color get surfaceVariant =>
+      isDark ? const Color(0xFF283650) : const Color(0xFFEAF1FC);
 
   @override
-  Color get primary => isDark
-      ? const Color(0xFF60A5FA)
-      : const Color(0xFF2563EB);
+  Color get primary =>
+      isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
 
   @override
   Color get onPrimary =>
       isDark ? const Color(0xFF081833) : const Color(0xFFFFFFFF);
 
   @override
-  Color get secondary => isDark
-      ? const Color(0xFF67E8F9)
-      : const Color(0xFF06B6D4);
+  Color get secondary =>
+      isDark ? const Color(0xFF67E8F9) : const Color(0xFF06B6D4);
 
   @override
   Color get onSecondary => const Color(0xFF04222B);
@@ -82,9 +77,7 @@ class AuroraGlassTokens extends DesignTokens {
       isDark ? const Color(0xFF243352) : const Color(0xFFE2EAF6);
 
   @override
-  Color get glow => isDark
-      ? const Color(0xFF60A5FA)
-      : const Color(0xFF2563EB);
+  Color get glow => isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
 
   @override
   Color get success => const Color(0xFF22C55E);

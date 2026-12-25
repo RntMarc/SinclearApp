@@ -478,10 +478,7 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
       children: List.generate(legs.length, (index) {
         final leg = legs[index];
         final isLast = index == legs.length - 1;
-        return _LegTile(
-          leg: leg,
-          isLast: isLast,
-        );
+        return _LegTile(leg: leg, isLast: isLast);
       }),
     );
   }

@@ -8,12 +8,7 @@ import '../foundation/design_text.dart';
 /// transparent strip – the parent screen should wrap the entire page in a
 /// single [DesignSurface] so the gradient is continuous from bar to body.
 class DesignAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const DesignAppBar({
-    this.title,
-    this.leading,
-    this.actions,
-    super.key,
-  });
+  const DesignAppBar({this.title, this.leading, this.actions, super.key});
 
   final String? title;
   final Widget? leading;
@@ -29,7 +24,10 @@ class DesignAppBar extends StatelessWidget implements PreferredSizeWidget {
     return Container(
       constraints: BoxConstraints(minHeight: kToolbarHeight + topInset),
       padding: EdgeInsets.fromLTRB(
-        tokens.spaceLg, topInset, tokens.spaceLg, tokens.spaceXs,
+        tokens.spaceLg,
+        topInset,
+        tokens.spaceLg,
+        tokens.spaceXs,
       ),
       child: Row(
         children: <Widget>[

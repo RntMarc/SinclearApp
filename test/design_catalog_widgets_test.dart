@@ -159,33 +159,34 @@ void main() {
       }
     });
 
-    testWidgets('loading shows DesignSpinner and blocks taps; disabled blocks', (
-      tester,
-    ) async {
-      var taps = 0;
-      await tester.pumpWidget(
-        _host(
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              DesignButton(
-                label: 'Lädt',
-                loading: true,
-                onPressed: () => taps++,
-              ),
-              const DesignButton(label: 'Gesperrt', onPressed: null),
-            ],
+    testWidgets(
+      'loading shows DesignSpinner and blocks taps; disabled blocks',
+      (tester) async {
+        var taps = 0;
+        await tester.pumpWidget(
+          _host(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                DesignButton(
+                  label: 'Lädt',
+                  loading: true,
+                  onPressed: () => taps++,
+                ),
+                const DesignButton(label: 'Gesperrt', onPressed: null),
+              ],
+            ),
           ),
-        ),
-      );
+        );
 
-      expect(find.byType(DesignSpinner), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      await tester.tap(find.text('Lädt'));
-      await tester.tap(find.text('Gesperrt'));
-      await tester.pump();
-      expect(taps, 0);
-    });
+        expect(find.byType(DesignSpinner), findsOneWidget);
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        await tester.tap(find.text('Lädt'));
+        await tester.tap(find.text('Gesperrt'));
+        await tester.pump();
+        expect(taps, 0);
+      },
+    );
   });
 
   group('DesignIconButton, DesignChip, DesignBadge, DesignDivider', () {
@@ -283,28 +284,29 @@ void main() {
       );
     });
 
-    testWidgets('DesignDivider renders horizontal and vertical without Material Divider', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        _host(
-          const SizedBox(
-            width: 100,
-            height: 60,
-            child: Column(
-              children: <Widget>[
-                DesignDivider(),
-                Expanded(child: DesignDivider(axis: Axis.vertical)),
-              ],
+    testWidgets(
+      'DesignDivider renders horizontal and vertical without Material Divider',
+      (tester) async {
+        await tester.pumpWidget(
+          _host(
+            const SizedBox(
+              width: 100,
+              height: 60,
+              child: Column(
+                children: <Widget>[
+                  DesignDivider(),
+                  Expanded(child: DesignDivider(axis: Axis.vertical)),
+                ],
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.byType(Divider), findsNothing);
-      expect(find.byType(VerticalDivider), findsNothing);
-      expect(find.byType(DesignDivider), findsNWidgets(2));
-    });
+        expect(find.byType(Divider), findsNothing);
+        expect(find.byType(VerticalDivider), findsNothing);
+        expect(find.byType(DesignDivider), findsNWidgets(2));
+      },
+    );
   });
 
   group('DesignSwitch, DesignCheckbox, DesignSlider, DesignProgressBar', () {
@@ -342,176 +344,183 @@ void main() {
       expect(val, isTrue);
     });
 
-    testWidgets('DesignCheckbox toggles, honors disabled & meets 44x44 target', (
-      tester,
-    ) async {
-      var checked = false;
-      await tester.pumpWidget(
-        _host(
-          StatefulBuilder(
-            builder: (context, setState) => DesignCheckbox(
-              value: checked,
-              semanticLabel: 'Auswahl',
-              onChanged: (next) => setState(() => checked = next),
+    testWidgets(
+      'DesignCheckbox toggles, honors disabled & meets 44x44 target',
+      (tester) async {
+        var checked = false;
+        await tester.pumpWidget(
+          _host(
+            StatefulBuilder(
+              builder: (context, setState) => DesignCheckbox(
+                value: checked,
+                semanticLabel: 'Auswahl',
+                onChanged: (next) => setState(() => checked = next),
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.byType(Checkbox), findsNothing);
-      final cb = find.bySemanticsLabel('Auswahl');
-      expect(tester.getSize(cb), const Size(44, 44));
-      await tester.tap(cb);
-      await tester.pump();
-      expect(checked, isTrue);
-    });
+        expect(find.byType(Checkbox), findsNothing);
+        final cb = find.bySemanticsLabel('Auswahl');
+        expect(tester.getSize(cb), const Size(44, 44));
+        await tester.tap(cb);
+        await tester.pump();
+        expect(checked, isTrue);
+      },
+    );
 
-    testWidgets('DesignSlider handles degenerate min==max and 44px hit height', (
-      tester,
-    ) async {
-      var value = 5.0;
-      await tester.pumpWidget(
-        _host(
-          SizedBox(
-            width: 240,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                DesignSlider(
-                  label: 'Leer',
-                  value: 0,
-                  min: 0,
-                  max: 0,
-                  valueText: '0',
-                  onChanged: (_) {},
-                ),
-                DesignSlider(
-                  label: 'Stufen',
-                  value: value,
-                  min: 0,
-                  max: 10,
-                  divisions: 10,
-                  valueText: '${value.round()}',
-                  onChanged: (v) => value = v,
-                ),
-              ],
+    testWidgets(
+      'DesignSlider handles degenerate min==max and 44px hit height',
+      (tester) async {
+        var value = 5.0;
+        await tester.pumpWidget(
+          _host(
+            SizedBox(
+              width: 240,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  DesignSlider(
+                    label: 'Leer',
+                    value: 0,
+                    min: 0,
+                    max: 0,
+                    valueText: '0',
+                    onChanged: (_) {},
+                  ),
+                  DesignSlider(
+                    label: 'Stufen',
+                    value: value,
+                    min: 0,
+                    max: 10,
+                    divisions: 10,
+                    valueText: '${value.round()}',
+                    onChanged: (v) => value = v,
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(tester.takeException(), isNull);
-      final sliderRect = tester.getRect(find.byType(DesignSlider).at(1));
-      expect(sliderRect.height, greaterThanOrEqualTo(44));
-      await tester.tapAt(Offset(sliderRect.right - 8, sliderRect.bottom - 22));
-      await tester.pump();
-      expect(value, closeTo(10, 0.5));
-    });
+        expect(tester.takeException(), isNull);
+        final sliderRect = tester.getRect(find.byType(DesignSlider).at(1));
+        expect(sliderRect.height, greaterThanOrEqualTo(44));
+        await tester.tapAt(
+          Offset(sliderRect.right - 8, sliderRect.bottom - 22),
+        );
+        await tester.pump();
+        expect(value, closeTo(10, 0.5));
+      },
+    );
 
-    testWidgets('DesignProgressBar renders determinate & indeterminate safely', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        _host(
-          const SizedBox(
-            width: 200,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                DesignProgressBar(value: 0.42),
-                SizedBox(height: 12),
-                DesignProgressBar(),
-              ],
+    testWidgets(
+      'DesignProgressBar renders determinate & indeterminate safely',
+      (tester) async {
+        await tester.pumpWidget(
+          _host(
+            const SizedBox(
+              width: 200,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  DesignProgressBar(value: 0.42),
+                  SizedBox(height: 12),
+                  DesignProgressBar(),
+                ],
+              ),
             ),
+            disableAnimations: true,
           ),
-          disableAnimations: true,
-        ),
-      );
+        );
 
-      expect(find.byType(LinearProgressIndicator), findsNothing);
-      expect(find.byType(DesignProgressBar), findsNWidgets(2));
-    });
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(find.byType(DesignProgressBar), findsNWidgets(2));
+      },
+    );
   });
 
   group('DesignAvatar & DesignTextField & DesignPickerField', () {
-    testWidgets('DesignAvatar handles whitespace/multi-space names & mediaLoader', (
-      tester,
-    ) async {
-      expect(DesignAvatar.computeInitials('   '), '');
-      expect(DesignAvatar.computeInitials('  Anna   Maria  '), 'AM');
+    testWidgets(
+      'DesignAvatar handles whitespace/multi-space names & mediaLoader',
+      (tester) async {
+        expect(DesignAvatar.computeInitials('   '), '');
+        expect(DesignAvatar.computeInitials('  Anna   Maria  '), 'AM');
 
-      var requestedHash = '';
-      const expectedHash = '0123456789abcdef0123456789abcdef';
-      const previewSource =
-          'data:image/png;preview=1;'
-          'hash=$expectedHash;base64,'
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8'
-          'z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+        var requestedHash = '';
+        const expectedHash = '0123456789abcdef0123456789abcdef';
+        const previewSource =
+            'data:image/png;preview=1;'
+            'hash=$expectedHash;base64,'
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8'
+            'z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
 
-      await tester.pumpWidget(
-        _host(
-          const DesignAvatar(
-            name: '  Anna   Maria ',
-            imageUrl: previewSource,
-            size: 72,
+        await tester.pumpWidget(
+          _host(
+            const DesignAvatar(
+              name: '  Anna   Maria ',
+              imageUrl: previewSource,
+              size: 72,
+            ),
+            mediaLoader: (hash) async {
+              requestedHash = hash;
+              return Uint8List(0);
+            },
           ),
-          mediaLoader: (hash) async {
-            requestedHash = hash;
-            return Uint8List(0);
-          },
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      await tester.tap(find.byIcon(Icons.hd_rounded));
-      await tester.pump();
-      expect(requestedHash, expectedHash);
-    });
+        await tester.tap(find.byIcon(Icons.hd_rounded));
+        await tester.pump();
+        expect(requestedHash, expectedHash);
+      },
+    );
 
-    testWidgets('DesignTextField handles label, errorText, disabled & node swap', (
-      tester,
-    ) async {
-      final nodeA = FocusNode();
-      final nodeB = FocusNode();
-      var typed = '';
+    testWidgets(
+      'DesignTextField handles label, errorText, disabled & node swap',
+      (tester) async {
+        final nodeA = FocusNode();
+        final nodeB = FocusNode();
+        var typed = '';
 
-      await tester.pumpWidget(
-        _host(
-          SizedBox(
-            width: 260,
-            child: DesignTextField(
-              label: 'Benutzername',
-              hint: 'Name eingeben',
-              errorText: 'Pflichtfeld',
-              focusNode: nodeA,
-              onChanged: (v) => typed = v,
+        await tester.pumpWidget(
+          _host(
+            SizedBox(
+              width: 260,
+              child: DesignTextField(
+                label: 'Benutzername',
+                hint: 'Name eingeben',
+                errorText: 'Pflichtfeld',
+                focusNode: nodeA,
+                onChanged: (v) => typed = v,
+              ),
             ),
           ),
-        ),
-      );
+        );
 
-      expect(find.text('Benutzername'), findsOneWidget);
-      expect(find.text('Pflichtfeld'), findsOneWidget);
-      await tester.enterText(find.byType(DesignTextField), 'Marc');
-      expect(typed, 'Marc');
+        expect(find.text('Benutzername'), findsOneWidget);
+        expect(find.text('Pflichtfeld'), findsOneWidget);
+        await tester.enterText(find.byType(DesignTextField), 'Marc');
+        expect(typed, 'Marc');
 
-      // Swap external FocusNode to verify didUpdateWidget cleanly rebinds.
-      await tester.pumpWidget(
-        _host(
-          SizedBox(
-            width: 260,
-            child: DesignTextField(
-              label: 'Benutzername',
-              focusNode: nodeB,
-              enabled: false,
+        // Swap external FocusNode to verify didUpdateWidget cleanly rebinds.
+        await tester.pumpWidget(
+          _host(
+            SizedBox(
+              width: 260,
+              child: DesignTextField(
+                label: 'Benutzername',
+                focusNode: nodeB,
+                enabled: false,
+              ),
             ),
           ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-      nodeA.dispose();
-      nodeB.dispose();
-    });
+        );
+        expect(tester.takeException(), isNull);
+        nodeA.dispose();
+        nodeB.dispose();
+      },
+    );
 
     testWidgets('DesignPickerField opens sheet and emits selected value', (
       tester,
@@ -667,10 +676,7 @@ void main() {
                 label: 'Hohes Sheet öffnen',
                 onPressed: () => showDesignSheet<void>(
                   context: context,
-                  child: const SizedBox(
-                    width: double.infinity,
-                    height: 2000,
-                  ),
+                  child: const SizedBox(width: double.infinity, height: 2000),
                 ),
               ),
             ),
@@ -885,7 +891,9 @@ void main() {
                               margin: EdgeInsets.zero,
                               children: <Widget>[
                                 DesignListTile(
-                                  leading: const DesignAvatar(name: 'Max Muster'),
+                                  leading: const DesignAvatar(
+                                    name: 'Max Muster',
+                                  ),
                                   title: 'Benachrichtigungen aktivieren',
                                   subtitle: 'Push-Nachrichten empfangen',
                                   trailing: DesignSwitch(
@@ -912,7 +920,10 @@ void main() {
                               hint: 'Option wählen',
                               value: '1',
                               items: const <DesignPickerItem>[
-                                DesignPickerItem(value: '1', label: 'Erste Option'),
+                                DesignPickerItem(
+                                  value: '1',
+                                  label: 'Erste Option',
+                                ),
                               ],
                               onChanged: (_) {},
                             ),

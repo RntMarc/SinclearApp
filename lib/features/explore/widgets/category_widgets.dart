@@ -42,7 +42,11 @@ class CategoryPlaceList extends StatelessWidget {
           children: [
             Icon(Icons.error_outline, size: 48, color: tokens.danger),
             SizedBox(height: tokens.spaceSm),
-            DesignText(error!, style: DesignTextStyle.body, color: tokens.textHigh),
+            DesignText(
+              error!,
+              style: DesignTextStyle.body,
+              color: tokens.textHigh,
+            ),
             SizedBox(height: tokens.spaceLg),
             DesignButton(
               variant: DesignButtonVariant.filled,
@@ -83,9 +87,7 @@ class CategoryPlaceList extends StatelessWidget {
         itemCount: places.length + (loadingMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index >= places.length) {
-            return Center(
-              child: DesignSpinner(color: tokens.primary),
-            );
+            return Center(child: DesignSpinner(color: tokens.primary));
           }
           return PlaceCard(place: places[index]);
         },

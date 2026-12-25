@@ -136,9 +136,7 @@ class _DiscordRelinkScreenState extends State<DiscordRelinkScreen> {
 
     if (_loading) {
       return DesignSurface(
-        child: Center(
-          child: DesignSpinner(color: tokens.primary),
-        ),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
 
@@ -169,7 +167,9 @@ class _DiscordRelinkScreenState extends State<DiscordRelinkScreen> {
                     ),
                     SizedBox(height: tokens.spaceLg),
                     DesignText(
-                      hasDiscord ? 'Discord verbunden' : 'Kein Discord verknüpft',
+                      hasDiscord
+                          ? 'Discord verbunden'
+                          : 'Kein Discord verknüpft',
                       style: DesignTextStyle.title,
                     ),
                     SizedBox(height: tokens.spaceSm),

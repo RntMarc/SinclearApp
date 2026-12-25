@@ -86,9 +86,8 @@ class _DesignMediaViewerState extends State<DesignMediaViewer> {
               setState(() => _index = next);
               widget.onPageChanged?.call(next);
             },
-            itemBuilder: (context, index) => Center(
-              child: widget.itemBuilder(context, index),
-            ),
+            itemBuilder: (context, index) =>
+                Center(child: widget.itemBuilder(context, index)),
           ),
           Positioned(
             top: 0,

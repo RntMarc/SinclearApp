@@ -106,9 +106,7 @@ class _NewChatSheetState extends State<NewChatSheet> {
         if (_loading)
           Padding(
             padding: EdgeInsets.all(tokens.spaceLg),
-            child: Center(
-              child: DesignSpinner(color: tokens.primary),
-            ),
+            child: Center(child: DesignSpinner(color: tokens.primary)),
           )
         else if (_error != null)
           Padding(

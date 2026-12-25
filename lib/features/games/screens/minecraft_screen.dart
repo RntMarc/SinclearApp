@@ -885,9 +885,7 @@ class _MinecraftScreenState extends State<MinecraftScreen>
               ),
               Expanded(
                 child: _loading
-                    ? Center(
-                        child: DesignSpinner(color: tokens.primary),
-                      )
+                    ? Center(child: DesignSpinner(color: tokens.primary))
                     : DesignRefreshIndicator(
                         onRefresh: () => _loadAll(forceRefreshStatus: true),
                         child: CustomScrollView(
@@ -905,9 +903,7 @@ class _MinecraftScreenState extends State<MinecraftScreen>
                                 child: _contextBar(tokens),
                               ),
                             ),
-                            SliverToBoxAdapter(
-                              child: _tabStrip(tokens),
-                            ),
+                            SliverToBoxAdapter(child: _tabStrip(tokens)),
                             if (_error != null)
                               SliverToBoxAdapter(
                                 child: _errorCard(tokens, _error!),

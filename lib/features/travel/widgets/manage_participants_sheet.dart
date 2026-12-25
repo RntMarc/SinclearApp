@@ -168,7 +168,9 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
     if (!mounted) return;
 
     final existing = _entries.map((e) => e.id).toSet();
-    final available = candidates.where((c) => !existing.contains(c.id)).toList();
+    final available = candidates
+        .where((c) => !existing.contains(c.id))
+        .toList();
 
     final picked = await showDesignSheet<String>(
       context: context,
@@ -204,7 +206,11 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
       if (!mounted) return;
       showDesignToast(context, travelErrorMessage(e));
     } catch (e, st) {
-      developer.log('Accommodation assignment failed', error: e, stackTrace: st);
+      developer.log(
+        'Accommodation assignment failed',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       showDesignToast(context, 'Aktion fehlgeschlagen.');
     }

@@ -18,13 +18,17 @@ class SyncedWeatherPreferences {
   Future<List<SavedLocation>> _fetchFromServer() async {
     try {
       final remote = await _service.list();
-      return remote.map((uwl) => SavedLocation(
-        name: uwl.name,
-        slug: uwl.slug,
-        lat: uwl.lat,
-        lon: uwl.lon,
-        source: uwl.source,
-      )).toList();
+      return remote
+          .map(
+            (uwl) => SavedLocation(
+              name: uwl.name,
+              slug: uwl.slug,
+              lat: uwl.lat,
+              lon: uwl.lon,
+              source: uwl.source,
+            ),
+          )
+          .toList();
     } catch (_) {
       return [];
     }
@@ -33,23 +37,27 @@ class SyncedWeatherPreferences {
   Future<bool> addLocation(SavedLocation location) async {
     if (_locations.length >= kMaxSavedWeatherLocations) return false;
     try {
-      final created = await _service.create(UserWeatherLocation(
-        id: '',
-        name: location.name,
-        slug: location.slug,
-        lat: location.lat,
-        lon: location.lon,
-        source: location.source,
-        createdAt: '',
-        updatedAt: '',
-      ));
-      _locations.add(SavedLocation(
-        name: created.name,
-        slug: created.slug,
-        lat: created.lat,
-        lon: created.lon,
-        source: created.source,
-      ));
+      final created = await _service.create(
+        UserWeatherLocation(
+          id: '',
+          name: location.name,
+          slug: location.slug,
+          lat: location.lat,
+          lon: location.lon,
+          source: location.source,
+          createdAt: '',
+          updatedAt: '',
+        ),
+      );
+      _locations.add(
+        SavedLocation(
+          name: created.name,
+          slug: created.slug,
+          lat: created.lat,
+          lon: created.lon,
+          source: created.source,
+        ),
+      );
       return true;
     } catch (_) {
       return false;
@@ -72,24 +80,32 @@ class SyncedWeatherPreferences {
 
   Future<void> save(List<SavedLocation> locations) async {
     try {
-      final remoteLocations = locations.map((l) => UserWeatherLocation(
-        id: '',
-        name: l.name,
-        slug: l.slug,
-        lat: l.lat,
-        lon: l.lon,
-        source: l.source,
-        createdAt: '',
-        updatedAt: '',
-      )).toList();
+      final remoteLocations = locations
+          .map(
+            (l) => UserWeatherLocation(
+              id: '',
+              name: l.name,
+              slug: l.slug,
+              lat: l.lat,
+              lon: l.lon,
+              source: l.source,
+              createdAt: '',
+              updatedAt: '',
+            ),
+          )
+          .toList();
       final result = await _service.replaceAll(remoteLocations);
-      _locations = result.map((uwl) => SavedLocation(
-        name: uwl.name,
-        slug: uwl.slug,
-        lat: uwl.lat,
-        lon: uwl.lon,
-        source: uwl.source,
-      )).toList();
+      _locations = result
+          .map(
+            (uwl) => SavedLocation(
+              name: uwl.name,
+              slug: uwl.slug,
+              lat: uwl.lat,
+              lon: uwl.lon,
+              source: uwl.source,
+            ),
+          )
+          .toList();
     } catch (_) {
       _locations = locations;
     }

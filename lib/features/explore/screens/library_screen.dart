@@ -105,10 +105,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 icon: Icons.bookmark_rounded,
                 label: 'Lesezeichen',
               ),
-              DesignTabBarItem(
-                icon: Icons.place_rounded,
-                label: 'Meine Orte',
-              ),
+              DesignTabBarItem(icon: Icons.place_rounded, label: 'Meine Orte'),
             ],
           ),
           Expanded(

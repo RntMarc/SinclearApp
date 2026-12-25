@@ -4,7 +4,9 @@ class YoutubeHelper {
   YoutubeHelper._();
 
   static final _patterns = [
-    RegExp(r'(?:youtube\.com/watch\?.*v=|youtu\.be/|youtube\.com/shorts/|youtube\.com/embed/)([A-Za-z0-9_-]{11})'),
+    RegExp(
+      r'(?:youtube\.com/watch\?.*v=|youtu\.be/|youtube\.com/shorts/|youtube\.com/embed/)([A-Za-z0-9_-]{11})',
+    ),
   ];
 
   /// Returns the 11-character video ID or `null` if the URL is not a valid

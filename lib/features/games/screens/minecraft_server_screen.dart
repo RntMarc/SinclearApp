@@ -198,9 +198,7 @@ class _MinecraftServerScreenState extends State<MinecraftServerScreen>
           ),
           Expanded(
             child: _loading
-                ? Center(
-                    child: DesignSpinner(color: tokens.primary),
-                  )
+                ? Center(child: DesignSpinner(color: tokens.primary))
                 : DesignRefreshIndicator(
                     onRefresh: _load,
                     child: ListView(

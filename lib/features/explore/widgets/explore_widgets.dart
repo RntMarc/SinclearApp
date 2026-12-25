@@ -67,9 +67,7 @@ class ExploreSearchResults extends StatelessWidget {
             ),
             delegate: SliverChildBuilderDelegate((context, index) {
               if (index >= results.length) {
-                return Center(
-                  child: DesignSpinner(color: tokens.primary),
-                );
+                return Center(child: DesignSpinner(color: tokens.primary));
               }
               return PlaceCard(place: results[index]);
             }, childCount: results.length + (loadingMore ? 1 : 0)),
@@ -245,9 +243,7 @@ class ExploreSuggestionsList extends StatelessWidget {
                 if (loadingNew)
                   Padding(
                     padding: EdgeInsets.all(tokens.spaceXl),
-                    child: Center(
-                      child: DesignSpinner(color: tokens.primary),
-                    ),
+                    child: Center(child: DesignSpinner(color: tokens.primary)),
                   )
                 else if (newPlacesError != null)
                   DesignCard(
@@ -295,12 +291,7 @@ class ExploreSuggestionsList extends StatelessWidget {
         ),
         if (showBookmarks)
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              0,
-              tokens.spaceXl,
-              0,
-              tokens.spaceXl,
-            ),
+            padding: EdgeInsets.fromLTRB(0, tokens.spaceXl, 0, tokens.spaceXl),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

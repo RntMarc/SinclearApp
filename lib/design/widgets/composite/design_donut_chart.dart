@@ -239,7 +239,6 @@ class _DesignDonutChartState extends State<DesignDonutChart> {
       ),
     );
   }
-
 }
 
 class _DonutPainter extends CustomPainter {

@@ -31,14 +31,22 @@ void main() {
             );
           }
 
-          expectReadable('textHigh/background', tokens.textHigh, tokens.background);
+          expectReadable(
+            'textHigh/background',
+            tokens.textHigh,
+            tokens.background,
+          );
           expectReadable('textHigh/surface', tokens.textHigh, tokens.surface);
           expectReadable(
             'textHigh/surfaceVariant',
             tokens.textHigh,
             tokens.surfaceVariant,
           );
-          expectReadable('textLow/background', tokens.textLow, tokens.background);
+          expectReadable(
+            'textLow/background',
+            tokens.textLow,
+            tokens.background,
+          );
           expectReadable('textLow/surface', tokens.textLow, tokens.surface);
           expectReadable(
             'textLow/surfaceVariant',
@@ -47,7 +55,11 @@ void main() {
           );
           expectReadable('onPrimary/primary', tokens.onPrimary, tokens.primary);
           expectReadable('primary/surface', tokens.primary, tokens.surface);
-          expectReadable('primary/background', tokens.primary, tokens.background);
+          expectReadable(
+            'primary/background',
+            tokens.primary,
+            tokens.background,
+          );
           expectReadable(
             'onSecondary/secondary',
             tokens.onSecondary,
@@ -84,60 +96,66 @@ void main() {
       }
     });
 
-    test('CustomTokens preserves readable base & button pairs in both modes', () {
-      for (final brightness in Brightness.values) {
-        final tokens = CustomTokens(const Color(0xFFFFCA28), brightness);
-        expect(
-          DesignTokens.contrastRatio(tokens.onPrimary, tokens.primary),
-          greaterThanOrEqualTo(4.5),
-        );
-        expect(
-          DesignTokens.contrastRatio(tokens.onSecondary, tokens.secondary),
-          greaterThanOrEqualTo(4.5),
-        );
-        expect(
-          DesignTokens.contrastRatio(tokens.textHigh, tokens.surface),
-          greaterThanOrEqualTo(4.5),
-        );
-        expect(
-          DesignTokens.contrastRatio(tokens.textLow, tokens.surface),
-          greaterThanOrEqualTo(4.5),
-        );
-      }
-    });
+    test(
+      'CustomTokens preserves readable base & button pairs in both modes',
+      () {
+        for (final brightness in Brightness.values) {
+          final tokens = CustomTokens(const Color(0xFFFFCA28), brightness);
+          expect(
+            DesignTokens.contrastRatio(tokens.onPrimary, tokens.primary),
+            greaterThanOrEqualTo(4.5),
+          );
+          expect(
+            DesignTokens.contrastRatio(tokens.onSecondary, tokens.secondary),
+            greaterThanOrEqualTo(4.5),
+          );
+          expect(
+            DesignTokens.contrastRatio(tokens.textHigh, tokens.surface),
+            greaterThanOrEqualTo(4.5),
+          );
+          expect(
+            DesignTokens.contrastRatio(tokens.textLow, tokens.surface),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
+      },
+    );
   });
 
   group('DesignTokens scale, typography & motion invariants', () {
-    test('all variants expose Chivo font, fontVariations, monotonic scales', () {
-      for (final variant in AppDesign.all) {
-        for (final brightness in Brightness.values) {
-          final t = AppDesign.resolve(variant, brightness);
-          expect(t.fontFamily, 'Chivo');
-          expect(t.spaceXs, lessThan(t.spaceSm));
-          expect(t.spaceSm, lessThan(t.spaceMd));
-          expect(t.spaceMd, lessThan(t.spaceLg));
-          expect(t.spaceLg, lessThan(t.spaceXl));
-          expect(t.spaceXl, lessThan(t.spaceXxl));
-          expect(t.radiusSm, lessThan(t.radiusMd));
-          expect(t.radiusMd, lessThan(t.radiusLg));
-          expect(t.radiusLg, lessThan(t.radiusXl));
-          expect(t.radiusXl, lessThan(t.radiusPill));
-          expect(t.durationFast, lessThan(t.durationNormal));
-          expect(t.durationNormal, lessThan(t.durationSlow));
+    test(
+      'all variants expose Chivo font, fontVariations, monotonic scales',
+      () {
+        for (final variant in AppDesign.all) {
+          for (final brightness in Brightness.values) {
+            final t = AppDesign.resolve(variant, brightness);
+            expect(t.fontFamily, 'Chivo');
+            expect(t.spaceXs, lessThan(t.spaceSm));
+            expect(t.spaceSm, lessThan(t.spaceMd));
+            expect(t.spaceMd, lessThan(t.spaceLg));
+            expect(t.spaceLg, lessThan(t.spaceXl));
+            expect(t.spaceXl, lessThan(t.spaceXxl));
+            expect(t.radiusSm, lessThan(t.radiusMd));
+            expect(t.radiusMd, lessThan(t.radiusLg));
+            expect(t.radiusLg, lessThan(t.radiusXl));
+            expect(t.radiusXl, lessThan(t.radiusPill));
+            expect(t.durationFast, lessThan(t.durationNormal));
+            expect(t.durationNormal, lessThan(t.durationSlow));
 
-          for (final style in <TextStyle>[
-            t.displayStyle(t.textHigh),
-            t.titleStyle(t.textHigh),
-            t.subtitleStyle(t.textHigh),
-            t.bodyStyle(t.textHigh),
-            t.labelStyle(t.textHigh),
-          ]) {
-            expect(style.fontFamily, 'Chivo');
-            expect(style.fontVariations, isNotEmpty);
+            for (final style in <TextStyle>[
+              t.displayStyle(t.textHigh),
+              t.titleStyle(t.textHigh),
+              t.subtitleStyle(t.textHigh),
+              t.bodyStyle(t.textHigh),
+              t.labelStyle(t.textHigh),
+            ]) {
+              expect(style.fontFamily, 'Chivo');
+              expect(style.fontVariations, isNotEmpty);
+            }
           }
         }
-      }
-    });
+      },
+    );
   });
 
   group('DesignScope without Material Theme', () {
@@ -187,7 +205,10 @@ void main() {
           textDirection: TextDirection.ltr,
           child: MediaQuery(
             data: const MediaQueryData(),
-            child: DesignScope(variant: variant, child: const SizedBox.shrink()),
+            child: DesignScope(
+              variant: variant,
+              child: const SizedBox.shrink(),
+            ),
           ),
         ),
       );

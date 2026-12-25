@@ -10,10 +10,7 @@ import '../models/subscription_models.dart';
 /// Maps a [SubscriptionParticipant] model onto catalog primitives
 /// ([DesignAvatar], [DesignText]) and shows the payment status.
 class SubscriptionMemberRow extends StatelessWidget {
-  const SubscriptionMemberRow({
-    super.key,
-    required this.participant,
-  });
+  const SubscriptionMemberRow({super.key, required this.participant});
 
   final SubscriptionParticipant participant;
 

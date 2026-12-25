@@ -127,111 +127,111 @@ class _EventFormSheetState extends State<EventFormSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-            DesignText(
-              _isEditing ? 'Termin bearbeiten' : 'Neuer Termin',
-              style: DesignTextStyle.subtitle,
-              color: tokens.textHigh,
-            ),
-            SizedBox(height: tokens.spaceLg),
-            DesignTextField(hint: 'Titel *', controller: _titleController),
-            SizedBox(height: tokens.spaceMd),
-            DesignTextField(
-              controller: _descriptionController,
-              label: 'Beschreibung',
-              hint: 'Beschreibung',
-              textCapitalization: TextCapitalization.sentences,
-              maxLines: 3,
-            ),
-            SizedBox(height: tokens.spaceLg),
-            Row(
-              children: [
-                Expanded(
-                  child: DesignText(
-                    'Ganztägig',
-                    style: DesignTextStyle.label,
-                    color: tokens.textHigh,
-                  ),
+          DesignText(
+            _isEditing ? 'Termin bearbeiten' : 'Neuer Termin',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          DesignTextField(hint: 'Titel *', controller: _titleController),
+          SizedBox(height: tokens.spaceMd),
+          DesignTextField(
+            controller: _descriptionController,
+            label: 'Beschreibung',
+            hint: 'Beschreibung',
+            textCapitalization: TextCapitalization.sentences,
+            maxLines: 3,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          Row(
+            children: [
+              Expanded(
+                child: DesignText(
+                  'Ganztägig',
+                  style: DesignTextStyle.label,
+                  color: tokens.textHigh,
                 ),
-                DesignSwitch(
-                  value: _allDay,
-                  semanticLabel: 'Ganztägig',
-                  onChanged: (v) => setState(() => _allDay = v),
-                ),
-              ],
-            ),
-            SizedBox(height: tokens.spaceSm),
-            DesignText(
-              'Zeitzone',
-              style: DesignTextStyle.label,
-              color: tokens.textLow,
-            ),
-            SizedBox(height: tokens.spaceXs),
-            TimeZonePicker(
-              value: _timezone,
-              onChanged: (zone) => setState(() => _timezone = zone),
-            ),
-            SizedBox(height: tokens.spaceMd),
-            _DateTimePicker(
-              label: 'Beginn',
-              value: _allDay ? _startDate : _startWall,
-              showTime: !_allDay,
-              onChanged: (v) => setState(() {
-                if (_allDay) {
-                  _startDate = v;
-                } else {
-                  _startWall = v;
-                }
-              }),
-            ),
-            SizedBox(height: tokens.spaceMd),
-            _DateTimePicker(
-              label: 'Ende',
-              value: _allDay ? _endDate : _endWall,
-              showTime: !_allDay,
-              onChanged: (v) => setState(() {
-                if (_allDay) {
-                  _endDate = v;
-                } else {
-                  _endWall = v;
-                }
-              }),
-            ),
-            SizedBox(height: tokens.spaceLg),
-            DesignText(
-              'Sichtbarkeit',
-              style: DesignTextStyle.label,
-              color: tokens.textHigh,
-            ),
-            SizedBox(height: tokens.spaceXs),
-            _VisibilitySelector(
-              value: _visibility,
-              onChanged: (v) => setState(() => _visibility = v),
-            ),
-            SizedBox(height: tokens.spaceMd),
-            DesignText(
-              'Teilnehmer',
-              style: DesignTextStyle.label,
-              color: tokens.textHigh,
-            ),
-            SizedBox(height: tokens.spaceXs),
-            _ParticipantChips(
-              participantIds: _participantIds,
-              allUsers: _allUsers,
-              onRemove: (id) => setState(() => _participantIds.remove(id)),
-              onAdd: _pickParticipants,
-            ),
-            SizedBox(height: tokens.spaceLg),
-            SizedBox(
-              width: double.infinity,
-              child: DesignButton(
-                label: _isEditing ? 'Speichern' : 'Erstellen',
-                variant: DesignButtonVariant.filled,
-                onPressed: _submit,
               ),
+              DesignSwitch(
+                value: _allDay,
+                semanticLabel: 'Ganztägig',
+                onChanged: (v) => setState(() => _allDay = v),
+              ),
+            ],
+          ),
+          SizedBox(height: tokens.spaceSm),
+          DesignText(
+            'Zeitzone',
+            style: DesignTextStyle.label,
+            color: tokens.textLow,
+          ),
+          SizedBox(height: tokens.spaceXs),
+          TimeZonePicker(
+            value: _timezone,
+            onChanged: (zone) => setState(() => _timezone = zone),
+          ),
+          SizedBox(height: tokens.spaceMd),
+          _DateTimePicker(
+            label: 'Beginn',
+            value: _allDay ? _startDate : _startWall,
+            showTime: !_allDay,
+            onChanged: (v) => setState(() {
+              if (_allDay) {
+                _startDate = v;
+              } else {
+                _startWall = v;
+              }
+            }),
+          ),
+          SizedBox(height: tokens.spaceMd),
+          _DateTimePicker(
+            label: 'Ende',
+            value: _allDay ? _endDate : _endWall,
+            showTime: !_allDay,
+            onChanged: (v) => setState(() {
+              if (_allDay) {
+                _endDate = v;
+              } else {
+                _endWall = v;
+              }
+            }),
+          ),
+          SizedBox(height: tokens.spaceLg),
+          DesignText(
+            'Sichtbarkeit',
+            style: DesignTextStyle.label,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceXs),
+          _VisibilitySelector(
+            value: _visibility,
+            onChanged: (v) => setState(() => _visibility = v),
+          ),
+          SizedBox(height: tokens.spaceMd),
+          DesignText(
+            'Teilnehmer',
+            style: DesignTextStyle.label,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceXs),
+          _ParticipantChips(
+            participantIds: _participantIds,
+            allUsers: _allUsers,
+            onRemove: (id) => setState(() => _participantIds.remove(id)),
+            onAdd: _pickParticipants,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          SizedBox(
+            width: double.infinity,
+            child: DesignButton(
+              label: _isEditing ? 'Speichern' : 'Erstellen',
+              variant: DesignButtonVariant.filled,
+              onPressed: _submit,
             ),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _pickParticipants() async {
@@ -361,7 +361,15 @@ class _DateTimePicker extends StatelessWidget {
       lastDate: DateTime(2035),
     );
     if (picked != null) {
-      onChanged(DateTime(picked.year, picked.month, picked.day, value.hour, value.minute));
+      onChanged(
+        DateTime(
+          picked.year,
+          picked.month,
+          picked.day,
+          value.hour,
+          value.minute,
+        ),
+      );
     }
   }
 
@@ -371,7 +379,15 @@ class _DateTimePicker extends StatelessWidget {
       initialTime: TimeOfDay.fromDateTime(value),
     );
     if (picked != null) {
-      onChanged(DateTime(value.year, value.month, value.day, picked.hour, picked.minute));
+      onChanged(
+        DateTime(
+          value.year,
+          value.month,
+          value.day,
+          picked.hour,
+          picked.minute,
+        ),
+      );
     }
   }
 }

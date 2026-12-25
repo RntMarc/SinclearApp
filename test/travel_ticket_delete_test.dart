@@ -14,11 +14,8 @@ Widget wrap(Widget child) {
   );
 }
 
-TravelEventTicket ticket(String id, String type) => TravelEventTicket(
-  id: id,
-  type: type,
-  title: 'Ticket $id',
-);
+TravelEventTicket ticket(String id, String type) =>
+    TravelEventTicket(id: id, type: type, title: 'Ticket $id');
 
 void main() {
   testWidgets('löschbares Ticket zeigt nur bei user-Typ den Löschen-Button', (
@@ -47,12 +44,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      wrap(
-        TripTicketsTab(
-          tickets: [ticket('1', 'user')],
-          events: const [],
-        ),
-      ),
+      wrap(TripTicketsTab(tickets: [ticket('1', 'user')], events: const [])),
     );
     expect(find.byIcon(Icons.delete_outline_rounded), findsNothing);
   });

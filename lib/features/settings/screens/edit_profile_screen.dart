@@ -73,7 +73,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (!mounted) return;
       final normalized = _normalizeDate(user.birthday);
       if (kDebugMode) {
-        debugPrint('[edit_profile] _load: raw birthday="${user.birthday}" normalized="$normalized"');
+        debugPrint(
+          '[edit_profile] _load: raw birthday="${user.birthday}" normalized="$normalized"',
+        );
       }
       setState(() {
         _displayNameController.text = user.displayName;
@@ -302,9 +304,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     if (_loading) {
       return DesignSurface(
-        child: Center(
-          child: DesignSpinner(color: tokens.primary),
-        ),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
 
@@ -337,7 +337,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           child: preview == null
                               ? DesignText(
                                   _displayNameController.text.isNotEmpty
-                                      ? _displayNameController.text[0].toUpperCase()
+                                      ? _displayNameController.text[0]
+                                            .toUpperCase()
                                       : '?',
                                   style: DesignTextStyle.display,
                                 )
@@ -429,11 +430,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.cake_rounded, color: tokens.textLow, size: 20),
+                            Icon(
+                              Icons.cake_rounded,
+                              color: tokens.textLow,
+                              size: 20,
+                            ),
                             SizedBox(width: tokens.spaceSm),
                             Expanded(
                               child: DesignText(
-                                _birthday != null ? _birthday! : 'Nicht angegeben',
+                                _birthday != null
+                                    ? _birthday!
+                                    : 'Nicht angegeben',
                                 color: _birthday != null
                                     ? tokens.textHigh
                                     : tokens.textLow,

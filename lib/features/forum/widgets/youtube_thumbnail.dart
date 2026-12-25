@@ -42,9 +42,7 @@ class YouTubeThumbnail extends StatelessWidget {
               fit: BoxFit.cover,
               placeholder: (_, _) => Container(
                 color: tokens.surfaceVariant,
-                child: Center(
-                  child: DesignSpinner(color: tokens.primary),
-                ),
+                child: Center(child: DesignSpinner(color: tokens.primary)),
               ),
               errorWidget: (_, _, _) => Container(
                 color: tokens.surfaceVariant,

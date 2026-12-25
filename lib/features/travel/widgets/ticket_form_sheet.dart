@@ -20,11 +20,7 @@ Future<bool?> showTicketFormSheet({
 }) {
   return showDesignSheet<bool>(
     context: context,
-    child: _TicketFormSheet(
-      service: service,
-      tripId: tripId,
-      eventId: eventId,
-    ),
+    child: _TicketFormSheet(service: service, tripId: tripId, eventId: eventId),
   );
 }
 
@@ -33,11 +29,7 @@ class _TicketFormSheet extends StatefulWidget {
   final String? tripId;
   final String? eventId;
 
-  const _TicketFormSheet({
-    required this.service,
-    this.tripId,
-    this.eventId,
-  });
+  const _TicketFormSheet({required this.service, this.tripId, this.eventId});
 
   @override
   State<_TicketFormSheet> createState() => _TicketFormSheetState();

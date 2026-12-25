@@ -51,8 +51,11 @@ class DesignPreferences {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setDouble(_grainKey, value);
     } catch (e, st) {
-      developer.log('DesignPreferences.saveGrainOpacity failed',
-          error: e, stackTrace: st);
+      developer.log(
+        'DesignPreferences.saveGrainOpacity failed',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 
@@ -74,8 +77,11 @@ class DesignPreferences {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_themeModeKey, mode.name);
     } catch (e, st) {
-      developer.log('DesignPreferences.saveThemeMode failed',
-          error: e, stackTrace: st);
+      developer.log(
+        'DesignPreferences.saveThemeMode failed',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 
@@ -94,8 +100,11 @@ class DesignPreferences {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_customAccentKey, color.toARGB32());
     } catch (e, st) {
-      developer.log('DesignPreferences.saveCustomAccent failed',
-          error: e, stackTrace: st);
+      developer.log(
+        'DesignPreferences.saveCustomAccent failed',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 }

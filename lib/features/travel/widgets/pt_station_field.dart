@@ -114,11 +114,7 @@ class _PtStationFieldState extends State<PtStationField> {
           hint: widget.label,
           prefixIcon: Icons.train_rounded,
           suffix: _loading
-              ? DesignSpinner(
-                  size: 18,
-                  strokeWidth: 2,
-                  color: tokens.textLow,
-                )
+              ? DesignSpinner(size: 18, strokeWidth: 2, color: tokens.textLow)
               : _showSuggestions
               ? DesignIconButton(
                   icon: Icons.close_rounded,

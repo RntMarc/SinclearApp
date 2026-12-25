@@ -25,7 +25,10 @@ class DesignSubpageHeader extends StatelessWidget {
     final tokens = DesignTheme.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        tokens.spaceLg, tokens.spaceMd, tokens.spaceLg, tokens.spaceMd,
+        tokens.spaceLg,
+        tokens.spaceMd,
+        tokens.spaceLg,
+        tokens.spaceMd,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,

@@ -162,9 +162,7 @@ class _DeadlockMatchDetailScreenState extends State<DeadlockMatchDetailScreen> {
           ),
           Expanded(
             child: _loading
-                ? Center(
-                    child: DesignSpinner(color: tokens.primary),
-                  )
+                ? Center(child: DesignSpinner(color: tokens.primary))
                 : _error != null
                 ? _errorView(tokens)
                 : _detail == null

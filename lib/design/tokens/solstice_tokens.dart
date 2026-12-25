@@ -7,9 +7,8 @@ class SolsticeTokens extends DesignTokens {
   const SolsticeTokens(super.brightness);
 
   @override
-  Color get background => isDark
-      ? const Color(0xFF1A1408)
-      : const Color(0xFFFFF8EE);
+  Color get background =>
+      isDark ? const Color(0xFF1A1408) : const Color(0xFFFFF8EE);
 
   @override
   Gradient get backgroundGradient => isDark
@@ -33,29 +32,24 @@ class SolsticeTokens extends DesignTokens {
         );
 
   @override
-  Color get surface => isDark
-      ? const Color(0xFF2A2010)
-      : const Color(0xFFFFFFFF);
+  Color get surface =>
+      isDark ? const Color(0xFF2A2010) : const Color(0xFFFFFFFF);
 
   @override
-  Color get surfaceVariant => isDark
-      ? const Color(0xFF3A2E18)
-      : const Color(0xFFFFF3E0);
+  Color get surfaceVariant =>
+      isDark ? const Color(0xFF3A2E18) : const Color(0xFFFFF3E0);
 
   @override
-  Color get primary => isDark
-      ? const Color(0xFFFFCA28)
-      : const Color(0xFFB85000);
+  Color get primary =>
+      isDark ? const Color(0xFFFFCA28) : const Color(0xFFB85000);
 
   @override
-  Color get onPrimary => isDark
-      ? const Color(0xFF1A1408)
-      : const Color(0xFFFFFFFF);
+  Color get onPrimary =>
+      isDark ? const Color(0xFF1A1408) : const Color(0xFFFFFFFF);
 
   @override
-  Color get secondary => isDark
-      ? const Color(0xFFFFAB40)
-      : const Color(0xFFFF8F00);
+  Color get secondary =>
+      isDark ? const Color(0xFFFFAB40) : const Color(0xFFFF8F00);
 
   @override
   Color get onSecondary =>
@@ -84,9 +78,7 @@ class SolsticeTokens extends DesignTokens {
       isDark ? const Color(0xFF332810) : const Color(0xFFFFF0D6);
 
   @override
-  Color get glow => isDark
-      ? const Color(0xFFFFCA28)
-      : const Color(0xFFB85000);
+  Color get glow => isDark ? const Color(0xFFFFCA28) : const Color(0xFFB85000);
 
   @override
   Color get success => const Color(0xFF66BB6A);

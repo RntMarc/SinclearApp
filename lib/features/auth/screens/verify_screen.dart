@@ -82,9 +82,12 @@ class _VerifyScreenState extends State<VerifyScreen> {
       );
       if (!mounted) return;
 
-      showDesignToast(context, _method == 'discord_register'
-                ? 'Konto erstellt!'
-                : 'Erfolgreich angemeldet!');
+      showDesignToast(
+        context,
+        _method == 'discord_register'
+            ? 'Konto erstellt!'
+            : 'Erfolgreich angemeldet!',
+      );
 
       if (kIsWeb) {
         // Web: Push (VAPID) direkt einrichten, kein Android-Setup nötig.

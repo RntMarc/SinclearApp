@@ -26,10 +26,7 @@ Future<void> showStoryViewersSheet(
 }
 
 class _StoryViewersContent extends StatefulWidget {
-  const _StoryViewersContent({
-    required this.storyId,
-    required this.service,
-  });
+  const _StoryViewersContent({required this.storyId, required this.service});
 
   final String storyId;
   final StoriesService service;
@@ -110,7 +107,8 @@ class _StoryViewersContentState extends State<_StoryViewersContent> {
           ),
           SizedBox(height: tokens.spaceLg),
         ] else ...[
-          for (var i = 0; i < _viewers.length; i++) _ViewerTile(viewer: _viewers[i]),
+          for (var i = 0; i < _viewers.length; i++)
+            _ViewerTile(viewer: _viewers[i]),
         ],
       ],
     );

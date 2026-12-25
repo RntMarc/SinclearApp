@@ -74,10 +74,7 @@ class _MinecraftActivityCardState extends State<MinecraftActivityCard> {
                 SizedBox(
                   width: 16,
                   height: 16,
-                  child: DesignSpinner(
-                    strokeWidth: 2,
-                    color: tokens.primary,
-                  ),
+                  child: DesignSpinner(strokeWidth: 2, color: tokens.primary),
                 ),
                 SizedBox(width: tokens.spaceSm),
               ],

@@ -6,11 +6,7 @@ import '../models/subscription_models.dart';
 
 /// Thin adapter that maps a [Subscription] model onto a [DesignGridCard].
 class SubscriptionCard extends StatelessWidget {
-  const SubscriptionCard({
-    super.key,
-    required this.subscription,
-    this.onTap,
-  });
+  const SubscriptionCard({super.key, required this.subscription, this.onTap});
 
   final Subscription subscription;
   final VoidCallback? onTap;

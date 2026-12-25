@@ -120,9 +120,7 @@ class PublicTransportService {
   }) async {
     final data = await _api.patch(
       '/public-transport/journeys/$journeyId',
-      body: {
-        'tripId': ?tripId,
-      },
+      body: {'tripId': ?tripId},
       token: await _token(),
     );
     return PtSavedJourney.fromJson(data['data'] as Map<String, dynamic>);

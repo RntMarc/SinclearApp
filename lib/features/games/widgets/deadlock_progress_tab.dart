@@ -130,8 +130,9 @@ class _DeadlockActivityCardState extends State<DeadlockActivityCard> {
               index: DeadlockActivityCard.dayOptions
                   .indexOf(_days)
                   .clamp(0, DeadlockActivityCard.dayOptions.length - 1),
-              onChanged: (index) =>
-                  setState(() => _days = DeadlockActivityCard.dayOptions[index]),
+              onChanged: (index) => setState(
+                () => _days = DeadlockActivityCard.dayOptions[index],
+              ),
               items: <DesignTabBarItem>[
                 for (final days in DeadlockActivityCard.dayOptions)
                   DesignTabBarItem(label: '$days T'),

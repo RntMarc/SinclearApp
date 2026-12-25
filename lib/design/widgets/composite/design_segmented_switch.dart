@@ -13,10 +13,9 @@ class DesignSegmentedSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final active = DesignScope.variantOf(context);
     final notifier = DesignScope.notifierOf(context);
-    final activeIndex = AppDesign.all.indexOf(active).clamp(
-      0,
-      AppDesign.all.length - 1,
-    );
+    final activeIndex = AppDesign.all
+        .indexOf(active)
+        .clamp(0, AppDesign.all.length - 1);
 
     return DesignTabBar(
       padding: EdgeInsets.zero,

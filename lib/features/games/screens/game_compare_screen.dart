@@ -233,9 +233,7 @@ class _GameCompareScreenState extends State<GameCompareScreen> {
           ),
           Expanded(
             child: _loading
-                ? Center(
-                    child: DesignSpinner(color: tokens.primary),
-                  )
+                ? Center(child: DesignSpinner(color: tokens.primary))
                 : _error != null
                 ? _errorState(context)
                 : _content(context, game?.name ?? widget.game),

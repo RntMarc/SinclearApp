@@ -128,45 +128,48 @@ void main() {
 
     test('Gestern', () {
       final iso = toApiDate(
-        today.subtract(const Duration(days: 1)).add(
-          const Duration(hours: 9, minutes: 15),
-        ),
+        today
+            .subtract(const Duration(days: 1))
+            .add(const Duration(hours: 9, minutes: 15)),
       );
       expect(formatRelativeDayTime(iso), 'Gestern, 09:15');
     });
 
     test('Vorgestern', () {
       final iso = toApiDate(
-        today.subtract(const Duration(days: 2)).add(
-          const Duration(hours: 18, minutes: 40),
-        ),
+        today
+            .subtract(const Duration(days: 2))
+            .add(const Duration(hours: 18, minutes: 40)),
       );
       expect(formatRelativeDayTime(iso), 'Vorgestern, 18:40');
     });
 
     test('Vor 3–6 Tagen', () {
       final iso3 = toApiDate(
-        today.subtract(const Duration(days: 3)).add(
-          const Duration(hours: 11, minutes: 22),
-        ),
+        today
+            .subtract(const Duration(days: 3))
+            .add(const Duration(hours: 11, minutes: 22)),
       );
       expect(formatRelativeDayTime(iso3), 'Vor 3 Tagen, 11:22');
 
       final iso5 = toApiDate(
-        today.subtract(const Duration(days: 5)).add(
-          const Duration(hours: 7, minutes: 5),
-        ),
+        today
+            .subtract(const Duration(days: 5))
+            .add(const Duration(hours: 7, minutes: 5)),
       );
       expect(formatRelativeDayTime(iso5), 'Vor 5 Tagen, 07:05');
     });
 
     test('Ab 7 Tagen absolutes Datum', () {
       final iso = toApiDate(
-        today.subtract(const Duration(days: 7)).add(
-          const Duration(hours: 14, minutes: 0),
-        ),
+        today
+            .subtract(const Duration(days: 7))
+            .add(const Duration(hours: 14, minutes: 0)),
       );
-      expect(formatRelativeDayTime(iso), '${formatDate(parseApiDate(iso))}, 14:00');
+      expect(
+        formatRelativeDayTime(iso),
+        '${formatDate(parseApiDate(iso))}, 14:00',
+      );
     });
   });
 
@@ -309,7 +312,10 @@ void main() {
     test('formatTimeInZone und formatDateTimeInZone', () {
       final instant = DateTime.utc(2026, 7, 1, 8);
       expect(formatTimeInZone(instant, 'Europe/Berlin'), '10:00');
-      expect(formatDateTimeInZone(instant, 'Europe/Berlin'), '01.07.2026 10:00');
+      expect(
+        formatDateTimeInZone(instant, 'Europe/Berlin'),
+        '01.07.2026 10:00',
+      );
     });
 
     test('formatInstantRangeInZone eintägig und mehrtägig', () {

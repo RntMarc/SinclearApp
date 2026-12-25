@@ -256,9 +256,7 @@ class _PollListScreenState extends State<PollListScreen> {
                       return Padding(
                         padding: EdgeInsets.all(tokens.spaceLg),
                         child: Center(
-                          child: DesignSpinner(
-                            color: tokens.primary,
-                          ),
+                          child: DesignSpinner(color: tokens.primary),
                         ),
                       );
                     }

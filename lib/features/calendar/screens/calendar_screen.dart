@@ -484,9 +484,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         child: SizedBox(
                           height: 300,
                           child: Center(
-                            child: DesignSpinner(
-                              color: tokens.primary,
-                            ),
+                            child: DesignSpinner(color: tokens.primary),
                           ),
                         ),
                       )

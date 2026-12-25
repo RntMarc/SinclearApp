@@ -83,7 +83,10 @@ class ForumWidgetSpec extends DashboardWidgetSpec {
   String get listRoute => '/forum';
 
   @override
-  Future<List<DashboardRow>> fetch(int count, {DashboardWidgetConfig? config}) async {
+  Future<List<DashboardRow>> fetch(
+    int count, {
+    DashboardWidgetConfig? config,
+  }) async {
     final response = await _service.getFeed(page: 1, limit: count * 3);
     final cutoff = DateTime.now().subtract(const Duration(days: 14));
     final rows = <ForumRow>[];

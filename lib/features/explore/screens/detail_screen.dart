@@ -429,10 +429,13 @@ class _DetailScreenState extends State<DetailScreen> {
     } catch (e, st) {
       developer.log('Failed to upload review photo', error: e, stackTrace: st);
       if (!mounted) return;
-      showDesignToast(context, e is ApiException
-                ? 'Bewertung gespeichert, aber das Foto konnte nicht '
-                      'hochgeladen werden.'
-                : 'Bewertung gespeichert, Foto-Fehler: $e');
+      showDesignToast(
+        context,
+        e is ApiException
+            ? 'Bewertung gespeichert, aber das Foto konnte nicht '
+                  'hochgeladen werden.'
+            : 'Bewertung gespeichert, Foto-Fehler: $e',
+      );
     }
   }
 

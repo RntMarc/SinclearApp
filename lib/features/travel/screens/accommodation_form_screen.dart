@@ -243,7 +243,10 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
                           SizedBox(height: tokens.spaceMd),
                           _label(tokens, 'Adresse'),
                           SizedBox(height: tokens.spaceSm),
-                          DesignTextField(hint: 'Adresse', controller: _address),
+                          DesignTextField(
+                            hint: 'Adresse',
+                            controller: _address,
+                          ),
                           SizedBox(height: tokens.spaceMd),
                           _label(tokens, 'Kontakt'),
                           SizedBox(height: tokens.spaceSm),

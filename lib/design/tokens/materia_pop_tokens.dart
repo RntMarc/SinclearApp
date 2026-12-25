@@ -7,9 +7,8 @@ class MateriaPopTokens extends DesignTokens {
   const MateriaPopTokens(super.brightness);
 
   @override
-  Color get background => isDark
-      ? const Color(0xFF1A0F2E)
-      : const Color(0xFFFDF2F8);
+  Color get background =>
+      isDark ? const Color(0xFF1A0F2E) : const Color(0xFFFDF2F8);
 
   @override
   Gradient get backgroundGradient => isDark
@@ -33,29 +32,24 @@ class MateriaPopTokens extends DesignTokens {
         );
 
   @override
-  Color get surface => isDark
-      ? const Color(0xFF392360)
-      : const Color(0xFFFFFFFF);
+  Color get surface =>
+      isDark ? const Color(0xFF392360) : const Color(0xFFFFFFFF);
 
   @override
-  Color get surfaceVariant => isDark
-      ? const Color(0xFF4A2D78)
-      : const Color(0xFFF6ECFF);
+  Color get surfaceVariant =>
+      isDark ? const Color(0xFF4A2D78) : const Color(0xFFF6ECFF);
 
   @override
-  Color get primary => isDark
-      ? const Color(0xFFA78BFA)
-      : const Color(0xFF7C3AED);
+  Color get primary =>
+      isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED);
 
   @override
-  Color get onPrimary => isDark
-      ? const Color(0xFF1A0F2E)
-      : const Color(0xFFFFFFFF);
+  Color get onPrimary =>
+      isDark ? const Color(0xFF1A0F2E) : const Color(0xFFFFFFFF);
 
   @override
-  Color get secondary => isDark
-      ? const Color(0xFFF0A6D4)
-      : const Color(0xFFF472B6);
+  Color get secondary =>
+      isDark ? const Color(0xFFF0A6D4) : const Color(0xFFF472B6);
 
   @override
   Color get onSecondary => const Color(0xFF2A0F22);
@@ -83,9 +77,7 @@ class MateriaPopTokens extends DesignTokens {
       isDark ? const Color(0xFF3A2860) : const Color(0xFFF0E2F5);
 
   @override
-  Color get glow => isDark
-      ? const Color(0xFFA78BFA)
-      : const Color(0xFF7C3AED);
+  Color get glow => isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED);
 
   @override
   Color get success => const Color(0xFF22C55E);

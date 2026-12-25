@@ -993,10 +993,7 @@ void main() {
 
     await service.fetchUserPresence('u2');
     expect(api.calledPaths, ['/chat/presence/u2']);
-    expect(
-      service.lastSeenAt('u2'),
-      DateTime.utc(2026, 12, 23, 16, 30),
-    );
+    expect(service.lastSeenAt('u2'), DateTime.utc(2026, 12, 23, 16, 30));
   });
 
   test(

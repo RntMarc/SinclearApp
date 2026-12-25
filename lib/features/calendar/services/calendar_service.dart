@@ -111,8 +111,14 @@ class CalendarService {
       if (startAt == null || endAt == null) {
         throw ArgumentError('startAt/endAt required for timed events');
       }
-      body['startAt'] = toApiInstant(wallTimeToInstant(startAt, timezone), timezone);
-      body['endAt'] = toApiInstant(wallTimeToInstant(endAt, timezone), timezone);
+      body['startAt'] = toApiInstant(
+        wallTimeToInstant(startAt, timezone),
+        timezone,
+      );
+      body['endAt'] = toApiInstant(
+        wallTimeToInstant(endAt, timezone),
+        timezone,
+      );
     }
     if (description != null) body['description'] = description;
     if (participantIds != null && participantIds.isNotEmpty) {

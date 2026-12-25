@@ -183,9 +183,7 @@ class _EditContactScreenState extends State<EditContactScreen> {
 
     if (_loading) {
       return DesignSurface(
-        child: Center(
-          child: DesignSpinner(color: tokens.primary),
-        ),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
 
@@ -272,69 +270,72 @@ class _EditContactScreenState extends State<EditContactScreen> {
     );
   }
 
-Widget _contactField({
-  required DesignTokens tokens,
-  required IconData prefixIcon,
-  required String label,
-  required TextEditingController controller,
-  required String hint,
-  required int visibility,
-  required ValueChanged<int> onVisibilityChanged,
-}) {
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: EdgeInsets.only(left: tokens.spaceXs),
-        child: DesignText(label, style: DesignTextStyle.label),
-      ),
-      SizedBox(height: tokens.spaceXs),
-      DesignTextField(
-        controller: controller,
-        hint: hint,
-        prefixIcon: prefixIcon,
-        suffix: VisibilityBadge(value: visibility, onChanged: onVisibilityChanged),
-      ),
-    ],
-  );
-}
+  Widget _contactField({
+    required DesignTokens tokens,
+    required IconData prefixIcon,
+    required String label,
+    required TextEditingController controller,
+    required String hint,
+    required int visibility,
+    required ValueChanged<int> onVisibilityChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(left: tokens.spaceXs),
+          child: DesignText(label, style: DesignTextStyle.label),
+        ),
+        SizedBox(height: tokens.spaceXs),
+        DesignTextField(
+          controller: controller,
+          hint: hint,
+          prefixIcon: prefixIcon,
+          suffix: VisibilityBadge(
+            value: visibility,
+            onChanged: onVisibilityChanged,
+          ),
+        ),
+      ],
+    );
+  }
 
-Widget _matrixField(DesignTokens tokens) {
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        children: [
-          Icon(Icons.forum_rounded, size: 18, color: tokens.primary),
-          SizedBox(width: tokens.spaceSm),
-          const DesignText('Matrix', style: DesignTextStyle.label),
-        ],
-      ),
-      SizedBox(height: tokens.spaceSm),
-      Row(
-        children: [
-          const SizedBox(width: 26),
-          Expanded(
-            child: DesignTextField(
-              controller: _matrixUserController,
-              hint: 'Benutzername',
+  Widget _matrixField(DesignTokens tokens) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.forum_rounded, size: 18, color: tokens.primary),
+            SizedBox(width: tokens.spaceSm),
+            const DesignText('Matrix', style: DesignTextStyle.label),
+          ],
+        ),
+        SizedBox(height: tokens.spaceSm),
+        Row(
+          children: [
+            const SizedBox(width: 26),
+            Expanded(
+              child: DesignTextField(
+                controller: _matrixUserController,
+                hint: 'Benutzername',
+              ),
             ),
-          ),
-          SizedBox(width: tokens.spaceSm),
-          Expanded(
-            child: DesignTextField(
-              controller: _matrixServerController,
-              hint: 'matrix.org',
+            SizedBox(width: tokens.spaceSm),
+            Expanded(
+              child: DesignTextField(
+                controller: _matrixServerController,
+                hint: 'matrix.org',
+              ),
             ),
-          ),
-          SizedBox(width: tokens.spaceSm),
-          VisibilityBadge(
-            value: _matrixVisibility,
-            onChanged: (v) => setState(() => _matrixVisibility = v),
-          ),
-        ],
-      ),
-    ],
-  );
-}
+            SizedBox(width: tokens.spaceSm),
+            VisibilityBadge(
+              value: _matrixVisibility,
+              onChanged: (v) => setState(() => _matrixVisibility = v),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }

@@ -33,11 +33,7 @@ class SuggestionList extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.feedback_outlined,
-              size: 48,
-              color: tokens.textLow,
-            ),
+            Icon(Icons.feedback_outlined, size: 48, color: tokens.textLow),
             SizedBox(height: tokens.spaceMd),
             DesignText(
               'Noch keine Vorschläge vorhanden.',

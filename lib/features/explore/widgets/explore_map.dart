@@ -54,8 +54,7 @@ class _ExploreMapState extends State<ExploreMap> {
 
   @override
   Widget build(BuildContext context) {
-    final markers =
-        _cachedMarkers ??= _buildMarkers(widget.places);
+    final markers = _cachedMarkers ??= _buildMarkers(widget.places);
     final initialCenter =
         widget.center ??
         (markers.isNotEmpty

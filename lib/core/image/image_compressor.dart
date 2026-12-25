@@ -27,9 +27,7 @@ Uint8List? compressImage(
 }) {
   final decoded = img.decodeImage(bytes);
   if (decoded == null) {
-    _log.warning(
-      'compressImage: decode failed, input=${bytes.length}B',
-    );
+    _log.warning('compressImage: decode failed, input=${bytes.length}B');
     return null;
   }
 
@@ -47,9 +45,7 @@ Uint8List? compressImage(
       height: decoded.height >= decoded.width ? maxDimension : null,
       interpolation: img.Interpolation.linear,
     );
-    _log.fine(
-      'compressImage: resized to ${resized.width}x${resized.height}',
-    );
+    _log.fine('compressImage: resized to ${resized.width}x${resized.height}');
   }
 
   var quality = _initialQuality;
@@ -59,9 +55,7 @@ Uint8List? compressImage(
     final encoded = Uint8List.fromList(
       img.encodeJpg(resized, quality: quality),
     );
-    _log.fine(
-      'compressImage: quality=$quality, size=${encoded.length}B',
-    );
+    _log.fine('compressImage: quality=$quality, size=${encoded.length}B');
     if (encoded.length <= maxBytes) return encoded;
     lastEncoded = encoded;
     quality -= _qualityStep;
@@ -89,14 +83,12 @@ Uint8List? compressImage(
 
   // Last resort: return best-effort or null when way too big.
   if (lastEncoded != null && lastEncoded.length <= maxBytes * 1.25) {
-    _log.info(
-      'compressImage: returning best-effort (${lastEncoded.length}B)',
-    );
+    _log.info('compressImage: returning best-effort (${lastEncoded.length}B)');
     return lastEncoded;
   }
 
-    _log.severe(
-      'compressImage: FAILED – cannot compress below ${maxBytes ~/ 1024} KB',
-    );
+  _log.severe(
+    'compressImage: FAILED – cannot compress below ${maxBytes ~/ 1024} KB',
+  );
   return null;
 }

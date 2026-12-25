@@ -70,7 +70,11 @@ class _PlaceConfirmScreenState extends State<PlaceConfirmScreen> {
         _loadingCategory = false;
       });
     } catch (e, st) {
-      developer.log('Failed to load category preview', error: e, stackTrace: st);
+      developer.log(
+        'Failed to load category preview',
+        error: e,
+        stackTrace: st,
+      );
       if (!mounted) return;
       setState(() {
         _loadingCategory = false;
@@ -158,7 +162,10 @@ class _PlaceConfirmScreenState extends State<PlaceConfirmScreen> {
   Widget _buildStepper(DesignTokens tokens) {
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        tokens.spaceLg, tokens.spaceMd, tokens.spaceLg, 0,
+        tokens.spaceLg,
+        tokens.spaceMd,
+        tokens.spaceLg,
+        0,
       ),
       child: Row(
         children: [
@@ -183,11 +190,9 @@ class _PlaceConfirmScreenState extends State<PlaceConfirmScreen> {
         color: done
             ? tokens.primary
             : active
-                ? Colors.transparent
-                : tokens.border,
-        border: active
-            ? Border.all(color: tokens.primary, width: 2)
-            : null,
+            ? Colors.transparent
+            : tokens.border,
+        border: active ? Border.all(color: tokens.primary, width: 2) : null,
       ),
       child: done
           ? Icon(Icons.check, size: 16, color: tokens.onPrimary)
@@ -407,14 +412,18 @@ class _PlaceConfirmScreenState extends State<PlaceConfirmScreen> {
             ),
           DesignButton(
             variant: DesignButtonVariant.filled,
-            label: _submitting ? 'Wird hinzugefügt…' : 'Ort hinzufügen & bewerten',
+            label: _submitting
+                ? 'Wird hinzugefügt…'
+                : 'Ort hinzufügen & bewerten',
             fullWidth: true,
             icon: Icons.add_location_alt_rounded,
             loading: _submitting,
             onPressed:
-                _rating == 0 || _commentController.text.trim().isEmpty || _submitting
-                    ? null
-                    : _submit,
+                _rating == 0 ||
+                    _commentController.text.trim().isEmpty ||
+                    _submitting
+                ? null
+                : _submit,
           ),
         ],
       ),

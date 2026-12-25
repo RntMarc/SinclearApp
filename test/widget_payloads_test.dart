@@ -79,31 +79,34 @@ void main() {
       expect(payload.items, isEmpty);
     });
 
-    test('fällt bei leerem/Whitespace-Titel auf Text oder Typ-Label zurück', () {
-      final unread = [
-        NotificationItem(
-          id: '1',
-          type: 'forum_reply',
-          title: '   ',
-          text: 'Max hat geantwortet',
-          data: const [
-            NotificationRelation(
-              relation: 'parent_forum',
-              object: 'Forum',
-              identifier: 'f1',
-            ),
-            NotificationRelation(
-              relation: 'parent_post',
-              object: 'ForumPost',
-              identifier: 'p1',
-            ),
-          ],
-          createdAt: DateTime.utc(2026, 1, 1),
-        ),
-      ];
-      final payload = ActivityPayload.fromUnread(unread);
-      expect(payload.items.single.label, 'Max hat geantwortet');
-    });
+    test(
+      'fällt bei leerem/Whitespace-Titel auf Text oder Typ-Label zurück',
+      () {
+        final unread = [
+          NotificationItem(
+            id: '1',
+            type: 'forum_reply',
+            title: '   ',
+            text: 'Max hat geantwortet',
+            data: const [
+              NotificationRelation(
+                relation: 'parent_forum',
+                object: 'Forum',
+                identifier: 'f1',
+              ),
+              NotificationRelation(
+                relation: 'parent_post',
+                object: 'ForumPost',
+                identifier: 'p1',
+              ),
+            ],
+            createdAt: DateTime.utc(2026, 1, 1),
+          ),
+        ];
+        final payload = ActivityPayload.fromUnread(unread);
+        expect(payload.items.single.label, 'Max hat geantwortet');
+      },
+    );
   });
 
   group('TodayPayload.fromEntries', () {
@@ -119,7 +122,11 @@ void main() {
           id: 'ev1',
           title: 'Konzert',
         ),
-        const CalendarEntry(type: CalendarEntryType.trip, id: 't1', title: 'Berlin'),
+        const CalendarEntry(
+          type: CalendarEntryType.trip,
+          id: 't1',
+          title: 'Berlin',
+        ),
         const CalendarEntry(
           type: CalendarEntryType.birthday,
           id: 'b1',

@@ -24,10 +24,12 @@ class OgHelper {
 
     try {
       final uri = Uri.parse(url);
-      final response = await http.get(uri).timeout(
-        const Duration(seconds: 5),
-        onTimeout: () => http.Response('', 408),
-      );
+      final response = await http
+          .get(uri)
+          .timeout(
+            const Duration(seconds: 5),
+            onTimeout: () => http.Response('', 408),
+          );
       if (response.statusCode != 200) {
         const data = OgData();
         _cache[url] = data;

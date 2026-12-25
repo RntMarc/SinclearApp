@@ -246,9 +246,7 @@ class _TravelScreenState extends State<TravelScreen> {
           children: [
             SizedBox(
               height: MediaQuery.of(context).size.height * 0.5,
-              child: Center(
-                child: DesignSpinner(color: tokens.primary),
-              ),
+              child: Center(child: DesignSpinner(color: tokens.primary)),
             ),
           ],
         ),

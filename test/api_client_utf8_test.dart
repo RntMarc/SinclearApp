@@ -25,31 +25,30 @@ void main() {
     final response = await api.get('/notifications');
 
     expect(response['title'], 'Neue Story');
-    expect(
-      response['text'],
-      'Jemand hat eine neue Story veröffentlicht.',
-    );
+    expect(response['text'], 'Jemand hat eine neue Story veröffentlicht.');
   });
 
-  test('wirft bei Nicht-2xx trotz UTF-8-Dekodierung eine ApiException',
-      () async {
-    final client = MockClient((request) async {
-      final bytes = utf8.encode('{"error":"ungültig","message":"Grüße"}');
-      return http.Response.bytes(
-        bytes,
-        400,
-        headers: {'content-type': 'application/json'},
+  test(
+    'wirft bei Nicht-2xx trotz UTF-8-Dekodierung eine ApiException',
+    () async {
+      final client = MockClient((request) async {
+        final bytes = utf8.encode('{"error":"ungültig","message":"Grüße"}');
+        return http.Response.bytes(
+          bytes,
+          400,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final api = ApiClient(baseUrl: 'https://example.test', client: client);
+
+      await expectLater(
+        api.get('/stories'),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.message, 'message', 'Grüße')
+              .having((e) => e.statusCode, 'statusCode', 400),
+        ),
       );
-    });
-    final api = ApiClient(baseUrl: 'https://example.test', client: client);
-
-    await expectLater(
-      api.get('/stories'),
-      throwsA(
-        isA<ApiException>()
-            .having((e) => e.message, 'message', 'Grüße')
-            .having((e) => e.statusCode, 'statusCode', 400),
-      ),
-    );
-  });
+    },
+  );
 }

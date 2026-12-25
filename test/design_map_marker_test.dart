@@ -52,33 +52,20 @@ void main() {
         onTap: () => tapped = true,
       );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: marker.child,
-          ),
-        ),
-      );
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: marker.child)));
 
       await tester.tap(find.byType(GestureDetector));
       expect(tapped, isTrue);
     });
 
-    testWidgets('marker without onTap has no GestureDetector',
-        (tester) async {
+    testWidgets('marker without onTap has no GestureDetector', (tester) async {
       final marker = designMapMarker(
         point: const LatLng(51.0, 10.0),
         icon: Icons.location_on,
         color: Colors.red,
       );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: marker.child,
-          ),
-        ),
-      );
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: marker.child)));
 
       expect(find.byType(GestureDetector), findsNothing);
     });

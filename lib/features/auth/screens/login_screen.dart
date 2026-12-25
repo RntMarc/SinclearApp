@@ -91,11 +91,14 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
       if (!mounted) return;
-      context.go('/login/verify', extra: {
-        'method': 'discord',
-        'discordUrl': response.url,
-        'sessionId': response.sessionId,
-      });
+      context.go(
+        '/login/verify',
+        extra: {
+          'method': 'discord',
+          'discordUrl': response.url,
+          'sessionId': response.sessionId,
+        },
+      );
     } on ApiException catch (e) {
       developer.log(
         'Discord login failed: ${e.errorCode}',

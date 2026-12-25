@@ -49,7 +49,8 @@ class DesignAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final initials = computeInitials(name);
-    final label = semanticLabel ?? (name.trim().isNotEmpty ? name.trim() : null);
+    final label =
+        semanticLabel ?? (name.trim().isNotEmpty ? name.trim() : null);
 
     final avatar = Container(
       width: size,

@@ -68,9 +68,8 @@ class CustomTokens extends DesignTokens {
   // Neutral backgrounds & surfaces — warm gray that works with any accent.
 
   @override
-  Color get background => isDark
-      ? const Color(0xFF121218)
-      : const Color(0xFFFAFAFA);
+  Color get background =>
+      isDark ? const Color(0xFF121218) : const Color(0xFFFAFAFA);
 
   @override
   Gradient get backgroundGradient => isDark
@@ -79,14 +78,12 @@ class CustomTokens extends DesignTokens {
           end: Alignment.bottomRight,
           colors: <Color>[
             const Color(0xFF121218),
-            HSLColor.fromColor(accent)
-                .withLightness(0.12)
-                .withSaturation(0.15)
-                .toColor(),
-            HSLColor.fromColor(accent)
-                .withLightness(0.14)
-                .withSaturation(0.10)
-                .toColor(),
+            HSLColor.fromColor(
+              accent,
+            ).withLightness(0.12).withSaturation(0.15).toColor(),
+            HSLColor.fromColor(
+              accent,
+            ).withLightness(0.14).withSaturation(0.10).toColor(),
           ],
         )
       : LinearGradient(
@@ -94,26 +91,22 @@ class CustomTokens extends DesignTokens {
           end: Alignment.bottomRight,
           colors: <Color>[
             const Color(0xFFFAFAFA),
-            HSLColor.fromColor(accent)
-                .withLightness(0.97)
-                .withSaturation(0.12)
-                .toColor(),
-            HSLColor.fromColor(accent)
-                .withLightness(0.95)
-                .withSaturation(0.08)
-                .toColor(),
+            HSLColor.fromColor(
+              accent,
+            ).withLightness(0.97).withSaturation(0.12).toColor(),
+            HSLColor.fromColor(
+              accent,
+            ).withLightness(0.95).withSaturation(0.08).toColor(),
           ],
         );
 
   @override
-  Color get surface => isDark
-      ? const Color(0xFF1E1E26)
-      : const Color(0xFFFFFFFF);
+  Color get surface =>
+      isDark ? const Color(0xFF1E1E26) : const Color(0xFFFFFFFF);
 
   @override
-  Color get surfaceVariant => isDark
-      ? const Color(0xFF282832)
-      : const Color(0xFFF5F5F5);
+  Color get surfaceVariant =>
+      isDark ? const Color(0xFF282832) : const Color(0xFFF5F5F5);
 
   @override
   Color get textHigh =>
@@ -124,14 +117,12 @@ class CustomTokens extends DesignTokens {
       isDark ? const Color(0xFF9E9EB0) : const Color(0xFF6E6E80);
 
   @override
-  Color get border => isDark
-      ? const Color(0xFF3A3A48)
-      : const Color(0xFFE0E0E6);
+  Color get border =>
+      isDark ? const Color(0xFF3A3A48) : const Color(0xFFE0E0E6);
 
   @override
-  Color get divider => isDark
-      ? const Color(0xFF2A2A34)
-      : const Color(0xFFECECF0);
+  Color get divider =>
+      isDark ? const Color(0xFF2A2A34) : const Color(0xFFECECF0);
 
   @override
   Color get success => const Color(0xFF66BB6A);

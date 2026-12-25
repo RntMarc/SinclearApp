@@ -149,9 +149,7 @@ class _RecipeCatalogScreenState extends State<RecipeCatalogScreen> {
                       Padding(
                         padding: EdgeInsets.all(tokens.spaceLg),
                         child: Center(
-                          child: DesignSpinner(
-                            color: tokens.primary,
-                          ),
+                          child: DesignSpinner(color: tokens.primary),
                         ),
                       )
                     else if (_error != null && _allRecipes.isEmpty)
@@ -199,9 +197,7 @@ class _RecipeCatalogScreenState extends State<RecipeCatalogScreen> {
                             if (_loading)
                               Padding(
                                 padding: EdgeInsets.all(tokens.spaceMd),
-                                child: DesignSpinner(
-                                  color: tokens.primary,
-                                ),
+                                child: DesignSpinner(color: tokens.primary),
                               )
                             else if (_hasMore)
                               Padding(

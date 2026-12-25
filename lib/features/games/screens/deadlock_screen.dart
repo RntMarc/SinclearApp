@@ -431,9 +431,7 @@ class _DeadlockScreenState extends State<DeadlockScreen> {
           ),
           Expanded(
             child: _loading
-                ? Center(
-                    child: DesignSpinner(color: tokens.primary),
-                  )
+                ? Center(child: DesignSpinner(color: tokens.primary))
                 : DesignRefreshIndicator(
                     onRefresh: _loadAll,
                     child: CustomScrollView(
@@ -680,9 +678,7 @@ class _DeadlockScreenState extends State<DeadlockScreen> {
       if (_communityLoading && _communityPlayers.isEmpty) {
         return Padding(
           padding: EdgeInsets.all(tokens.spaceXl),
-          child: Center(
-            child: DesignSpinner(color: tokens.primary),
-          ),
+          child: Center(child: DesignSpinner(color: tokens.primary)),
         );
       }
       if (_communityError != null && _communityPlayers.isEmpty) {
@@ -700,9 +696,7 @@ class _DeadlockScreenState extends State<DeadlockScreen> {
       if (_communityLoading && _communityPlayers.isEmpty) {
         return Padding(
           padding: EdgeInsets.all(tokens.spaceXl),
-          child: Center(
-            child: DesignSpinner(color: tokens.primary),
-          ),
+          child: Center(child: DesignSpinner(color: tokens.primary)),
         );
       }
       if (_communityError != null && _communityPlayers.isEmpty) {

@@ -15,8 +15,7 @@ class SubscriptionListScreen extends StatefulWidget {
   const SubscriptionListScreen({super.key});
 
   @override
-  State<SubscriptionListScreen> createState() =>
-      _SubscriptionListScreenState();
+  State<SubscriptionListScreen> createState() => _SubscriptionListScreenState();
 }
 
 class _SubscriptionListScreenState extends State<SubscriptionListScreen> {

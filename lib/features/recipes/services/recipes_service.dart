@@ -98,10 +98,7 @@ class RecipesService {
     return RecipeBookmarkListResponse.fromJson(data);
   }
 
-  Future<RecipeListResponse> getDrafts({
-    int page = 1,
-    int limit = 20,
-  }) async {
+  Future<RecipeListResponse> getDrafts({int page = 1, int limit = 20}) async {
     final params = <String, String>{
       'page': page.toString(),
       'limit': limit.toString(),

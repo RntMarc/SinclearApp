@@ -43,9 +43,7 @@ class FeedbackService {
       body: body,
       token: await _token(),
     );
-    return FeedbackSuggestion.fromJson(
-      data['data'] as Map<String, dynamic>,
-    );
+    return FeedbackSuggestion.fromJson(data['data'] as Map<String, dynamic>);
   }
 
   Future<void> delete(String id) async {
@@ -57,10 +55,7 @@ class FeedbackService {
   }
 
   Future<void> removeVote(String id) async {
-    await _api.delete(
-      '/feedback/suggestions/$id/vote',
-      token: await _token(),
-    );
+    await _api.delete('/feedback/suggestions/$id/vote', token: await _token());
   }
 
   Future<void> updateStatus(String id, FeedbackStatus status) async {

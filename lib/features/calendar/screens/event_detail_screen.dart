@@ -301,9 +301,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               title: 'Termin',
             ),
             Expanded(
-              child: Center(
-                child: DesignSpinner(color: tokens.primary),
-              ),
+              child: Center(child: DesignSpinner(color: tokens.primary)),
             ),
           ],
         ),

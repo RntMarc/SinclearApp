@@ -28,10 +28,7 @@ class WebPushService {
         body: {
           'type': 'webpush',
           'endpoint': keys['endpoint'],
-          'keys': {
-            'p256dh': keys['p256dh'],
-            'auth': keys['auth'],
-          },
+          'keys': {'p256dh': keys['p256dh'], 'auth': keys['auth']},
         },
         token: token,
       );

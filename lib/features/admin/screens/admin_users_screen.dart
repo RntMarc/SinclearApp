@@ -345,10 +345,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       child: Column(
         children: [
           if (_loadingMore)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: DesignSpinner(),
-            )
+            const Padding(padding: EdgeInsets.all(16), child: DesignSpinner())
           else if (meta != null)
             DesignText(
               '${meta.total} Nutzer',

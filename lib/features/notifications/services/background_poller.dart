@@ -92,11 +92,7 @@ Future<bool> pollNotificationsHeadless({bool force = false}) async {
       final storage = TokenStorage();
       var ok = false;
       try {
-        ok = await runHeadlessPoll(
-          api: api,
-          storage: storage,
-          store: store,
-        );
+        ok = await runHeadlessPoll(api: api, storage: storage, store: store);
       } catch (e, st) {
         developer.log(
           'Headless notification poll failed',

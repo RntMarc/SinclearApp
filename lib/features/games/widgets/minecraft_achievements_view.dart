@@ -157,9 +157,7 @@ class _MinecraftAchievementsViewState extends State<MinecraftAchievementsView> {
             child: DesignTabBar(
               size: DesignTabBarSize.compact,
               scrollable: true,
-              index: _category == null
-                  ? 0
-                  : categories.indexOf(_category!) + 1,
+              index: _category == null ? 0 : categories.indexOf(_category!) + 1,
               onChanged: (index) => setState(
                 () => _category = index == 0 ? null : categories[index - 1],
               ),

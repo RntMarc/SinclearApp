@@ -142,9 +142,7 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
             Padding(
               padding: EdgeInsets.all(DesignTheme.of(context).spaceLg),
               child: Center(
-                child: DesignSpinner(
-                  color: DesignTheme.of(context).primary,
-                ),
+                child: DesignSpinner(color: DesignTheme.of(context).primary),
               ),
             )
           else if (_drafts.isEmpty)
@@ -309,9 +307,7 @@ class _RecipeListScreenState extends State<RecipeListScreen> {
                       Padding(
                         padding: EdgeInsets.all(tokens.spaceLg),
                         child: Center(
-                          child: DesignSpinner(
-                            color: tokens.primary,
-                          ),
+                          child: DesignSpinner(color: tokens.primary),
                         ),
                       )
                     else if (_bookmarksError != null)

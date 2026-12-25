@@ -203,10 +203,7 @@ class _PlaceDetailNarrowTabsState extends State<_PlaceDetailNarrowTabs> {
           onChanged: (i) => setState(() => _index = i),
           items: const <DesignTabBarItem>[
             DesignTabBarItem(icon: Icons.info_outline_rounded, label: 'Info'),
-            DesignTabBarItem(
-              icon: Icons.reviews_rounded,
-              label: 'Bewertungen',
-            ),
+            DesignTabBarItem(icon: Icons.reviews_rounded, label: 'Bewertungen'),
           ],
         ),
         Expanded(

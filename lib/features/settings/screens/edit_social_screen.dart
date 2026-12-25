@@ -238,9 +238,7 @@ class _EditSocialScreenState extends State<EditSocialScreen> {
 
     if (_loading) {
       return DesignSurface(
-        child: Center(
-          child: DesignSpinner(color: tokens.primary),
-        ),
+        child: Center(child: DesignSpinner(color: tokens.primary)),
       );
     }
 
@@ -384,7 +382,10 @@ Widget _socialField({
         controller: controller,
         hint: hint,
         prefixIcon: prefixIcon,
-        suffix: VisibilityBadge(value: visibility, onChanged: onVisibilityChanged),
+        suffix: VisibilityBadge(
+          value: visibility,
+          onChanged: onVisibilityChanged,
+        ),
       ),
     ],
   );
@@ -416,10 +417,7 @@ Widget _compoundField({
         children: [
           const SizedBox(width: 26),
           Expanded(
-            child: DesignTextField(
-              controller: userController,
-              hint: userHint,
-            ),
+            child: DesignTextField(controller: userController, hint: userHint),
           ),
           SizedBox(width: tokens.spaceSm),
           Expanded(

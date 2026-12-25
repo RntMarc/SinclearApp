@@ -114,10 +114,7 @@ class SuggestionCard extends StatelessWidget {
                 ),
               ),
               SizedBox(width: tokens.spaceSm),
-              DesignBadge(
-                label: suggestion.status.label,
-                color: statusColor,
-              ),
+              DesignBadge(label: suggestion.status.label, color: statusColor),
             ],
           ),
           if (suggestion.description != null &&
@@ -149,10 +146,7 @@ class SuggestionCard extends StatelessWidget {
               ),
               const Spacer(),
               if (onReport != null)
-                DesignIconButton(
-                  icon: Icons.flag_rounded,
-                  onPressed: onReport,
-                ),
+                DesignIconButton(icon: Icons.flag_rounded, onPressed: onReport),
               if (isOwner || isAdmin)
                 DesignIconButton(
                   icon: Icons.more_vert_rounded,

@@ -247,9 +247,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return Scaffold(
         body: DesignSurface(
           child: Center(
-            child: DesignSpinner(
-              color: DesignTheme.of(context).primary,
-            ),
+            child: DesignSpinner(color: DesignTheme.of(context).primary),
           ),
         ),
       );

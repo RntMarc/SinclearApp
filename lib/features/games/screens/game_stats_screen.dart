@@ -341,9 +341,7 @@ class _GameStatsScreenState extends State<GameStatsScreen> {
             ),
             Expanded(
               child: _loading
-                  ? Center(
-                      child: DesignSpinner(color: tokens.primary),
-                    )
+                  ? Center(child: DesignSpinner(color: tokens.primary))
                   : DesignRefreshIndicator(
                       onRefresh: _load,
                       child: CustomScrollView(

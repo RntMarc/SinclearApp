@@ -7,11 +7,7 @@ void main() {
   group('LocalNotificationHelper', () {
     test('show does not throw on web', () async {
       expect(
-        () => LocalNotificationHelper.show(
-          id: 1,
-          title: 'Test',
-          body: 'Body',
-        ),
+        () => LocalNotificationHelper.show(id: 1, title: 'Test', body: 'Body'),
         returnsNormally,
       );
     });

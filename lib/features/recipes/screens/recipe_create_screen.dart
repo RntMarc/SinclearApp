@@ -380,9 +380,7 @@ class _RecipeCreateScreenState extends State<RecipeCreateScreen> {
           ),
           if (_loading)
             Expanded(
-              child: Center(
-                child: DesignSpinner(color: tokens.primary),
-              ),
+              child: Center(child: DesignSpinner(color: tokens.primary)),
             )
           else if (_loadError != null)
             Expanded(

@@ -30,19 +30,22 @@ void main() {
       );
     });
 
-    test('OpenStreetMap with osmId but no osmType falls back to coordinates', () {
-      const idOnly = MapTarget(
-        latitude: 48.1351,
-        longitude: 11.582,
-        osmId: 123456,
-      );
-      final url = mapUrlFor(MapApp.osm, idOnly);
-      expect(
-        url,
-        'https://www.openstreetmap.org/'
-        '?mlat=48.1351&mlon=11.582#map=17/48.1351/11.582',
-      );
-    });
+    test(
+      'OpenStreetMap with osmId but no osmType falls back to coordinates',
+      () {
+        const idOnly = MapTarget(
+          latitude: 48.1351,
+          longitude: 11.582,
+          osmId: 123456,
+        );
+        final url = mapUrlFor(MapApp.osm, idOnly);
+        expect(
+          url,
+          'https://www.openstreetmap.org/'
+          '?mlat=48.1351&mlon=11.582#map=17/48.1351/11.582',
+        );
+      },
+    );
 
     test('Google Maps uses query API', () {
       final url = mapUrlFor(MapApp.googleMaps, target);
@@ -54,10 +57,7 @@ void main() {
 
     test('Apple Maps uses ll and q parameters', () {
       final url = mapUrlFor(MapApp.appleMaps, target);
-      expect(
-        url,
-        'https://maps.apple.com/?q=48.1351,11.582&ll=48.1351,11.582',
-      );
+      expect(url, 'https://maps.apple.com/?q=48.1351,11.582&ll=48.1351,11.582');
     });
 
     test('ask returns empty string', () {

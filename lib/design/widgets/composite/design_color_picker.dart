@@ -57,9 +57,8 @@ class _DesignColorPickerState extends State<DesignColorPicker> {
     return hsl.withLightness(lightness);
   }
 
-  Color _colorAt(double lightness) => _hsl
-      .withLightness(lightness.clamp(0.0, 1.0))
-      .toColor();
+  Color _colorAt(double lightness) =>
+      _hsl.withLightness(lightness.clamp(0.0, 1.0)).toColor();
 
   void _update(HSLColor next) {
     setState(() => _hsl = next);

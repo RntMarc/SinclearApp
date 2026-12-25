@@ -27,15 +27,13 @@ String mapUrlFor(MapApp app, MapTarget target) {
   return switch (app) {
     MapApp.osm when target.osmId != null && target.osmType != null =>
       'https://www.openstreetmap.org/${target.osmType}/${target.osmId}'
-      '?mlat=$lat&mlon=$lon#map=$z/$lat/$lon',
+          '?mlat=$lat&mlon=$lon#map=$z/$lat/$lon',
     MapApp.osm =>
       'https://www.openstreetmap.org/?mlat=$lat&mlon=$lon#map=$z/$lat/$lon',
     MapApp.googleMaps =>
       'https://www.google.com/maps/search/?api=1&query=$lat,$lon',
-    MapApp.appleMaps =>
-      'https://maps.apple.com/?q=$lat,$lon&ll=$lat,$lon',
-    MapApp.ask =>
-      '',
+    MapApp.appleMaps => 'https://maps.apple.com/?q=$lat,$lon&ll=$lat,$lon',
+    MapApp.ask => '',
   };
 }
 

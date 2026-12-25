@@ -73,10 +73,7 @@ class _MethodTile extends StatelessWidget {
             SizedBox(
               width: 24,
               height: 24,
-              child: DesignSpinner(
-                strokeWidth: 2,
-                color: tokens.primary,
-              ),
+              child: DesignSpinner(strokeWidth: 2, color: tokens.primary),
             )
           else
             Icon(

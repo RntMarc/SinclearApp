@@ -12,9 +12,7 @@ import '../services/weather_service.dart';
 
 /// Shows a location search sheet and returns the selected
 /// [LocationSearchResult], or null if dismissed.
-Future<LocationSearchResult?> showLocationSearchSheet(
-  BuildContext context,
-) {
+Future<LocationSearchResult?> showLocationSearchSheet(BuildContext context) {
   return showDesignSheet<LocationSearchResult>(
     context: context,
     child: const _LocationSearchBody(),

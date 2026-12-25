@@ -46,10 +46,7 @@ class FeedbackSuggestionCard extends StatelessWidget {
                 ),
               ),
               SizedBox(width: tokens.spaceMd),
-              DesignBadge(
-                label: suggestion.status.label,
-                color: statusColor,
-              ),
+              DesignBadge(label: suggestion.status.label, color: statusColor),
             ],
           ),
           SizedBox(height: tokens.spaceLg),
@@ -88,10 +85,7 @@ class FeedbackSuggestionCard extends StatelessWidget {
               color: tokens.primary,
             ),
             SizedBox(height: tokens.spaceSm),
-            DesignText(
-              suggestion.description!,
-              style: DesignTextStyle.body,
-            ),
+            DesignText(suggestion.description!, style: DesignTextStyle.body),
           ],
         ],
       ),

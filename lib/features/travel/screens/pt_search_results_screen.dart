@@ -140,11 +140,8 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
                 loading: _isSaving,
                 onPressed: _isSaving
                     ? null
-                    : () => _saveFromSheet(
-                        sheetContext,
-                        result,
-                        selectedTripId,
-                      ),
+                    : () =>
+                          _saveFromSheet(sheetContext, result, selectedTripId),
               ),
             ],
           );
@@ -382,9 +379,7 @@ class _ResultCard extends StatelessWidget {
               spacing: tokens.spaceXs,
               runSpacing: tokens.spaceXs,
               children: result.legs.map((leg) {
-                return DesignChip(
-                  label: leg.lineName ?? ptModeLabel(leg.mode),
-                );
+                return DesignChip(label: leg.lineName ?? ptModeLabel(leg.mode));
               }).toList(),
             ),
         ],

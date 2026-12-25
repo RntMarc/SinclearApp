@@ -117,13 +117,7 @@ DateTime wallTimeToInstant(DateTime wallTime, String? timezone) {
 /// Zeitzonenbezug, daher direkt formatierbar).
 DateTime instantToWallTime(DateTime instant, String timezone) {
   final zoned = tz.TZDateTime.from(instant, resolveTimeZone(timezone));
-  return DateTime(
-    zoned.year,
-    zoned.month,
-    zoned.day,
-    zoned.hour,
-    zoned.minute,
-  );
+  return DateTime(zoned.year, zoned.month, zoned.day, zoned.hour, zoned.minute);
 }
 
 /// Formatiert einen Instant als `HH:mm` in der Zielzeitzone.
@@ -136,9 +130,7 @@ String formatDateInZone(DateTime instant, String timezone) =>
 
 /// Formatiert einen Instant als `dd.MM.yyyy HH:mm` in der Zielzeitzone.
 String formatDateTimeInZone(DateTime instant, String timezone) =>
-    DateFormat('dd.MM.yyyy HH:mm').format(
-      instantToWallTime(instant, timezone),
-    );
+    DateFormat('dd.MM.yyyy HH:mm').format(instantToWallTime(instant, timezone));
 
 /// Anzeige für Einträge ohne jegliche Zeitangabe.
 const emptyRangeLabel = 'Kein Termin festgelegt';
@@ -208,11 +200,21 @@ String formatTimeOfDay(TimeOfDay time) =>
 ///
 /// Ohne Uhrzeit wird der Tagesbeginn (bzw. mit [endOfDay] 23:59) verwendet –
 /// passend für ganztägige Einträge.
-DateTime combineDateAndTime(DateTime date, TimeOfDay? time, {bool endOfDay = false}) {
+DateTime combineDateAndTime(
+  DateTime date,
+  TimeOfDay? time, {
+  bool endOfDay = false,
+}) {
   if (time != null) {
     return DateTime(date.year, date.month, date.day, time.hour, time.minute);
   }
-  return DateTime(date.year, date.month, date.day, endOfDay ? 23 : 0, endOfDay ? 59 : 0);
+  return DateTime(
+    date.year,
+    date.month,
+    date.day,
+    endOfDay ? 23 : 0,
+    endOfDay ? 59 : 0,
+  );
 }
 
 String formatDate(DateTime date) {
@@ -263,9 +265,11 @@ String formatRelativeDate(String iso) {
 /// Kalendertage von [from] nach [to] (0, wenn gleich; negativ in der
 /// Vergangenheit). DST-sicher über UTC-Mitternacht.
 int daysBetween(DateTime from, DateTime to) {
-  return DateTime.utc(to.year, to.month, to.day)
-      .difference(DateTime.utc(from.year, from.month, from.day))
-      .inDays;
+  return DateTime.utc(
+    to.year,
+    to.month,
+    to.day,
+  ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
 }
 
 /// Der nächste Geburtstag ab [now]; fällt er auf heute, wird heute
@@ -273,7 +277,9 @@ int daysBetween(DateTime from, DateTime to) {
 /// 1. März verschoben.
 DateTime nextBirthday(DateTime birth, DateTime now) {
   final thisYear = _birthdayInYear(birth, now.year);
-  return thisYear.isBefore(now) ? _birthdayInYear(birth, now.year + 1) : thisYear;
+  return thisYear.isBefore(now)
+      ? _birthdayInYear(birth, now.year + 1)
+      : thisYear;
 }
 
 /// Alter in vollen Jahren am Tag [now], konsistent zu [nextBirthday].

@@ -23,11 +23,7 @@ class DesignBadge extends StatelessWidget {
         color: bg,
         borderRadius: BorderRadius.circular(tokens.radiusPill),
       ),
-      child: DesignText(
-        label,
-        style: DesignTextStyle.label,
-        color: textColor,
-      ),
+      child: DesignText(label, style: DesignTextStyle.label, color: textColor),
     );
   }
 }

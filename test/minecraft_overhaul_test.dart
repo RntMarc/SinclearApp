@@ -113,10 +113,10 @@ void main() {
         expect(status.online, isTrue);
         expect(status.playersOnline, 2);
         expect(status.isPlayerOnline(name: 'Notch'), isTrue);
-        expect(
-          status.players.map((p) => p.name).toList(),
-          <String>['Notch', 'Alex'],
-        );
+        expect(status.players.map((p) => p.name).toList(), <String>[
+          'Notch',
+          'Alex',
+        ]);
       },
     );
 
@@ -546,40 +546,41 @@ void main() {
       expect(find.text('40 %'), findsOneWidget);
     });
 
-    testWidgets('Heatmap und Erfolge-Fortschritt erzeugen bei 272px keinen Overflow', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(300, 1200);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'Heatmap und Erfolge-Fortschritt erzeugen bei 272px keinen Overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(300, 1200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        _wrap(
-          SizedBox(
-            width: 272,
-            child: Column(
-              children: <Widget>[
-                DesignActivityHeatmap(
-                  startDate: DateTime(2026, 11, 17),
-                  endDate: DateTime(2026, 12, 16),
-                  days: <DesignHeatmapDay>[
-                    DesignHeatmapDay(
-                      date: DateTime(2026, 12, 16),
-                      value: 3600,
-                      detailText: '1 Std. 0 Min. · 1 Session',
-                    ),
-                  ],
-                ),
-              ],
+        await tester.pumpWidget(
+          _wrap(
+            SizedBox(
+              width: 272,
+              child: Column(
+                children: <Widget>[
+                  DesignActivityHeatmap(
+                    startDate: DateTime(2026, 11, 17),
+                    endDate: DateTime(2026, 12, 16),
+                    days: <DesignHeatmapDay>[
+                      DesignHeatmapDay(
+                        date: DateTime(2026, 12, 16),
+                        value: 3600,
+                        detailText: '1 Std. 0 Min. · 1 Session',
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-    });
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('Chart-Palette, Kompakte TabBar & Dashboard-Widget', () {

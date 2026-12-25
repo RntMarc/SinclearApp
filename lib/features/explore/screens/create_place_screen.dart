@@ -86,7 +86,10 @@ class _CreatePlaceScreenState extends State<CreatePlaceScreen> {
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(
-            tokens.spaceLg, tokens.spaceLg, tokens.spaceLg, 0,
+            tokens.spaceLg,
+            tokens.spaceLg,
+            tokens.spaceLg,
+            0,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

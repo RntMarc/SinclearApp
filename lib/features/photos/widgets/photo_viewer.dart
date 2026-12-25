@@ -61,9 +61,8 @@ class _FullPhoto extends StatelessWidget {
       child: CachedNetworkImage(
         imageUrl: url,
         fit: BoxFit.contain,
-        placeholder: (_, _) => Center(
-          child: DesignSpinner(color: tokens.mediaForeground),
-        ),
+        placeholder: (_, _) =>
+            Center(child: DesignSpinner(color: tokens.mediaForeground)),
         errorWidget: (_, _, _) => Center(
           child: Icon(
             Icons.broken_image_rounded,

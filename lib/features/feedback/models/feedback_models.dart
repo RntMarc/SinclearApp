@@ -122,9 +122,7 @@ class FeedbackSuggestionListResponse {
     required this.meta,
   });
 
-  factory FeedbackSuggestionListResponse.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  factory FeedbackSuggestionListResponse.fromJson(Map<String, dynamic> json) {
     final items = (json['data'] as List)
         .map((e) => FeedbackSuggestion.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -219,7 +217,8 @@ class FeedbackComment {
       text: json['text'] as String?,
       createdAt: json['createdAt'] as String,
       updatedAt: json['updatedAt'] as String,
-      children: (json['children'] as List<dynamic>?)
+      children:
+          (json['children'] as List<dynamic>?)
               ?.map((e) => FeedbackComment.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],

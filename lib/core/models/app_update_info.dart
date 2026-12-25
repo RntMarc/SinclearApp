@@ -16,9 +16,7 @@ class AppUpdateInfo {
       version: json['version'] as String,
       versionCode: json['versionCode'] as int,
       downloadUrl: json['downloadUrl'] as String,
-      changelog: (json['changelog'] as List)
-          .map((e) => e as String)
-          .toList(),
+      changelog: (json['changelog'] as List).map((e) => e as String).toList(),
     );
   }
 }

@@ -1,4 +1,3 @@
-
 class WebPushPlatformHelper {
   static bool get isSupported => false;
 

@@ -642,8 +642,9 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 currentUserId: auth.userId ?? '',
                 isAdmin: auth.isAdmin,
                 forumId: widget.id,
-                unreadPostIds: AppScope.of(context).notification
-                    .unreadPostIdsForForum(widget.id),
+                unreadPostIds: AppScope.of(
+                  context,
+                ).notification.unreadPostIdsForForum(widget.id),
                 onVote: _votePost,
                 onDelete: _deletePost,
                 onReport: _reportPost,

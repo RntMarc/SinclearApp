@@ -80,7 +80,10 @@ class AgendaWidgetSpec extends DashboardWidgetSpec {
   String get listRoute => '/kalender';
 
   @override
-  Future<List<DashboardRow>> fetch(int count, {DashboardWidgetConfig? config}) async {
+  Future<List<DashboardRow>> fetch(
+    int count, {
+    DashboardWidgetConfig? config,
+  }) async {
     final now = DateTime.now();
     final cutoff = now.add(const Duration(days: 14));
     final response = await _service.list(

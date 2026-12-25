@@ -128,6 +128,7 @@ class _FeedbackDetailScreenState extends State<FeedbackDetailScreen> {
       developer.log('Status update failed', error: e);
     }
   }
+
   Future<void> _delete() async {
     final s = _suggestion;
     if (s == null) return;
@@ -461,7 +462,10 @@ class _FeedbackDetailScreenState extends State<FeedbackDetailScreen> {
       ),
       actions: [
         if (_suggestion != null)
-          DesignIconButton(icon: Icons.flag_rounded, onPressed: _reportSuggestion),
+          DesignIconButton(
+            icon: Icons.flag_rounded,
+            onPressed: _reportSuggestion,
+          ),
         if (_suggestion != null &&
             (_suggestion!.userId == currentUserId || isAdmin))
           DesignIconButton(icon: Icons.more_vert_rounded, onPressed: _delete),

@@ -81,7 +81,8 @@ Future<void> syncWidgetsHeadless({
     // Zeitzonen-Datenbank laden, damit `instantToWallTime`/`formatTimeInZone`
     // im Hintergrund-Isolate korrekt auflösen (kein TimeZoneService dort).
     tzdata.initializeTimeZones();
-    final timezone = prefs.getString(TimeZoneService.storedTimezoneKey) ??
+    final timezone =
+        prefs.getString(TimeZoneService.storedTimezoneKey) ??
         TimeZoneService.fallback;
     final now = DateTime.now();
     final todayInZone = instantToWallTime(now.toUtc(), timezone);
@@ -132,9 +133,10 @@ Future<void> syncWidgetsHeadless({
         name: 'trip',
         key: _keyTrip,
         provider: _tripProvider,
-        load: () async =>
-            TripPayload.fromTrips(await _fetchTrips(api, token), todayInZone)
-                .toJson(),
+        load: () async => TripPayload.fromTrips(
+          await _fetchTrips(api, token),
+          todayInZone,
+        ).toJson(),
       ),
       syncOne(
         name: 'minecraft',
@@ -194,10 +196,7 @@ Future<void> clearWidgetsHeadless() async {
   }
 }
 
-Future<List<NotificationItem>> _fetchUnread(
-  ApiClient api,
-  String token,
-) async {
+Future<List<NotificationItem>> _fetchUnread(ApiClient api, String token) async {
   final data = await api.get('/notifications', token: token);
   final list = data['notifications'] as List? ?? const <dynamic>[];
   return list

@@ -36,21 +36,21 @@ class UserWeatherLocation {
   }
 
   Map<String, dynamic> toJson() => {
-        if (id.isNotEmpty) 'id': id,
-        'name': name,
-        'slug': slug,
-        'lat': lat,
-        'lon': lon,
-        'source': source,
-        'sortOrder': sortOrder,
-      };
+    if (id.isNotEmpty) 'id': id,
+    'name': name,
+    'slug': slug,
+    'lat': lat,
+    'lon': lon,
+    'source': source,
+    'sortOrder': sortOrder,
+  };
 
   /// Convert to the local SavedLocation format for backward compatibility.
   dynamic toSavedLocationJson() => {
-        'name': name,
-        'slug': slug,
-        'lat': lat,
-        'lon': lon,
-        'source': source,
-      };
+    'name': name,
+    'slug': slug,
+    'lat': lat,
+    'lon': lon,
+    'source': source,
+  };
 }

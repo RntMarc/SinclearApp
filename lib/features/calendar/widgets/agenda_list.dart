@@ -58,8 +58,7 @@ List<MapEntry<DateTime, List<CalendarEntry>>> groupByDay(
     map.putIfAbsent(day, () => []).add(entry);
   }
 
-  final grouped = map.entries.toList()
-    ..sort((a, b) => a.key.compareTo(b.key));
+  final grouped = map.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
 
   return grouped;
 }

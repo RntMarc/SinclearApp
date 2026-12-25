@@ -43,10 +43,7 @@ class UserWeatherLocationService {
   }
 
   Future<void> delete(String id) async {
-    await _api.delete(
-      '/user/me/weather-locations/$id',
-      token: await _token(),
-    );
+    await _api.delete('/user/me/weather-locations/$id', token: await _token());
   }
 
   Future<List<UserWeatherLocation>> replaceAll(
@@ -54,9 +51,7 @@ class UserWeatherLocationService {
   ) async {
     final data = await _api.put(
       '/user/me/weather-locations',
-      body: {
-        'locations': locations.map((l) => l.toJson()).toList(),
-      },
+      body: {'locations': locations.map((l) => l.toJson()).toList()},
       token: await _token(),
     );
     final items = data['data'] as List<dynamic>? ?? [];

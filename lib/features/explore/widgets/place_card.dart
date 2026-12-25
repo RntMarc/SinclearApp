@@ -41,11 +41,7 @@ class PlaceCard extends StatelessWidget {
               ),
               if (place.avgRating != null) ...[
                 SizedBox(width: tokens.spaceXs),
-                Icon(
-                  Icons.star_rounded,
-                  size: 16,
-                  color: tokens.primary,
-                ),
+                Icon(Icons.star_rounded, size: 16, color: tokens.primary),
                 SizedBox(width: tokens.spaceXs / 2),
                 DesignText(
                   place.avgRating!.toStringAsFixed(1),

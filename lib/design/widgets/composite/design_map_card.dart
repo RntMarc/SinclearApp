@@ -96,9 +96,7 @@ class DesignMapCard extends StatelessWidget {
           ? GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onTap,
-              child: interactive
-                  ? mapWidget
-                  : AbsorbPointer(child: mapWidget),
+              child: interactive ? mapWidget : AbsorbPointer(child: mapWidget),
             )
           : mapWidget,
     );

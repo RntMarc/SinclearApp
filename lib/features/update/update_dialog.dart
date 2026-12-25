@@ -24,10 +24,7 @@ class UpdateDialog extends StatefulWidget {
   }) {
     return showDesignSheet<bool>(
       context: context,
-      child: UpdateDialog(
-        updateInfo: updateInfo,
-        onDownload: onDownload,
-      ),
+      child: UpdateDialog(updateInfo: updateInfo, onDownload: onDownload),
     );
   }
 
@@ -87,7 +84,11 @@ class UpdateDialogState extends State<UpdateDialog> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DesignText('• ', style: DesignTextStyle.body, color: tokens.textHigh),
+                  DesignText(
+                    '• ',
+                    style: DesignTextStyle.body,
+                    color: tokens.textHigh,
+                  ),
                   Expanded(
                     child: DesignText(
                       entry,

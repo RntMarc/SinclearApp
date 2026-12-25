@@ -93,9 +93,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     if (_loading) {
       return DesignSurface(
         child: Center(
-          child: DesignSpinner(
-            color: DesignTheme.of(context).primary,
-          ),
+          child: DesignSpinner(color: DesignTheme.of(context).primary),
         ),
       );
     }
@@ -334,7 +332,10 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       );
       if (!mounted) return;
       setState(() => _isCloseFriend = wasCloseFriend);
-      showDesignToast(context, 'Enge-Freunde-Status konnte nicht geändert werden.');
+      showDesignToast(
+        context,
+        'Enge-Freunde-Status konnte nicht geändert werden.',
+      );
     }
   }
 

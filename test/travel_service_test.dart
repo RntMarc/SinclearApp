@@ -20,15 +20,15 @@ class _CaptureApi extends ApiClient {
     bodies.add(body);
     if (path.contains('/accommodations')) {
       return {
-        'data': {'ID': body?['accommodationId'] ?? 'a1', 'name': 'Hotel', 'ishotel': 1},
+        'data': {
+          'ID': body?['accommodationId'] ?? 'a1',
+          'name': 'Hotel',
+          'ishotel': 1,
+        },
       };
     }
     return {
-      'data': {
-        'id': 't1',
-        'name': body?['name'] ?? '',
-        'hastickets': '0',
-      },
+      'data': {'id': 't1', 'name': body?['name'] ?? '', 'hastickets': '0'},
     };
   }
 
@@ -66,11 +66,7 @@ class _CaptureApi extends ApiClient {
     paths.add(path);
     bodies.add(body);
     return {
-      'data': {
-        'id': 't1',
-        'name': body?['name'] ?? '',
-        'hastickets': '0',
-      },
+      'data': {'id': 't1', 'name': body?['name'] ?? '', 'hastickets': '0'},
     };
   }
 
@@ -168,11 +164,14 @@ void main() {
   });
 
   group('wiederverwendbare Unterkünfte', () {
-    test('listAccommodationCatalog ruft GET /trips/accommodations auf', () async {
-      final catalog = await service.listAccommodationCatalog();
-      expect(api.paths.single, '/trips/accommodations');
-      expect(catalog.single.name, 'Hotel');
-    });
+    test(
+      'listAccommodationCatalog ruft GET /trips/accommodations auf',
+      () async {
+        final catalog = await service.listAccommodationCatalog();
+        expect(api.paths.single, '/trips/accommodations');
+        expect(catalog.single.name, 'Hotel');
+      },
+    );
 
     test('linkAccommodation sendet accommodationId', () async {
       final acc = await service.linkAccommodation('t1', 'a1');

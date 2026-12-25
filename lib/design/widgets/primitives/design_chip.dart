@@ -73,11 +73,7 @@ class DesignChip extends StatelessWidget {
     );
 
     if (!interactive) {
-      return Semantics(
-        selected: selected,
-        label: semanticLabel,
-        child: chip,
-      );
+      return Semantics(selected: selected, label: semanticLabel, child: chip);
     }
 
     return PressScale(
