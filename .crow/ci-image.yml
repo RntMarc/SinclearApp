@@ -1,0 +1,22 @@
+# Builds and pushes the pre-warmed Flutter CI image to Forgejo Container Registry.
+# Trigger manually in Crow UI or via a weekly Cron schedule once these secrets exist:
+#   - forgejo_registry_user   (Forgejo username, e.g. marc)
+#   - forgejo_registry_token  (Forgejo PAT with write:package scope)
+when:
+  - event: [manual, cron]
+
+steps:
+  - name: build-ci-image
+    image: woodpeckerci/plugin-kaniko
+    pull: true
+    settings:
+      registry: git.home.marcrnt.de
+      repo: git.home.marcrnt.de/marc/sinclearapp-ci
+      dockerfile: .crow/Dockerfile
+      context: .crow
+      tags:
+        - latest
+      username:
+        from_secret: forgejo_registry_user
+      password:
+        from_secret: forgejo_registry_token

@@ -4,7 +4,7 @@ Sinclear Build & Deploy Tool
 
 Automatisiert den gesamten Deployment-Prozess:
   1. Optional:  Minecraft-Advancements aus offiziellen Java-Daten aktualisieren
-  2. Build  (flutter clean → pub get → build web (--wasm --web-content-hash) → build apk)
+  2. Build  (flutter clean → pub get → build web (--wasm --web-content-hash) → build apk (arm64))
   3. Post-Process  (Inhalts-gehashte Web-Struktur + /canvaskit/{engineRevision}/)
   4. FTP-Upload  (Additiv: Engine + Hashes zuerst, index.html atomar zuletzt + APK)
   5. app_version.json aktualisieren
@@ -1028,7 +1028,11 @@ def main():
     run_cmd(
         f'flutter build web --release --wasm --web-content-hash{common_defines}'
     )
-    run_cmd(f'flutter build apk --release{common_defines}{firebase_defines}')
+    run_cmd(
+        f'flutter build apk --release --target-platform android-arm64'
+        f' --obfuscate --split-debug-info=build/symbols'
+        f'{common_defines}{firebase_defines}'
+    )
 
     if not DRY_RUN and not BUILD_APK.is_file():
         fail(f'APK nicht gefunden: {BUILD_APK}\n'

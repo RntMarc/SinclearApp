@@ -2,6 +2,19 @@ when:
   - event: push
     branch: main
   - event: pull_request
+  - event: tag
+  - event: manual
+
+# Optional upgrades once configured in Crow UI:
+# 1. Pre-warmed image (after running .crow/ci-image.yml once):
+#    Replace `mobiledevops/flutter-sdk-image:latest` below with
+#    `git.home.marcrnt.de/marc/sinclearapp-ci:latest`.
+# 2. Persistent cross-pipeline caches (requires enabling "Trusted" / Volumes on this repo in Crow):
+#    Add `volumes:` to the Flutter steps and point PUB_CACHE / GRADLE_USER_HOME there:
+#      volumes:
+#        - /var/cache/crow/sinclearapp/pub:/cache/pub
+#        - /var/cache/crow/sinclearapp/gradle:/cache/gradle
+#    and change PUB_CACHE to /cache/pub and GRADLE_USER_HOME to /cache/gradle.
 
 steps:
   - name: python-tests
@@ -14,6 +27,8 @@ steps:
   - name: flutter-checks
     image: mobiledevops/flutter-sdk-image:latest
     pull: true
+    environment:
+      PUB_CACHE: /crow/.pub-cache
     when:
       status: [success, failure]
     commands:
@@ -24,6 +39,8 @@ steps:
   - name: dart-format
     image: mobiledevops/flutter-sdk-image:latest
     pull: true
+    environment:
+      PUB_CACHE: /crow/.pub-cache
     when:
       status: [success, failure]
     commands:
@@ -33,6 +50,10 @@ steps:
   - name: build-web
     image: mobiledevops/flutter-sdk-image:latest
     pull: true
+    environment:
+      PUB_CACHE: /crow/.pub-cache
+    when:
+      - event: [push, tag, manual]
     commands:
       - |
         RAW_VERSION=$(awk '/^version:/{v=$2; sub(/#.*/, "", v); print v; exit}' pubspec.yaml)
@@ -57,17 +78,20 @@ steps:
   - name: build-apk
     image: mobiledevops/flutter-sdk-image:latest
     pull: true
-    # Crow fails at compile time if a referenced secret does not exist yet.
-    # Uncomment once these secrets are created in Crow UI:
-    # environment:
-    #   FIREBASE_API_KEY:
-    #     from_secret: firebase_api_key
-    #   FIREBASE_APP_ID:
-    #     from_secret: firebase_app_id
-    #   FIREBASE_MESSAGING_SENDER_ID:
-    #     from_secret: firebase_messaging_sender_id
-    #   FIREBASE_PROJECT_ID:
-    #     from_secret: firebase_project_id
+    environment:
+      PUB_CACHE: /crow/.pub-cache
+      # Crow fails at compile time if a referenced secret does not exist yet.
+      # Uncomment once these secrets are created in Crow UI:
+      # FIREBASE_API_KEY:
+      #   from_secret: firebase_api_key
+      # FIREBASE_APP_ID:
+      #   from_secret: firebase_app_id
+      # FIREBASE_MESSAGING_SENDER_ID:
+      #   from_secret: firebase_messaging_sender_id
+      # FIREBASE_PROJECT_ID:
+      #   from_secret: firebase_project_id
+    when:
+      - event: [push, tag, manual]
     commands:
       - |
         trap 'rm -f android/app/google-services.json' EXIT
@@ -80,6 +104,21 @@ steps:
         test -n "$APP_BUILD_NUMBER"
         test -n "$API_BASE_URL"
         test -n "$APP_ID"
+
+        # Tune Gradle for the low-power CI server without touching project defaults for PC.
+        GRADLE_HOME_DIR="$GRADLE_USER_HOME"
+        if [ -z "$GRADLE_HOME_DIR" ]; then
+          GRADLE_HOME_DIR="$HOME/.gradle"
+        fi
+        mkdir -p "$GRADLE_HOME_DIR"
+        cat > "$GRADLE_HOME_DIR/gradle.properties" <<'GRADLE_EOF'
+        org.gradle.daemon=false
+        org.gradle.caching=true
+        org.gradle.parallel=true
+        org.gradle.workers.max=2
+        org.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8
+        kotlin.daemon.jvmargs=-Xmx1536m
+        GRADLE_EOF
 
         if [ -n "$FIREBASE_API_KEY" ] && [ -n "$FIREBASE_APP_ID" ] && [ -n "$FIREBASE_MESSAGING_SENDER_ID" ] && [ -n "$FIREBASE_PROJECT_ID" ]; then
           echo "Using Crow Firebase secrets for APK build."
@@ -129,9 +168,12 @@ steps:
         }
         EOF
 
-        echo "Building APK $APP_VERSION+$APP_BUILD_NUMBER ($APP_ID -> $API_BASE_URL)"
+        echo "Building APK (arm64) $APP_VERSION+$APP_BUILD_NUMBER ($APP_ID -> $API_BASE_URL)"
         if [ "$USE_REAL_FIREBASE" -eq 1 ]; then
           flutter build apk --release \
+            --target-platform android-arm64 \
+            --obfuscate \
+            --split-debug-info=build/symbols \
             --dart-define=API_BASE_URL="$API_BASE_URL" \
             --dart-define=APP_ID="$APP_ID" \
             --dart-define=APP_VERSION="$APP_VERSION" \
@@ -142,6 +184,9 @@ steps:
             --dart-define=FIREBASE_PROJECT_ID="$FB_PROJECT_ID"
         else
           flutter build apk --release \
+            --target-platform android-arm64 \
+            --obfuscate \
+            --split-debug-info=build/symbols \
             --dart-define=API_BASE_URL="$API_BASE_URL" \
             --dart-define=APP_ID="$APP_ID" \
             --dart-define=APP_VERSION="$APP_VERSION" \

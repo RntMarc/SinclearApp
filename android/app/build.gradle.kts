@@ -44,6 +44,14 @@ android {
     buildFeatures {
         compose = true
     }
+
+    packaging {
+        jniLibs {
+            // Compress native libraries inside the APK for direct sideloading
+            // (cuts download size roughly in half; Android extracts them on install).
+            useLegacyPackaging = true
+        }
+    }
 }
 
 kotlin {
