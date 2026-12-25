@@ -35,6 +35,30 @@ Rules:
 
 Not lazy about: understanding the problem (read it fully and trace the real flow before picking a rung, a small diff you don't understand is just laziness dressed up as efficiency), input validation at trust boundaries, error handling that prevents data loss, security, accessibility, the calibration real hardware needs (the platform is never the spec ideal, a clock drifts, a sensor reads off), anything explicitly requested. Lazy code without its check is unfinished: non-trivial logic leaves ONE runnable check behind, the smallest thing that fails if the logic breaks (an assert-based demo/self-check or one small test file; no frameworks, no fixtures). Trivial one-liners need no test.
 
+## Pre-Commit / CI Checks
+
+Before completing a task and proposing a commit message, run the same checks
+that Crow CI (`.crow/ci.yml`) executes so the pipeline stays green. Run
+formatting **before** analyzing — `dart format` can wrap a one-line
+`if (...) return ...;` and trigger `curly_braces_in_flow_control_structures`.
+
+1. **Format Dart sources** (when any `.dart` file in `lib/` or `test/` was
+   changed):
+   `dart format lib test` (or verify with
+   `dart format --output=none --set-exit-if-changed lib test`).
+2. **Analyze** (must run after formatting, zero issues):
+   `flutter analyze`
+3. **Dart/Flutter tests:**
+   `flutter test`
+4. **Python script tests** (when `deploy.py`, `tool/`, or `test/*_test.py` was
+   changed; requires `pillow`):
+   `python3 -m unittest discover -s test -p "*_test.py" -v`
+5. **Crow config** (when `.crow/` was changed):
+   Validate with the Crow MCP `lint_config` tool if available.
+
+If a check cannot be run in the current environment, state that explicitly
+instead of claiming it passed.
+
 ## Commit Messages
 
 After every completed task given to you by the user, write a git commit message and print it to the chat.
