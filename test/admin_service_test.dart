@@ -131,6 +131,47 @@ class _FakeApi extends ApiClient {
         ],
       };
     }
+    if (path == '/admin-api/forums') {
+      return {
+        'data': [
+          {
+            'id': 'forum-1',
+            'name': 'Musik',
+            'description': 'Songs',
+            'image': null,
+            'memberCount': 3,
+            'isTripLinked': false,
+            'createdAt': '2026-06-01T10:00:00Z',
+            'updatedAt': '2026-06-02T10:00:00Z',
+          },
+        ],
+      };
+    }
+    if (path == '/admin-api/forums/forum-1') {
+      return {
+        'data': {
+          'id': 'forum-1',
+          'name': 'Musik',
+          'description': 'Songs',
+          'image': null,
+          'memberCount': 1,
+          'isTripLinked': true,
+          'linkedTrip': {'id': 'trip-1', 'name': 'Sommer'},
+          'createdAt': '2026-06-01T10:00:00Z',
+          'updatedAt': '2026-06-02T10:00:00Z',
+          'members': [
+            {
+              'id': 'fm-1',
+              'userId': 'user-1',
+              'displayName': 'Ada',
+              'email': 'ada@example.org',
+              'image': null,
+              'createdAt': '2026-06-01T10:05:00Z',
+            },
+          ],
+        },
+      };
+    }
     return {'data': <dynamic>[]};
   }
 
@@ -143,6 +184,30 @@ class _FakeApi extends ApiClient {
     paths.add('POST $path');
     lastToken = token;
     lastBody = body;
+    if (path == '/admin-api/forums') {
+      return {
+        'data': {
+          'id': 'forum-new',
+          'name': body?['name'] ?? 'Neu',
+          'description': body?['description'],
+          'image': body?['image'],
+          'memberCount': 0,
+          'createdAt': '2026-06-01T10:00:00Z',
+        },
+      };
+    }
+    if (path == '/admin-api/forums/forum-1/members') {
+      return {
+        'data': {
+          'id': 'fm-2',
+          'userId': body?['userId'] ?? 'user-2',
+          'displayName': 'Grace',
+          'email': 'grace@example.org',
+          'image': null,
+          'createdAt': '2026-06-02T10:00:00Z',
+        },
+      };
+    }
     if (path.contains('/explore/submissions/')) {
       return {
         'data': {
@@ -190,6 +255,18 @@ class _FakeApi extends ApiClient {
     paths.add('PUT $path');
     lastToken = token;
     lastBody = body;
+    if (path.startsWith('/admin-api/forums/')) {
+      return {
+        'data': {
+          'id': 'forum-1',
+          'name': body?['name'] ?? 'Musik',
+          'description': body?['description'],
+          'image': body?['image'],
+          'memberCount': 1,
+          'createdAt': '2026-06-01T10:00:00Z',
+        },
+      };
+    }
     return {
       'data': {
         'id': 'ann-1',
@@ -429,6 +506,93 @@ void main() {
       await admin.deleteAnnouncement('ann-1', stepUpToken: 'admin-token');
 
       expect(api.paths, ['DELETE /admin-api/announcements/ann-1']);
+      expect(api.lastToken, 'admin-token');
+    });
+  });
+
+  group('Foren', () {
+    test('forums lädt Forenliste mit normalem Token', () async {
+      final list = await admin.forums();
+
+      expect(api.paths, ['GET /admin-api/forums']);
+      expect(api.lastToken, 'normal-token');
+      expect(list, hasLength(1));
+      expect(list.single.name, 'Musik');
+      expect(list.single.memberCount, 3);
+    });
+
+    test('forumDetail lädt Details inkl. Mitglieder und Reise', () async {
+      final detail = await admin.forumDetail('forum-1');
+
+      expect(api.paths, ['GET /admin-api/forums/forum-1']);
+      expect(api.lastToken, 'normal-token');
+      expect(detail.isTripLinked, isTrue);
+      expect(detail.linkedTrip?.name, 'Sommer');
+      expect(detail.members.single.email, 'ada@example.org');
+    });
+
+    test('createForum sendet getrimmte Felder mit Step-up-Token', () async {
+      final created = await admin.createForum(
+        name: ' Filme ',
+        description: '  ',
+        image: 'base64img',
+        stepUpToken: 'admin-token',
+      );
+
+      expect(api.paths, ['POST /admin-api/forums']);
+      expect(api.lastToken, 'admin-token');
+      expect(api.lastBody, {
+        'name': 'Filme',
+        'description': null,
+        'image': 'base64img',
+      });
+      expect(created.id, 'forum-new');
+    });
+
+    test('updateForum kann Beschreibung und Bild explizit leeren', () async {
+      await admin.updateForum(
+        'forum-1',
+        name: ' Musik & mehr ',
+        clearDescription: true,
+        clearImage: true,
+        stepUpToken: 'admin-token',
+      );
+
+      expect(api.paths, ['PUT /admin-api/forums/forum-1']);
+      expect(api.lastToken, 'admin-token');
+      expect(api.lastBody, {
+        'name': 'Musik & mehr',
+        'description': null,
+        'image': null,
+      });
+    });
+
+    test('addForumMember und removeForumMember nutzen Step-up-Token', () async {
+      final member = await admin.addForumMember(
+        'forum-1',
+        userId: 'user-2',
+        stepUpToken: 'admin-token',
+      );
+
+      expect(api.paths, ['POST /admin-api/forums/forum-1/members']);
+      expect(api.lastToken, 'admin-token');
+      expect(api.lastBody, {'userId': 'user-2'});
+      expect(member.displayName, 'Grace');
+
+      await admin.removeForumMember(
+        'forum-1',
+        'user-2',
+        stepUpToken: 'admin-token',
+      );
+
+      expect(api.paths.last, 'DELETE /admin-api/forums/forum-1/members/user-2');
+      expect(api.lastToken, 'admin-token');
+    });
+
+    test('deleteForum löscht mit Step-up-Token', () async {
+      await admin.deleteForum('forum-1', stepUpToken: 'admin-token');
+
+      expect(api.paths, ['DELETE /admin-api/forums/forum-1']);
       expect(api.lastToken, 'admin-token');
     });
   });

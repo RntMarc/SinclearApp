@@ -408,3 +408,133 @@ class AdminStepUpToken {
 
   bool get isValid => accessToken.isNotEmpty && expiresIn > 0;
 }
+
+/// Forum-Zusammenfassung aus `GET /admin-api/forums`.
+class AdminForum {
+  const AdminForum({
+    required this.id,
+    required this.name,
+    this.description,
+    this.image,
+    this.memberCount = 0,
+    this.isTripLinked = false,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  final String id;
+  final String name;
+  final String? description;
+  final String? image;
+  final int memberCount;
+  final bool isTripLinked;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  factory AdminForum.fromJson(Map<String, dynamic> json) {
+    return AdminForum(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      description: _nonEmpty(json['description'] as String?),
+      image: _nonEmpty(json['image'] as String?),
+      memberCount: (json['memberCount'] as num?)?.toInt() ?? 0,
+      isTripLinked: json['isTripLinked'] == true || json['isTripLinked'] == 1,
+      createdAt: _parseInstant(json['createdAt'] as String?),
+      updatedAt: _parseInstant(json['updatedAt'] as String?),
+    );
+  }
+}
+
+/// Mitglied eines Forums in der Admin-Ansicht (`GET /admin-api/forums/{id}`).
+class AdminForumMember {
+  const AdminForumMember({
+    required this.id,
+    required this.userId,
+    this.displayName,
+    this.email,
+    this.image,
+    this.createdAt,
+  });
+
+  final String id;
+  final String userId;
+  final String? displayName;
+  final String? email;
+  final String? image;
+  final DateTime? createdAt;
+
+  factory AdminForumMember.fromJson(Map<String, dynamic> json) {
+    return AdminForumMember(
+      id: json['id'] as String? ?? '',
+      userId: json['userId'] as String? ?? '',
+      displayName: _nonEmpty(json['displayName'] as String?),
+      email: _nonEmpty(json['email'] as String?),
+      image: _nonEmpty(json['image'] as String?),
+      createdAt: _parseInstant(json['createdAt'] as String?),
+    );
+  }
+}
+
+/// Verknüpfte Reise eines Reise-Forums.
+class AdminForumLinkedTrip {
+  const AdminForumLinkedTrip({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  factory AdminForumLinkedTrip.fromJson(Map<String, dynamic> json) {
+    return AdminForumLinkedTrip(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+    );
+  }
+}
+
+/// Vollständige Admin-Forum-Ansicht inkl. Mitgliederliste (`GET /admin-api/forums/{id}`).
+class AdminForumDetail {
+  const AdminForumDetail({
+    required this.id,
+    required this.name,
+    this.description,
+    this.image,
+    this.memberCount = 0,
+    this.isTripLinked = false,
+    this.linkedTrip,
+    this.createdAt,
+    this.updatedAt,
+    this.members = const [],
+  });
+
+  final String id;
+  final String name;
+  final String? description;
+  final String? image;
+  final int memberCount;
+  final bool isTripLinked;
+  final AdminForumLinkedTrip? linkedTrip;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final List<AdminForumMember> members;
+
+  factory AdminForumDetail.fromJson(Map<String, dynamic> json) {
+    final rawTrip = json['linkedTrip'];
+    final members = (json['members'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(AdminForumMember.fromJson)
+        .toList();
+    return AdminForumDetail(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      description: _nonEmpty(json['description'] as String?),
+      image: _nonEmpty(json['image'] as String?),
+      memberCount: (json['memberCount'] as num?)?.toInt() ?? members.length,
+      isTripLinked: json['isTripLinked'] == true || json['isTripLinked'] == 1,
+      linkedTrip: rawTrip is Map<String, dynamic>
+          ? AdminForumLinkedTrip.fromJson(rawTrip)
+          : null,
+      createdAt: _parseInstant(json['createdAt'] as String?),
+      updatedAt: _parseInstant(json['updatedAt'] as String?),
+      members: members,
+    );
+  }
+}

@@ -350,4 +350,100 @@ class AdminService {
     );
     return ExploreSubmission.fromJson(data['data'] as Map<String, dynamic>);
   }
+
+  // -------------------------------------------------------------------------
+  // Foren
+  // -------------------------------------------------------------------------
+
+  /// Alle Foren inkl. Reise-Foren und Mitgliederzahl.
+  Future<List<AdminForum>> forums() async {
+    final data = await _api.get('/admin-api/forums', token: await _token());
+    return (data['data'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(AdminForum.fromJson)
+        .toList();
+  }
+
+  /// Vollständige Admin-Ansicht eines Forums inkl. Mitgliederliste.
+  Future<AdminForumDetail> forumDetail(String id) async {
+    final data = await _api.get('/admin-api/forums/$id', token: await _token());
+    return AdminForumDetail.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
+  Future<AdminForum> createForum({
+    required String name,
+    String? description,
+    String? image,
+    required String stepUpToken,
+  }) async {
+    final desc = description?.trim();
+    final data = await _api.post(
+      '/admin-api/forums',
+      body: {
+        'name': name.trim(),
+        'description': desc == null || desc.isEmpty ? null : desc,
+        if (image != null && image.isNotEmpty) 'image': image,
+      },
+      token: stepUpToken,
+    );
+    return AdminForum.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
+  Future<AdminForum> updateForum(
+    String id, {
+    String? name,
+    String? description,
+    bool clearDescription = false,
+    String? image,
+    bool clearImage = false,
+    required String stepUpToken,
+  }) async {
+    final body = <String, dynamic>{};
+    if (name != null) body['name'] = name.trim();
+    if (clearDescription) {
+      body['description'] = null;
+    } else if (description != null) {
+      final trimmed = description.trim();
+      body['description'] = trimmed.isEmpty ? null : trimmed;
+    }
+    if (clearImage) {
+      body['image'] = null;
+    } else if (image != null) {
+      body['image'] = image;
+    }
+    final data = await _api.put(
+      '/admin-api/forums/$id',
+      body: body,
+      token: stepUpToken,
+    );
+    return AdminForum.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
+  Future<void> deleteForum(String id, {required String stepUpToken}) async {
+    await _api.delete('/admin-api/forums/$id', token: stepUpToken);
+  }
+
+  Future<AdminForumMember> addForumMember(
+    String forumId, {
+    required String userId,
+    required String stepUpToken,
+  }) async {
+    final data = await _api.post(
+      '/admin-api/forums/$forumId/members',
+      body: {'userId': userId},
+      token: stepUpToken,
+    );
+    return AdminForumMember.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
+  Future<void> removeForumMember(
+    String forumId,
+    String userId, {
+    required String stepUpToken,
+  }) async {
+    await _api.delete(
+      '/admin-api/forums/$forumId/members/$userId',
+      token: stepUpToken,
+    );
+  }
 }

@@ -73,6 +73,18 @@ String adminErrorMessage(Object error) {
     'submission_not_found' ||
     'request_not_found' => 'Eintrag ist nicht mehr vorhanden.',
     'user_not_found' => 'Nutzer ist nicht mehr vorhanden.',
+    'forum_not_found' => 'Forum ist nicht mehr vorhanden.',
+    'name_required' => 'Bitte einen Namen angeben.',
+    'userId_required' => 'Bitte einen Nutzer auswählen.',
+    'already_member' => 'Dieser Nutzer ist bereits Mitglied.',
+    'not_member' => 'Dieser Nutzer ist kein Mitglied des Forums.',
+    'invalid_image' ||
+    'invalid_image_encoding' ||
+    'invalid_image_format' => 'Ungültiges Bildformat.',
+    'unsupported_image_format' => 'Nur JPEG, PNG und WebP werden unterstützt.',
+    'image_too_large' => 'Das Bild ist zu groß (max. 200 KB).',
+    'image_dimensions_too_large' =>
+      'Das Bild ist zu groß (max. 1000 × 1000 Pixel).',
     'object_not_found' =>
       'Das Objekt gehört nicht zum angegebenen Elternobjekt.',
     'announcement_not_found' => 'Ankündigung ist nicht mehr vorhanden.',

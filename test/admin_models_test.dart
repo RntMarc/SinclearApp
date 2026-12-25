@@ -244,4 +244,58 @@ void main() {
       expect(detail.tokens, isEmpty);
     });
   });
+
+  group('AdminForum / AdminForumDetail', () {
+    test('parst Forum-Zusammenfassung inkl. Reise-Flag', () {
+      final forum = AdminForum.fromJson({
+        'id': 'forum-1',
+        'name': 'Musik-Tausch',
+        'description': '  Songs teilen  ',
+        'image': null,
+        'memberCount': 7,
+        'isTripLinked': true,
+        'createdAt': '2026-06-01T10:00:00Z',
+        'updatedAt': '2026-06-02T12:00:00Z',
+      });
+
+      expect(forum.id, 'forum-1');
+      expect(forum.name, 'Musik-Tausch');
+      expect(forum.description, 'Songs teilen');
+      expect(forum.memberCount, 7);
+      expect(forum.isTripLinked, isTrue);
+      expect(forum.createdAt, isNotNull);
+      expect(forum.updatedAt, isNotNull);
+    });
+
+    test('parst Forum-Detail mit Mitgliedern und verknüpfter Reise', () {
+      final detail = AdminForumDetail.fromJson({
+        'id': 'forum-1',
+        'name': 'Italien',
+        'description': '',
+        'image': null,
+        'memberCount': 1,
+        'isTripLinked': true,
+        'linkedTrip': {'id': 'trip-1', 'name': 'Italien 2026'},
+        'createdAt': '2026-06-01T10:00:00Z',
+        'members': [
+          {
+            'id': 'fm-1',
+            'userId': 'user-1',
+            'displayName': 'Ada',
+            'email': 'ada@example.org',
+            'image': null,
+            'createdAt': '2026-06-01T10:05:00Z',
+          },
+        ],
+      });
+
+      expect(detail.description, isNull);
+      expect(detail.isTripLinked, isTrue);
+      expect(detail.linkedTrip?.id, 'trip-1');
+      expect(detail.linkedTrip?.name, 'Italien 2026');
+      expect(detail.members, hasLength(1));
+      expect(detail.members.single.userId, 'user-1');
+      expect(detail.members.single.email, 'ada@example.org');
+    });
+  });
 }
