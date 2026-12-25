@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import '../../../design/widgets/composite/design_refresh_indicator.dart';
 
 import 'package:go_router/go_router.dart';
@@ -30,6 +31,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
   String? _error;
   int? _userTotal;
   int? _activeAnnouncements;
+  int? _forumTotal;
 
   @override
   void didChangeDependencies() {
@@ -51,22 +53,25 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
     await _loadModuleCounts(admin);
   }
 
-  /// Zähler für die beiden neuen Module. Fehler bleiben stumm — die Kacheln
-  /// funktionieren auch ohne Zahl.
+  /// Zähler für die Module. Fehler bleiben stumm — die Kacheln funktionieren
+  /// auch ohne Zahl.
   Future<void> _loadModuleCounts(AdminService admin) async {
     try {
       final results = await Future.wait([
         admin.users(limit: 1),
         admin.adminAnnouncements(),
+        admin.forums(),
       ]);
       if (!mounted) return;
       final users = results[0] as AdminUserListResponse;
       final announcements = results[1] as List<Announcement>;
+      final forums = results[2] as List<AdminForum>;
       setState(() {
         _userTotal = users.meta.total;
         _activeAnnouncements = announcements
             .where((a) => a.state == AnnouncementState.active)
             .length;
+        _forumTotal = forums.length;
       });
     } catch (_) {
       // Ohne Zähler bleibt die Kachel nutzbar.
@@ -172,6 +177,14 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                   count: _userTotal,
                   countLabel: 'registriert',
                   onTap: () => context.push('/admin/nutzer'),
+                ),
+                _AdminModuleCard(
+                  icon: Icons.forum_rounded,
+                  title: 'Foren',
+                  subtitle: 'Foren bearbeiten und Mitglieder verwalten',
+                  count: _forumTotal,
+                  countLabel: 'gesamt',
+                  onTap: () => context.push('/admin/foren'),
                 ),
                 _AdminModuleCard(
                   icon: Icons.campaign_rounded,

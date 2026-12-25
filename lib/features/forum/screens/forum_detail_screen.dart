@@ -1,9 +1,13 @@
 import 'dart:developer' as developer;
+
 import 'package:material_ui/material_ui.dart';
+
 import '../../../design/widgets/composite/design_refresh_indicator.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
+
 import 'package:go_router/go_router.dart';
+
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
@@ -250,6 +254,7 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     final forum = _forum;
     if (forum == null) return;
     final tokens = DesignTheme.of(context);
+    final isAdmin = AppScope.of(context).auth.isAdmin;
     showDesignSheet<void>(
       context: context,
       child: Column(
@@ -278,6 +283,28 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
               onTap: () {
                 Navigator.pop(context);
                 _showDraftsSheet();
+              },
+            ),
+          if (isAdmin)
+            DesignListTile(
+              leading: Icon(Icons.edit_rounded, color: tokens.primary),
+              title: '👑 Forum bearbeiten',
+              subtitle: 'Details & Mitglieder verwalten',
+              onTap: () async {
+                Navigator.pop(context);
+                final deleted = await context.push<bool>(
+                  '/admin/foren/${forum.id}',
+                );
+                if (!mounted) return;
+                if (deleted == true) {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/forum');
+                  }
+                } else {
+                  _load();
+                }
               },
             ),
           if (forum.isMember && !forum.isTripLinked) ...[
@@ -615,9 +642,8 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 currentUserId: auth.userId ?? '',
                 isAdmin: auth.isAdmin,
                 forumId: widget.id,
-                unreadPostIds: AppScope.of(
-                  context,
-                ).notification.unreadPostIdsForForum(widget.id),
+                unreadPostIds: AppScope.of(context).notification
+                    .unreadPostIdsForForum(widget.id),
                 onVote: _votePost,
                 onDelete: _deletePost,
                 onReport: _reportPost,

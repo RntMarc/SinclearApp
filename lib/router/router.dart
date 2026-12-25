@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+
 import '../design/theme/design_theme.dart';
 import '../design/widgets/foundation/design_surface.dart';
 import '../design/widgets/foundation/design_text.dart';
@@ -8,6 +9,8 @@ import '../design/widgets/primitives/design_button.dart';
 import '../features/auth/services/auth_service.dart';
 import '../features/admin/screens/admin_hub_screen.dart';
 import '../features/admin/screens/admin_announcements_screen.dart';
+import '../features/admin/screens/admin_forum_detail_screen.dart';
+import '../features/admin/screens/admin_forums_screen.dart';
 import '../features/admin/screens/admin_moderation_detail_screen.dart';
 import '../features/admin/screens/admin_moderation_screen.dart';
 import '../features/admin/screens/admin_submission_detail_screen.dart';
@@ -694,6 +697,17 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
                 path: ':id',
                 builder: (context, state) =>
                     AdminUserDetailScreen(id: state.pathParameters['id']!),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'foren',
+            builder: (context, state) => const AdminForumsScreen(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (context, state) =>
+                    AdminForumDetailScreen(id: state.pathParameters['id']!),
               ),
             ],
           ),
