@@ -52,15 +52,17 @@ steps:
   - name: build-apk
     image: mobiledevops/flutter-sdk-image:latest
     pull: true
-    environment:
-      FIREBASE_API_KEY:
-        from_secret: firebase_api_key
-      FIREBASE_APP_ID:
-        from_secret: firebase_app_id
-      FIREBASE_MESSAGING_SENDER_ID:
-        from_secret: firebase_messaging_sender_id
-      FIREBASE_PROJECT_ID:
-        from_secret: firebase_project_id
+    # Crow fails at compile time if a referenced secret does not exist yet.
+    # Uncomment once these secrets are created in Crow UI:
+    # environment:
+    #   FIREBASE_API_KEY:
+    #     from_secret: firebase_api_key
+    #   FIREBASE_APP_ID:
+    #     from_secret: firebase_app_id
+    #   FIREBASE_MESSAGING_SENDER_ID:
+    #     from_secret: firebase_messaging_sender_id
+    #   FIREBASE_PROJECT_ID:
+    #     from_secret: firebase_project_id
     commands:
       - |
         trap 'rm -f android/app/google-services.json' EXIT
