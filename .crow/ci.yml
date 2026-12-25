@@ -35,12 +35,17 @@ steps:
     pull: true
     commands:
       - |
-        RAW_VERSION=$(sed -n 's/^version:[[:space:]]*\([^#[:space:]]*\).*/\1/p' pubspec.yaml | head -n1)
-        APP_VERSION=${RAW_VERSION%%+*}
-        APP_BUILD_NUMBER=${RAW_VERSION#*+}
-        API_BASE_URL=$(sed -n 's/^API_BASE_URL=[[:space:]]*\([^#[:space:]]*\).*/\1/p' assets/env | head -n1)
-        APP_ID=$(sed -n 's/^APP_ID=[[:space:]]*\([^#[:space:]]*\).*/\1/p' assets/env | head -n1)
+        RAW_VERSION=$(awk '/^version:/{v=$2; sub(/#.*/, "", v); print v; exit}' pubspec.yaml)
+        APP_VERSION=$(printf '%s' "$RAW_VERSION" | cut -d+ -f1)
+        APP_BUILD_NUMBER=$(printf '%s' "$RAW_VERSION" | cut -d+ -f2)
+        API_BASE_URL=$(awk -F= '/^API_BASE_URL=/{v=$2; sub(/#.*/, "", v); gsub(/[[:space:]]/, "", v); print v; exit}' assets/env)
+        APP_ID=$(awk -F= '/^APP_ID=/{v=$2; sub(/#.*/, "", v); gsub(/[[:space:]]/, "", v); print v; exit}' assets/env)
+        test -n "$APP_VERSION"
+        test -n "$APP_BUILD_NUMBER"
+        test -n "$API_BASE_URL"
+        test -n "$APP_ID"
         echo "Building Web $APP_VERSION+$APP_BUILD_NUMBER ($APP_ID -> $API_BASE_URL)"
+        flutter config --enable-web
         flutter build web --release --wasm --web-content-hash \
           --dart-define=API_BASE_URL="$API_BASE_URL" \
           --dart-define=APP_ID="$APP_ID" \
@@ -66,11 +71,15 @@ steps:
     commands:
       - |
         trap 'rm -f android/app/google-services.json' EXIT
-        RAW_VERSION=$(sed -n 's/^version:[[:space:]]*\([^#[:space:]]*\).*/\1/p' pubspec.yaml | head -n1)
-        APP_VERSION=${RAW_VERSION%%+*}
-        APP_BUILD_NUMBER=${RAW_VERSION#*+}
-        API_BASE_URL=$(sed -n 's/^API_BASE_URL=[[:space:]]*\([^#[:space:]]*\).*/\1/p' assets/env | head -n1)
-        APP_ID=$(sed -n 's/^APP_ID=[[:space:]]*\([^#[:space:]]*\).*/\1/p' assets/env | head -n1)
+        RAW_VERSION=$(awk '/^version:/{v=$2; sub(/#.*/, "", v); print v; exit}' pubspec.yaml)
+        APP_VERSION=$(printf '%s' "$RAW_VERSION" | cut -d+ -f1)
+        APP_BUILD_NUMBER=$(printf '%s' "$RAW_VERSION" | cut -d+ -f2)
+        API_BASE_URL=$(awk -F= '/^API_BASE_URL=/{v=$2; sub(/#.*/, "", v); gsub(/[[:space:]]/, "", v); print v; exit}' assets/env)
+        APP_ID=$(awk -F= '/^APP_ID=/{v=$2; sub(/#.*/, "", v); gsub(/[[:space:]]/, "", v); print v; exit}' assets/env)
+        test -n "$APP_VERSION"
+        test -n "$APP_BUILD_NUMBER"
+        test -n "$API_BASE_URL"
+        test -n "$APP_ID"
 
         if [ -n "$FIREBASE_API_KEY" ] && [ -n "$FIREBASE_APP_ID" ] && [ -n "$FIREBASE_MESSAGING_SENDER_ID" ] && [ -n "$FIREBASE_PROJECT_ID" ]; then
           echo "Using Crow Firebase secrets for APK build."

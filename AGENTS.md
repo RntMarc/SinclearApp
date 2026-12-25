@@ -35,29 +35,39 @@ Rules:
 
 Not lazy about: understanding the problem (read it fully and trace the real flow before picking a rung, a small diff you don't understand is just laziness dressed up as efficiency), input validation at trust boundaries, error handling that prevents data loss, security, accessibility, the calibration real hardware needs (the platform is never the spec ideal, a clock drifts, a sensor reads off), anything explicitly requested. Lazy code without its check is unfinished: non-trivial logic leaves ONE runnable check behind, the smallest thing that fails if the logic breaks (an assert-based demo/self-check or one small test file; no frameworks, no fixtures). Trivial one-liners need no test.
 
-## Pre-Commit / CI Checks
+## Pre-Commit / CI Checks (mandatory)
 
-Before completing a task and proposing a commit message, run the same checks
-that Crow CI (`.crow/ci.yml`) executes so the pipeline stays green. Run
-formatting **before** analyzing — `dart format` can wrap a one-line
-`if (...) return ...;` and trigger `curly_braces_in_flow_control_structures`.
+All checks from Crow CI (`.crow/ci.yml`) are runnable locally and **MUST** be
+executed before declaring a task done or proposing a commit message. Do **not**
+outsource formatting, lint, or test failures to CI.
 
+**Strict rules:**
+* **Zero tolerance:** Every error, warning, info/lint finding, formatting diff,
+  or failing test reported by these checks MUST be fixed before handoff — do
+  not ignore or defer findings to CI.
+* **Format before analyze:** `dart format` can wrap a one-line
+  `if (...) return ...;` and trigger `curly_braces_in_flow_control_structures`.
+* **No skipped checks:** Run the full applicable list below and fix anything
+  that fails, then re-run the affected checks (and `flutter analyze` if code
+  was touched again).
+
+Required checks in order:
 1. **Format Dart sources** (when any `.dart` file in `lib/` or `test/` was
    changed):
-   `dart format lib test` (or verify with
-   `dart format --output=none --set-exit-if-changed lib test`).
-2. **Analyze** (must run after formatting, zero issues):
+   `dart format lib test` followed by
+   `dart format --output=none --set-exit-if-changed lib test` (must exit 0).
+2. **Analyze** (must run after formatting, **0 issues**):
    `flutter analyze`
-3. **Dart/Flutter tests:**
+3. **Dart/Flutter tests** (must pass 100%):
    `flutter test`
 4. **Python script tests** (when `deploy.py`, `tool/`, or `test/*_test.py` was
-   changed; requires `pillow`):
+   changed; requires `pillow`, must pass 100%):
    `python3 -m unittest discover -s test -p "*_test.py" -v`
 5. **Crow config** (when `.crow/` was changed):
    Validate with the Crow MCP `lint_config` tool if available.
 
-If a check cannot be run in the current environment, state that explicitly
-instead of claiming it passed.
+If a check genuinely cannot be run in the current environment, state that
+explicitly with the exact reason — never claim it passed or silently skip it.
 
 ## Commit Messages
 
