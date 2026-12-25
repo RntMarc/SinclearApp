@@ -393,8 +393,9 @@ class MinecraftWidgetPayload {
 
   /// Liest bekannte Fallback-Status aus einem zuvor gespeicherten JSON-Payload.
   static Map<String, MinecraftStatusEntry> parsePreviousStatuses(String? raw) {
-    if (raw == null || raw.isEmpty)
+    if (raw == null || raw.isEmpty) {
       return const <String, MinecraftStatusEntry>{};
+    }
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map<String, dynamic>) {
