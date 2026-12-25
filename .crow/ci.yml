@@ -1,0 +1,30 @@
+when:
+  - event: push
+    branch: main
+  - event: pull_request
+
+steps:
+  - name: python-tests
+    image: python:3-slim
+    pull: true
+    commands:
+      - pip install --no-cache-dir -q pillow
+      - python3 -m unittest discover -s test -p "*_test.py" -v
+
+  - name: dart-format
+    image: mobiledevops/flutter-sdk-image:latest
+    pull: true
+    when:
+      status: [success, failure]
+    commands:
+      - dart format --output=none --set-exit-if-changed lib test
+
+  - name: flutter-checks
+    image: mobiledevops/flutter-sdk-image:latest
+    pull: true
+    when:
+      status: [success, failure]
+    commands:
+      - flutter pub get
+      - flutter analyze
+      - flutter test
