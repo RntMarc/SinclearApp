@@ -3,6 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/date_utils.dart';
 import 'travel_models.dart';
 
+/// Formatiert eine ÖPNV-Fahrtdauer in Sekunden (z. B. `1h 25min` oder `18min`).
+String formatPtDuration(int seconds) {
+  final h = seconds ~/ 3600;
+  final m = (seconds % 3600) ~/ 60;
+  if (h > 0) return '${h}h ${m}min';
+  return '${m}min';
+}
+
 /// Icon for a public-transport mode string.
 IconData ptModeIcon(String mode) {
   switch (mode.toUpperCase()) {
@@ -57,6 +65,25 @@ String ptModeLabel(String mode) {
     default:
       return 'ÖPNV';
   }
+}
+
+/// Parameter für die ÖPNV-Verbindungssuche (Routen-Übergabe an Ergebnisse).
+class PtSearchQuery {
+  const PtSearchQuery({
+    required this.fromStation,
+    required this.toStation,
+    required this.departure,
+    this.arriveBy = false,
+    this.maxTransfers = 5,
+    this.results = 5,
+  });
+
+  final PtStation fromStation;
+  final PtStation toStation;
+  final DateTime departure;
+  final bool arriveBy;
+  final int maxTransfers;
+  final int results;
 }
 
 class PtStation {

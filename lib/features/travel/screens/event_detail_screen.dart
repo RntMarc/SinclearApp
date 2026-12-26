@@ -1,45 +1,51 @@
 import 'dart:async';
-import '../../../design/widgets/composite/design_refresh_indicator.dart';
-import '../../../design/widgets/composite/design_toast.dart';
-import '../../../design/widgets/primitives/design_spinner.dart';
 import 'dart:developer' as developer;
-import 'package:material_ui/material_ui.dart';
-import 'package:latlong2/latlong.dart';
+
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../../core/di/app_scope.dart';
 import '../../../core/image/image_provider_helper.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/date_utils.dart';
+import '../../../core/utils/map_helper.dart';
 import '../../../core/utils/url_helper.dart';
+import '../../../core/widgets/open_in_map_button.dart';
 import '../../../design/theme/design_theme.dart';
-import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_dialog.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_map_card.dart';
 import '../../../design/widgets/composite/design_map_marker.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
-import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_fab.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
-import '../../../core/widgets/open_in_map_button.dart';
-import '../../../core/utils/map_helper.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
+import '../../chat/widgets/conversation_body.dart';
 import '../../moderation/models/moderation_models.dart';
 import '../../moderation/widgets/moderation_request_sheet.dart';
+import '../../weather/widgets/weather_card.dart';
 import '../models/travel_models.dart';
 import '../services/travel_service.dart';
 import '../travel_error_messages.dart';
 import '../widgets/manage_participants_sheet.dart';
 import '../widgets/ticket_delete_flow.dart';
 import '../widgets/ticket_form_sheet.dart';
-import '../widgets/ticket_preview_page.dart';
-import '../../chat/widgets/conversation_body.dart';
-import '../../weather/widgets/weather_card.dart';
+import '../widgets/travel_ticket_widgets.dart';
 
+/// Detailansicht eines Reise- oder Standalone-Events.
+///
+/// Zeigt Banner, Beschreibung, Zeitraum inkl. Zeitzone, Link, Veranstalter,
+/// Adresse, Tickets, Teilnehmer, Karte, Wetter sowie optional den Gruppenchat.
 class TravelEventDetailScreen extends StatefulWidget {
   final String id;
 
@@ -57,6 +63,8 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
   TravelEvent? _event;
   List<TravelEventTicket> _tickets = [];
   bool _loading = true;
+  bool _hasLoaded = false;
+  bool _changed = false;
   String? _error;
 
   TabController? _tabController;
@@ -65,7 +73,10 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_loading) _load();
+    if (!_hasLoaded) {
+      _hasLoaded = true;
+      _load();
+    }
   }
 
   @override
@@ -74,13 +85,22 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
     super.dispose();
   }
 
-  void _ensureTabController(int length) {
-    if (_tabController != null && _tabController!.length == length) return;
+  void _syncTabController(bool hasChat) {
+    if (!hasChat) {
+      _tabController?.dispose();
+      _tabController = null;
+      _currentTabIndex = 0;
+      return;
+    }
+    if (_tabController != null && _tabController!.length == 2) return;
     _tabController?.dispose();
-    _tabController = TabController(length: length, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
+    _currentTabIndex = 0;
     _tabController!.addListener(() {
       if (!mounted) return;
-      setState(() => _currentTabIndex = _tabController!.index);
+      if (_currentTabIndex != _tabController!.index) {
+        setState(() => _currentTabIndex = _tabController!.index);
+      }
     });
   }
 
@@ -113,19 +133,37 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
         _service.getEventTickets(widget.id),
       ]);
       if (!mounted) return;
+      final event = results[0] as TravelEvent;
+      _syncTabController(event.conversationId != null);
       setState(() {
-        _event = results[0] as TravelEvent;
+        _event = event;
         _tickets = results[1] as List<TravelEventTicket>;
         _loading = false;
       });
-      unawaited(_markRead(results[0] as TravelEvent));
+      unawaited(_markRead(event));
+    } on ApiException catch (e) {
+      developer.log('Failed to load event', error: e);
+      if (!mounted) return;
+      setState(() {
+        _error = travelErrorMessage(e);
+        _loading = false;
+      });
     } catch (e, st) {
       developer.log('Failed to load event', error: e, stackTrace: st);
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = describeApiError(e);
         _loading = false;
       });
+    }
+  }
+
+  void _navigateBack() {
+    if (context.canPop()) {
+      context.pop(_changed);
+    } else {
+      final trip = _event?.trip;
+      context.go(trip != null ? '/reisen/$trip' : '/reisen');
     }
   }
 
@@ -137,17 +175,26 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
           DesignSubpageHeader(
             leading: DesignIconButton(
               icon: Icons.arrow_back_rounded,
-              onPressed: () => context.pop(),
+              semanticLabel: 'Zurück',
+              tooltip: 'Zurück',
+              onPressed: _navigateBack,
             ),
             title: _event?.name ?? 'Event',
             actions: [
               if (_event != null && _event!.canEdit)
                 DesignIconButton(
                   icon: Icons.more_vert_rounded,
+                  semanticLabel: 'Weitere Optionen',
+                  tooltip: 'Weitere Optionen',
                   onPressed: _openMenu,
                 ),
               if (_event != null)
-                DesignIconButton(icon: Icons.flag_rounded, onPressed: _report),
+                DesignIconButton(
+                  icon: Icons.flag_rounded,
+                  semanticLabel: 'Event melden',
+                  tooltip: 'Event melden',
+                  onPressed: _report,
+                ),
             ],
           ),
           Expanded(child: _buildBodyWithFab()),
@@ -166,25 +213,31 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
       return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.all(tokens.spaceXl),
           child: Center(
-            child: Padding(
-              padding: EdgeInsets.all(tokens.spaceXl),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DesignText(
-                    'Fehler beim Laden des Events',
-                    style: DesignTextStyle.body,
-                    color: tokens.textHigh,
-                  ),
-                  SizedBox(height: tokens.spaceMd),
-                  DesignButton(
-                    variant: DesignButtonVariant.outlined,
-                    label: 'Erneut versuchen',
-                    onPressed: _load,
-                  ),
-                ],
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DesignText(
+                  'Fehler beim Laden des Events',
+                  style: DesignTextStyle.body,
+                  color: tokens.textHigh,
+                  linkify: false,
+                ),
+                SizedBox(height: tokens.spaceSm),
+                DesignText(
+                  _error!,
+                  style: DesignTextStyle.label,
+                  color: tokens.textLow,
+                ),
+                SizedBox(height: tokens.spaceMd),
+                DesignButton(
+                  variant: DesignButtonVariant.outlined,
+                  label: 'Erneut versuchen',
+                  onPressed: _load,
+                ),
+              ],
             ),
           ),
         ),
@@ -192,212 +245,233 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
     }
 
     final event = _event!;
-
     final hasCoords = event.latitude != null && event.longitude != null;
+    final hasUrl = event.url != null && event.url!.isNotEmpty;
+    final hasFab = event.hastickets == '1';
 
     return DesignRefreshIndicator(
       onRefresh: _load,
       child: SingleChildScrollView(
-        padding: EdgeInsets.all(tokens.spaceLg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (resolveImageProvider(event.image) != null) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(tokens.radiusLg),
-                child: AspectRatio(
-                  aspectRatio: 3.5 / 1,
-                  child: Image(
-                    image: resolveImageProvider(event.image)!,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          tokens.spaceSm,
+          tokens.spaceLg,
+          hasFab ? tokens.spaceXxl * 3 : tokens.spaceXl,
+        ),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (resolveImageProvider(event.image) != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(tokens.radiusLg),
+                    child: AspectRatio(
+                      aspectRatio: 3.5 / 1,
+                      child: Image(
+                        image: resolveImageProvider(event.image)!,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              SizedBox(height: tokens.spaceLg),
-            ],
-            if (event.description != null && event.description!.isNotEmpty) ...[
-              DesignText(
-                event.description!,
-                style: DesignTextStyle.body,
-                color: tokens.textHigh,
-              ),
-            ],
-            SizedBox(height: tokens.spaceLg),
-            if (event.allDay)
-              _infoRow(
-                tokens,
-                Icons.schedule_rounded,
-                formatDayRange(event.startDate, event.endDate),
-              )
-            else ...[
-              if (event.startAt != null)
-                _infoRow(
-                  tokens,
-                  Icons.schedule_rounded,
-                  formatDateTimeInZone(event.startAt!, event.timezone),
-                ),
-              if (event.endAt != null) ...[
-                SizedBox(height: tokens.spaceXs),
-                _infoRow(
-                  tokens,
-                  Icons.schedule_rounded,
-                  'bis ${formatDateTimeInZone(event.endAt!, event.timezone)}',
-                ),
-              ],
-              SizedBox(height: tokens.spaceXs),
-              _infoRow(tokens, Icons.public_rounded, event.timezone),
-            ],
-            if (event.organizer != null) ...[
-              SizedBox(height: tokens.spaceXs),
-              _infoRow(tokens, Icons.person_rounded, event.organizer!),
-            ],
-            if (event.address != null) ...[
-              SizedBox(height: tokens.spaceXs),
-              _infoRow(tokens, Icons.location_on_rounded, event.address!),
-            ],
-            if (event.hastickets == '1' || _tickets.isNotEmpty) ...[
-              SizedBox(height: tokens.spaceXl),
-              DesignText(
-                'Tickets',
-                style: DesignTextStyle.subtitle,
-                color: tokens.textHigh,
-              ),
-              SizedBox(height: tokens.spaceSm),
-              if (event.hastickets == '1') ...[
-                _ticketInfoCard(tokens, event.ticket, event.ticketUrl),
-              ],
-              ..._tickets.map((t) => _ticketCard(tokens, t)),
-            ],
-            if (event.participants.isNotEmpty) ...[
-              SizedBox(height: tokens.spaceXl),
-              DesignText(
-                'Teilnehmer (${event.participants.length})',
-                style: DesignTextStyle.subtitle,
-                color: tokens.textHigh,
-              ),
-              SizedBox(height: tokens.spaceSm),
-              Wrap(
-                spacing: tokens.spaceSm,
-                runSpacing: tokens.spaceSm,
-                children: event.participants.map((p) {
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      DesignAvatar(
-                        imageUrl: p.image,
-                        name: p.displayName,
-                        size: 32,
-                      ),
-                      SizedBox(width: tokens.spaceXs),
-                      DesignText(
-                        p.displayName,
-                        style: DesignTextStyle.label,
-                        color: tokens.textHigh,
-                      ),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ],
-            if (hasCoords) ...[
-              SizedBox(height: tokens.spaceLg),
-              Stack(
-                children: [
-                  DesignMapCard(
-                    center: LatLng(event.latitude!, event.longitude!),
-                    initialZoom: 14,
-                    markers: [
-                      designMapMarker(
-                        point: LatLng(event.latitude!, event.longitude!),
-                        icon: Icons.location_on_rounded,
-                        color: tokens.danger,
-                      ),
-                    ],
-                    height: 180,
-                    interactive: true,
+                  SizedBox(height: tokens.spaceLg),
+                ],
+                if (event.description != null &&
+                    event.description!.isNotEmpty) ...[
+                  DesignText(
+                    event.description!,
+                    style: DesignTextStyle.body,
+                    color: tokens.textHigh,
                   ),
-                  OpenInMapButton(
-                    target: MapTarget(
-                      latitude: event.latitude!,
-                      longitude: event.longitude!,
-                      osmId: event.osmId,
-                      label: event.name,
+                  SizedBox(height: tokens.spaceLg),
+                ],
+                if (event.allDay)
+                  _EventInfoRow(
+                    icon: Icons.schedule_rounded,
+                    text: formatDayRange(event.startDate, event.endDate),
+                  )
+                else ...[
+                  if (event.startAt != null)
+                    _EventInfoRow(
+                      icon: Icons.schedule_rounded,
+                      text: formatDateTimeInZone(
+                        event.startAt!,
+                        event.timezone,
+                      ),
+                    ),
+                  if (event.endAt != null) ...[
+                    SizedBox(height: tokens.spaceXs),
+                    _EventInfoRow(
+                      icon: Icons.schedule_rounded,
+                      text:
+                          'bis ${formatDateTimeInZone(event.endAt!, event.timezone)}',
+                    ),
+                  ],
+                  SizedBox(height: tokens.spaceXs),
+                  _EventInfoRow(
+                    icon: Icons.public_rounded,
+                    text: event.timezone,
+                  ),
+                ],
+                if (event.organizer != null && event.organizer!.isNotEmpty) ...[
+                  SizedBox(height: tokens.spaceXs),
+                  _EventInfoRow(
+                    icon: Icons.person_rounded,
+                    text: event.organizer!,
+                  ),
+                ],
+                if (event.address != null && event.address!.isNotEmpty) ...[
+                  SizedBox(height: tokens.spaceXs),
+                  _EventInfoRow(
+                    icon: Icons.location_on_rounded,
+                    text: event.address!,
+                  ),
+                ],
+                if (hasUrl) ...[
+                  SizedBox(height: tokens.spaceXs),
+                  PressScale(
+                    onTap: () => launchExternalUrl(event.url!),
+                    borderRadius: BorderRadius.circular(tokens.radiusSm),
+                    semanticLabel: 'Link öffnen: ${event.url}',
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: tokens.spaceXs),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.link_rounded,
+                            size: 18,
+                            color: tokens.primary,
+                          ),
+                          SizedBox(width: tokens.spaceSm),
+                          Expanded(
+                            child: DesignText(
+                              event.url!,
+                              style: DesignTextStyle.body,
+                              color: tokens.primary,
+                              linkify: false,
+                            ),
+                          ),
+                          SizedBox(width: tokens.spaceXs),
+                          Icon(
+                            Icons.open_in_new_rounded,
+                            size: 16,
+                            color: tokens.primary,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
-              ),
-            ],
-            if (event.citySlug != null ||
-                (event.latitude != null && event.longitude != null)) ...[
-              SizedBox(height: tokens.spaceLg),
-              WeatherSummaryCard(
-                citySlug: event.citySlug,
-                lat: event.latitude,
-                lon: event.longitude,
-                locationName: event.name,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _ticketInfoCard(
-    DesignTokens tokens,
-    String? ticket,
-    String? ticketUrl,
-  ) {
-    final hasUrl = ticketUrl != null && ticketUrl.isNotEmpty;
-    return DesignCard(
-      onTap: hasUrl ? () => launchExternalUrl(ticketUrl) : null,
-      margin: EdgeInsets.only(bottom: tokens.spaceSm),
-      padding: EdgeInsets.all(tokens.spaceMd),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.confirmation_number_rounded,
-                color: tokens.primary,
-                size: 20,
-              ),
-              SizedBox(width: tokens.spaceSm),
-              Expanded(
-                child: DesignText(
-                  'Ticket-Info',
-                  style: DesignTextStyle.body,
-                  color: tokens.textHigh,
-                ),
-              ),
-              if (hasUrl)
-                Icon(
-                  Icons.open_in_new_rounded,
-                  size: 16,
-                  color: tokens.primary,
-                ),
-            ],
+                if (event.hastickets == '1' || _tickets.isNotEmpty) ...[
+                  SizedBox(height: tokens.spaceXl),
+                  DesignText(
+                    'Tickets',
+                    style: DesignTextStyle.subtitle,
+                    color: tokens.textHigh,
+                  ),
+                  SizedBox(height: tokens.spaceSm),
+                  if (event.hastickets == '1' &&
+                      ((event.ticket != null && event.ticket!.isNotEmpty) ||
+                          (event.ticketUrl != null &&
+                              event.ticketUrl!.isNotEmpty))) ...[
+                    TravelTicketInfoCard(
+                      ticket: event.ticket,
+                      ticketUrl: event.ticketUrl,
+                    ),
+                    if (_tickets.isNotEmpty) SizedBox(height: tokens.spaceMd),
+                  ],
+                  for (final (index, t) in _tickets.indexed) ...[
+                    if (index > 0) SizedBox(height: tokens.spaceMd),
+                    TravelTicketCard(
+                      ticket: t,
+                      fallbackLabel: t.type == 'event'
+                          ? 'Event-Ticket'
+                          : t.type == 'user'
+                          ? 'Mein Ticket'
+                          : 'Ticket',
+                      onDelete: _deleteTicket,
+                    ),
+                  ],
+                ],
+                if (event.participants.isNotEmpty) ...[
+                  SizedBox(height: tokens.spaceXl),
+                  DesignText(
+                    'Teilnehmer (${event.participants.length})',
+                    style: DesignTextStyle.subtitle,
+                    color: tokens.textHigh,
+                  ),
+                  SizedBox(height: tokens.spaceSm),
+                  Wrap(
+                    spacing: tokens.spaceSm,
+                    runSpacing: tokens.spaceSm,
+                    children: event.participants.map((p) {
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          DesignAvatar(
+                            imageUrl: p.image,
+                            name: p.displayName,
+                            size: 32,
+                          ),
+                          SizedBox(width: tokens.spaceXs),
+                          DesignText(
+                            p.displayName,
+                            style: DesignTextStyle.label,
+                            color: tokens.textHigh,
+                          ),
+                        ],
+                      );
+                    }).toList(),
+                  ),
+                ],
+                if (hasCoords) ...[
+                  SizedBox(height: tokens.spaceLg),
+                  Stack(
+                    children: [
+                      DesignMapCard(
+                        center: LatLng(event.latitude!, event.longitude!),
+                        initialZoom: 14,
+                        markers: [
+                          designMapMarker(
+                            point: LatLng(event.latitude!, event.longitude!),
+                            icon: Icons.location_on_rounded,
+                            color: tokens.danger,
+                          ),
+                        ],
+                        height: 180,
+                        interactive: true,
+                      ),
+                      OpenInMapButton(
+                        target: MapTarget(
+                          latitude: event.latitude!,
+                          longitude: event.longitude!,
+                          osmId: event.osmId,
+                          label: event.name,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (event.citySlug != null ||
+                    (event.latitude != null && event.longitude != null)) ...[
+                  SizedBox(height: tokens.spaceLg),
+                  WeatherSummaryCard(
+                    citySlug: event.citySlug,
+                    lat: event.latitude,
+                    lon: event.longitude,
+                    locationName: event.name,
+                  ),
+                ],
+              ],
+            ),
           ),
-          if (ticket != null && ticket.isNotEmpty) ...[
-            SizedBox(height: tokens.spaceXs),
-            DesignText(
-              ticket,
-              style: DesignTextStyle.label,
-              color: tokens.textLow,
-            ),
-          ],
-          if (hasUrl) ...[
-            SizedBox(height: tokens.spaceXs),
-            DesignText(
-              ticketUrl,
-              style: DesignTextStyle.label,
-              color: tokens.primary,
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -408,7 +482,10 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
       service: _service,
       eventId: widget.id,
     );
-    if (result == true && mounted) _load();
+    if (result == true && mounted) {
+      _changed = true;
+      await _load();
+    }
   }
 
   Future<void> _deleteTicket(TravelEventTicket ticket) async {
@@ -417,7 +494,10 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
       service: _service,
       ticket: ticket,
     );
-    if (deleted && mounted) _load();
+    if (deleted && mounted) {
+      _changed = true;
+      await _load();
+    }
   }
 
   Future<void> _report() async {
@@ -438,78 +518,71 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
     final event = _event;
     if (event == null) return;
     final tokens = DesignTheme.of(context);
-    showDesignSheet(
+    final tilePadding = EdgeInsets.symmetric(vertical: tokens.spaceSm);
+    showDesignSheet<void>(
       context: context,
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DesignText(
             event.name,
             style: DesignTextStyle.subtitle,
             color: tokens.textHigh,
           ),
-          SizedBox(height: tokens.spaceMd),
-          _menuTile(
-            context,
-            icon: Icons.edit_rounded,
-            label: 'Bearbeiten',
+          SizedBox(height: tokens.spaceLg),
+          DesignListTile(
+            padding: tilePadding,
+            leading: Icon(Icons.edit_rounded, color: tokens.primary, size: 20),
+            title: 'Bearbeiten',
             onTap: () async {
               Navigator.of(context).pop();
               final route = _isStandalone
                   ? '/reisen/einzelevent/${event.id}/bearbeiten'
                   : '/reisen/${event.trip}/events/${event.id}/bearbeiten';
               final changed = await context.push<bool>(route);
-              if (changed == true && mounted) _load();
+              if (changed == true && mounted) {
+                _changed = true;
+                await _load();
+              }
             },
           ),
-          _menuTile(
-            context,
-            icon: Icons.group_rounded,
-            label: 'Teilnehmer verwalten',
+          DesignListTile(
+            padding: tilePadding,
+            leading: Icon(Icons.group_rounded, color: tokens.primary, size: 20),
+            title: 'Teilnehmer verwalten',
             onTap: () {
               Navigator.of(context).pop();
               _manageParticipants();
             },
           ),
-          _menuTile(
-            context,
-            icon: Icons.swap_horiz_rounded,
-            label: _isStandalone ? 'An Reise anhängen' : 'Von Reise lösen',
+          DesignListTile(
+            padding: tilePadding,
+            leading: Icon(
+              Icons.swap_horiz_rounded,
+              color: tokens.primary,
+              size: 20,
+            ),
+            title: _isStandalone ? 'An Reise anhängen' : 'Von Reise lösen',
             onTap: () {
               Navigator.of(context).pop();
               _convert();
             },
           ),
-          _menuTile(
-            context,
-            icon: Icons.delete_outline_rounded,
-            label: 'Löschen',
-            danger: true,
+          DesignListTile(
+            padding: tilePadding,
+            leading: Icon(
+              Icons.delete_outline_rounded,
+              color: tokens.danger,
+              size: 20,
+            ),
+            title: 'Löschen',
             onTap: () {
               Navigator.of(context).pop();
               _confirmDelete();
             },
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _menuTile(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    bool danger = false,
-  }) {
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: DesignTheme.of(context).spaceXs),
-      child: DesignButton(
-        label: label,
-        variant: danger ? DesignButtonVariant.ghost : DesignButtonVariant.text,
-        icon: icon,
-        fullWidth: true,
-        onPressed: onTap,
       ),
     );
   }
@@ -567,7 +640,10 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
                   .toList();
             },
     );
-    if (mounted) _load();
+    if (mounted) {
+      _changed = true;
+      await _load();
+    }
   }
 
   Future<void> _convert() async {
@@ -575,7 +651,21 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
     if (event == null) return;
 
     if (_isStandalone) {
-      final trips = await _service.list(limit: 100);
+      TravelTripListResponse trips;
+      try {
+        trips = await _service.list(limit: 100);
+      } on ApiException catch (e) {
+        if (mounted) showDesignToast(context, travelErrorMessage(e));
+        return;
+      } catch (e, st) {
+        developer.log(
+          'Failed to load trips for conversion',
+          error: e,
+          stackTrace: st,
+        );
+        if (mounted) showDesignToast(context, describeApiError(e));
+        return;
+      }
       if (!mounted) return;
       final tripId = await _pickTrip(trips.data);
       if (tripId == null || !mounted) return;
@@ -592,6 +682,7 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
   Future<void> _runConversion(Future<TravelEvent> Function() action) async {
     try {
       await action();
+      _changed = true;
       if (mounted) await _load();
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -599,13 +690,13 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
     } catch (e, st) {
       developer.log('Conversion failed', error: e, stackTrace: st);
       if (!mounted) return;
-      showDesignToast(context, 'Aktion fehlgeschlagen.');
+      showDesignToast(context, describeApiError(e));
     }
   }
 
   Future<String?> _pickTrip(List<TravelTrip> trips) async {
     final tokens = DesignTheme.of(context);
-    final selected = await showDesignSheet<String>(
+    return showDesignSheet<String>(
       context: context,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -616,12 +707,13 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
             style: DesignTextStyle.subtitle,
             color: tokens.textHigh,
           ),
-          SizedBox(height: tokens.spaceMd),
+          SizedBox(height: tokens.spaceLg),
           if (trips.isEmpty)
             DesignText(
               'Du bist noch keiner Reise zugeordnet.',
               style: DesignTextStyle.body,
               color: tokens.textLow,
+              linkify: false,
             )
           else
             ConstrainedBox(
@@ -632,6 +724,7 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
                 itemBuilder: (context, index) {
                   final trip = trips[index];
                   return DesignListTile(
+                    padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
                     leading: Icon(
                       Icons.flight_rounded,
                       color: tokens.textHigh,
@@ -646,42 +739,15 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
         ],
       ),
     );
-    return selected;
   }
 
   Future<void> _confirmDelete() async {
-    final tokens = DesignTheme.of(context);
-    final confirmed = await showDesignSheet<bool>(
+    final confirmed = await showDesignDialog<bool>(
       context: context,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DesignText(
-            'Event löschen?',
-            style: DesignTextStyle.subtitle,
-            color: tokens.textHigh,
-          ),
-          SizedBox(height: tokens.spaceMd),
-          Row(
-            children: [
-              Expanded(
-                child: DesignButton(
-                  label: 'Abbrechen',
-                  variant: DesignButtonVariant.outlined,
-                  onPressed: () => Navigator.pop(context, false),
-                ),
-              ),
-              SizedBox(width: tokens.spaceMd),
-              Expanded(
-                child: DesignButton(
-                  label: 'Löschen',
-                  onPressed: () => Navigator.pop(context, true),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      title: 'Event löschen?',
+      message: 'Das Event und zugehörige Tickets werden dauerhaft gelöscht.',
+      cancelLabel: 'Abbrechen',
+      confirmLabel: 'Löschen',
     );
     if (confirmed != true || !mounted) return;
     final event = _event;
@@ -695,8 +761,10 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
       if (!mounted) return;
       if (_isStandalone) {
         context.go('/reisen');
-      } else {
+      } else if (context.canPop()) {
         context.pop(true);
+      } else {
+        context.go('/reisen/${event.trip}');
       }
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -704,23 +772,23 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
     } catch (e, st) {
       developer.log('Failed to delete event', error: e, stackTrace: st);
       if (!mounted) return;
-      showDesignToast(context, 'Fehler beim Löschen.');
+      showDesignToast(context, describeApiError(e));
     }
   }
 
   Widget _buildBodyWithFab() {
     if (_loading || _error != null || _event == null) return _buildBody();
+    final tokens = DesignTheme.of(context);
     final event = _event!;
-    final hasChat = event.conversationId != null;
+    final tabController = _tabController;
 
-    if (hasChat) {
-      _ensureTabController(2);
+    if (event.conversationId != null && tabController != null) {
       final showFab = _currentTabIndex == 0 && event.hastickets == '1';
       return Column(
         children: [
           DesignTabBar(
             index: _currentTabIndex,
-            onChanged: (i) => _tabController?.animateTo(i),
+            onChanged: (i) => tabController.animateTo(i),
             items: const <DesignTabBarItem>[
               DesignTabBarItem(
                 icon: Icons.info_outline_rounded,
@@ -736,7 +804,7 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
             child: Stack(
               children: [
                 TabBarView(
-                  controller: _tabController,
+                  controller: tabController,
                   children: [
                     _buildBody(),
                     ConversationBody(conversationId: event.conversationId!),
@@ -744,12 +812,13 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
                 ),
                 if (showFab)
                   Positioned(
-                    right: DesignTheme.of(context).spaceLg,
-                    bottom: DesignTheme.of(context).spaceLg,
+                    right: tokens.spaceLg,
+                    bottom: tokens.spaceLg,
                     child: DesignFab(
                       icon: Icons.qr_code_scanner_rounded,
                       onPressed: _addTicket,
                       tooltip: 'Ticket hinzufügen',
+                      semanticLabel: 'Ticket hinzufügen',
                     ),
                   ),
               ],
@@ -764,115 +833,29 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
         _buildBody(),
         if (event.hastickets == '1')
           Positioned(
-            right: DesignTheme.of(context).spaceLg,
-            bottom: DesignTheme.of(context).spaceLg,
+            right: tokens.spaceLg,
+            bottom: tokens.spaceLg,
             child: DesignFab(
               icon: Icons.qr_code_scanner_rounded,
               onPressed: _addTicket,
               tooltip: 'Ticket hinzufügen',
+              semanticLabel: 'Ticket hinzufügen',
             ),
           ),
       ],
     );
   }
+}
 
-  Widget _ticketCard(DesignTokens tokens, TravelEventTicket t) {
-    final label = t.type == 'event'
-        ? 'Event-Ticket'
-        : t.type == 'user'
-        ? 'Mein Ticket'
-        : 'Ticket';
-    final hasQr = t.qrcode != null && t.qrcode!.isNotEmpty;
-    final hasImg = t.image != null && resolveImageProvider(t.image) != null;
+class _EventInfoRow extends StatelessWidget {
+  const _EventInfoRow({required this.icon, required this.text});
 
-    return DesignCard(
-      margin: EdgeInsets.only(bottom: tokens.spaceSm),
-      padding: EdgeInsets.all(tokens.spaceMd),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.confirmation_number_rounded,
-                color: tokens.primary,
-                size: 20,
-              ),
-              SizedBox(width: tokens.spaceSm),
-              Expanded(
-                child: DesignText(
-                  t.title ?? label,
-                  style: DesignTextStyle.body,
-                  color: tokens.textHigh,
-                ),
-              ),
-              if (t.type == 'user')
-                DesignIconButton(
-                  icon: Icons.delete_outline_rounded,
-                  onPressed: () => _deleteTicket(t),
-                ),
-            ],
-          ),
-          if (hasQr || hasImg) ...[
-            SizedBox(height: tokens.spaceSm),
-            SizedBox(
-              height: 120,
-              child: Row(
-                children: [
-                  if (hasQr)
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => TicketPreviewPage(
-                              qrcode: t.qrcode,
-                              title: t.title ?? label,
-                            ),
-                          ),
-                        ),
-                        child: QrImageView(
-                          data: t.qrcode!,
-                          size: 120,
-                          backgroundColor: Colors.white,
-                        ),
-                      ),
-                    ),
-                  if (hasQr && hasImg) SizedBox(width: tokens.spaceSm),
-                  if (hasImg)
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => TicketPreviewPage(
-                              image: t.image,
-                              title: t.title ?? label,
-                            ),
-                          ),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(tokens.radiusSm),
-                          child: Image(
-                            image: resolveImageProvider(t.image)!,
-                            height: 120,
-                            width: double.infinity,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  final IconData icon;
+  final String text;
 
-  Widget _infoRow(DesignTokens tokens, IconData icon, String text) {
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -883,6 +866,7 @@ class _TravelEventDetailScreenState extends State<TravelEventDetailScreen>
             text,
             style: DesignTextStyle.body,
             color: tokens.textHigh,
+            linkify: false,
           ),
         ),
       ],

@@ -1,21 +1,27 @@
 import 'dart:developer' as developer;
 
-import 'package:material_ui/material_ui.dart';
-import '../../../design/widgets/composite/design_toast.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../core/image/image_provider_helper.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
-import '../../../design/widgets/primitives/design_switch.dart';
+import '../../../design/widgets/composite/design_map_card.dart';
+import '../../../design/widgets/composite/design_map_marker.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../services/travel_service.dart';
 import '../travel_error_messages.dart';
 import '../widgets/event_banner_picker.dart';
@@ -44,34 +50,47 @@ class _EventFormScreenState extends State<EventFormScreen> {
   final _address = TextEditingController();
   final _ticket = TextEditingController();
   final _ticketUrl = TextEditingController();
+  final _mapController = MapController();
 
   TravelTimingInput _timing = const TravelTimingInput(
-    allDay: true,
+    allDay: false,
     timezone: 'UTC',
   );
 
   bool _hasTickets = false;
   String? _banner;
   bool _bannerTouched = false;
-  bool _loading = true;
+  LatLng? _location;
+  bool _showMapPicker = false;
+  bool _initialized = false;
+  bool _loading = false;
   bool _saving = false;
   String? _error;
+  String? _nameError;
+  String? _timingError;
 
   bool get _isEdit => widget.eventId != null;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_loading) return;
-    _loading = false;
+    if (_initialized) return;
+    _initialized = true;
     _timing = TravelTimingInput(
       allDay: false,
       timezone: AppScope.of(context).timeZones.effective,
     );
-    if (_isEdit) _load();
+    if (_isEdit) {
+      _loading = true;
+      _load();
+    }
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final event = await _service.getEventUnified(widget.eventId!);
       if (!mounted) return;
@@ -85,6 +104,10 @@ class _EventFormScreenState extends State<EventFormScreen> {
         _ticketUrl.text = event.ticketUrl ?? '';
         _hasTickets = event.hastickets == '1';
         _banner = event.image;
+        if (event.latitude != null && event.longitude != null) {
+          _location = LatLng(event.latitude!, event.longitude!);
+          _showMapPicker = true;
+        }
         _timing = TravelTimingInput(
           allDay: event.allDay,
           timezone: event.timezone,
@@ -97,11 +120,22 @@ class _EventFormScreenState extends State<EventFormScreen> {
               ? instantToWallTime(event.endAt!, event.timezone)
               : null,
         );
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      developer.log('Failed to load event', error: e);
+      if (!mounted) return;
+      setState(() {
+        _error = travelErrorMessage(e);
+        _loading = false;
       });
     } catch (e, st) {
       developer.log('Failed to load event', error: e, stackTrace: st);
       if (!mounted) return;
-      setState(() => _error = 'Event konnte nicht geladen werden.');
+      setState(() {
+        _error = describeApiError(e);
+        _loading = false;
+      });
     }
   }
 
@@ -114,12 +148,41 @@ class _EventFormScreenState extends State<EventFormScreen> {
     });
   }
 
-  Future<void> _save() async {
-    final name = _name.text.trim();
-    if (name.isEmpty) {
-      showDesignToast(context, 'Bitte gib einen Namen an.');
-      return;
+  void _removeBanner() {
+    setState(() {
+      _banner = null;
+      _bannerTouched = true;
+    });
+  }
+
+  bool _validate() {
+    String? nameError;
+    String? timingError;
+    if (_name.text.trim().isEmpty) {
+      nameError = 'Bitte gib einen Namen an.';
     }
+    if (_timing.allDay) {
+      if (_timing.startDate == null || _timing.endDate == null) {
+        timingError = 'Bitte gib Start- und Enddatum an.';
+      }
+    } else {
+      if (_timing.startAt == null || _timing.endAt == null) {
+        timingError = 'Bitte gib Start- und Endzeit an.';
+      }
+    }
+    setState(() {
+      _nameError = nameError;
+      _timingError = timingError;
+    });
+    return nameError == null && timingError == null;
+  }
+
+  Future<void> _save() async {
+    if (!_validate()) return;
+    final name = _name.text.trim();
+    final ticketText = _hasTickets ? _ticket.text.trim() : '';
+    final ticketUrlText = _hasTickets ? _ticketUrl.text.trim() : '';
+    final clearBanner = _bannerTouched && _banner == null;
 
     setState(() => _saving = true);
     try {
@@ -137,12 +200,15 @@ class _EventFormScreenState extends State<EventFormScreen> {
             startAt: _timing.startAt,
             endAt: _timing.endAt,
             hastickets: _hasTickets,
-            ticket: _ticket.text.trim(),
-            ticketUrl: _ticketUrl.text.trim(),
+            ticket: ticketText,
+            ticketUrl: ticketUrlText,
             url: _url.text.trim(),
             organizer: _organizer.text.trim(),
             address: _address.text.trim(),
+            latitude: _location?.latitude,
+            longitude: _location?.longitude,
             image: _bannerTouched ? _banner : null,
+            clearImage: clearBanner,
           );
         } else {
           await _service.createTripEvent(
@@ -158,15 +224,15 @@ class _EventFormScreenState extends State<EventFormScreen> {
             startAt: _timing.startAt,
             endAt: _timing.endAt,
             hastickets: _hasTickets,
-            ticket: _ticket.text.trim().isEmpty ? null : _ticket.text.trim(),
-            ticketUrl: _ticketUrl.text.trim().isEmpty
-                ? null
-                : _ticketUrl.text.trim(),
+            ticket: ticketText.isEmpty ? null : ticketText,
+            ticketUrl: ticketUrlText.isEmpty ? null : ticketUrlText,
             url: _url.text.trim().isEmpty ? null : _url.text.trim(),
             organizer: _organizer.text.trim().isEmpty
                 ? null
                 : _organizer.text.trim(),
             address: _address.text.trim().isEmpty ? null : _address.text.trim(),
+            latitude: _location?.latitude,
+            longitude: _location?.longitude,
             image: _banner,
           );
         }
@@ -183,12 +249,15 @@ class _EventFormScreenState extends State<EventFormScreen> {
             startAt: _timing.startAt,
             endAt: _timing.endAt,
             hastickets: _hasTickets,
-            ticket: _ticket.text.trim(),
-            ticketUrl: _ticketUrl.text.trim(),
+            ticket: ticketText,
+            ticketUrl: ticketUrlText,
             url: _url.text.trim(),
             organizer: _organizer.text.trim(),
             address: _address.text.trim(),
+            latitude: _location?.latitude,
+            longitude: _location?.longitude,
             image: _bannerTouched ? _banner : null,
+            clearImage: clearBanner,
           );
         } else {
           await _service.createStandaloneEvent(
@@ -203,21 +272,27 @@ class _EventFormScreenState extends State<EventFormScreen> {
             startAt: _timing.startAt,
             endAt: _timing.endAt,
             hastickets: _hasTickets,
-            ticket: _ticket.text.trim().isEmpty ? null : _ticket.text.trim(),
-            ticketUrl: _ticketUrl.text.trim().isEmpty
-                ? null
-                : _ticketUrl.text.trim(),
+            ticket: ticketText.isEmpty ? null : ticketText,
+            ticketUrl: ticketUrlText.isEmpty ? null : ticketUrlText,
             url: _url.text.trim().isEmpty ? null : _url.text.trim(),
             organizer: _organizer.text.trim().isEmpty
                 ? null
                 : _organizer.text.trim(),
             address: _address.text.trim().isEmpty ? null : _address.text.trim(),
+            latitude: _location?.latitude,
+            longitude: _location?.longitude,
             image: _banner,
           );
         }
       }
       if (!mounted) return;
-      context.pop(true);
+      if (context.canPop()) {
+        context.pop(true);
+      } else {
+        context.go(
+          widget.tripId != null ? '/reisen/${widget.tripId}' : '/reisen',
+        );
+      }
     } on ApiException catch (e) {
       developer.log('Failed to save event', error: e);
       if (!mounted) return;
@@ -225,9 +300,19 @@ class _EventFormScreenState extends State<EventFormScreen> {
     } catch (e, st) {
       developer.log('Failed to save event', error: e, stackTrace: st);
       if (!mounted) return;
-      showDesignToast(context, 'Fehler beim Speichern.');
+      showDesignToast(context, describeApiError(e));
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _navigateBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(
+        widget.tripId != null ? '/reisen/${widget.tripId}' : '/reisen',
+      );
     }
   }
 
@@ -240,6 +325,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
     _address.dispose();
     _ticket.dispose();
     _ticketUrl.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
@@ -253,71 +339,107 @@ class _EventFormScreenState extends State<EventFormScreen> {
           DesignSubpageHeader(
             leading: DesignIconButton(
               icon: Icons.arrow_back_rounded,
-              onPressed: () => context.pop(),
+              semanticLabel: 'Zurück',
+              tooltip: 'Zurück',
+              onPressed: _navigateBack,
             ),
             title: _isEdit ? 'Event bearbeiten' : 'Neues Event',
           ),
           Expanded(
-            child: _error != null
+            child: _loading
+                ? Center(child: DesignSpinner(color: tokens.primary))
+                : _error != null
                 ? _errorView(tokens)
                 : SingleChildScrollView(
-                    padding: EdgeInsets.all(tokens.spaceLg),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _label(tokens, 'Name'),
-                        SizedBox(height: tokens.spaceSm),
-                        DesignTextField(
-                          hint: 'Name des Events',
-                          controller: _name,
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spaceLg,
+                      tokens.spaceSm,
+                      tokens.spaceLg,
+                      tokens.spaceXl,
+                    ),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            DesignTextField(
+                              label: 'Name',
+                              hint: 'Name des Events',
+                              controller: _name,
+                              errorText: _nameError,
+                              onChanged: (_) {
+                                if (_nameError != null) {
+                                  setState(() => _nameError = null);
+                                }
+                              },
+                            ),
+                            SizedBox(height: tokens.spaceMd),
+                            DesignTextField(
+                              label: 'Beschreibung',
+                              hint: 'Beschreibung (optional)',
+                              controller: _description,
+                              maxLines: 3,
+                            ),
+                            SizedBox(height: tokens.spaceXl),
+                            TravelTimingFields(
+                              initial: _timing,
+                              errorText: _timingError,
+                              onChanged: (value) {
+                                _timing = value;
+                                if (_timingError != null) {
+                                  setState(() => _timingError = null);
+                                }
+                              },
+                            ),
+                            SizedBox(height: tokens.spaceXl),
+                            DesignText(
+                              'Banner-Bild',
+                              style: DesignTextStyle.label,
+                              color: tokens.textLow,
+                            ),
+                            SizedBox(height: tokens.spaceSm),
+                            _bannerSection(tokens),
+                            SizedBox(height: tokens.spaceXl),
+                            DesignTextField(
+                              label: 'Ort/Adresse (optional)',
+                              hint: 'Ort oder Adresse',
+                              controller: _address,
+                            ),
+                            SizedBox(height: tokens.spaceMd),
+                            _mapPickerSection(tokens),
+                            SizedBox(height: tokens.spaceMd),
+                            DesignTextField(
+                              label: 'Veranstalter (optional)',
+                              hint: 'Veranstalter',
+                              controller: _organizer,
+                            ),
+                            SizedBox(height: tokens.spaceMd),
+                            DesignTextField(
+                              label: 'Link (optional)',
+                              hint: 'https://...',
+                              controller: _url,
+                              keyboardType: TextInputType.url,
+                            ),
+                            SizedBox(height: tokens.spaceXl),
+                            DesignText(
+                              'Tickets',
+                              style: DesignTextStyle.label,
+                              color: tokens.textLow,
+                            ),
+                            SizedBox(height: tokens.spaceSm),
+                            _ticketSection(tokens),
+                            SizedBox(height: tokens.spaceXxl),
+                            DesignButton(
+                              label: _isEdit ? 'Speichern' : 'Erstellen',
+                              fullWidth: true,
+                              loading: _saving,
+                              onPressed: _saving ? null : _save,
+                            ),
+                          ],
                         ),
-                        SizedBox(height: tokens.spaceMd),
-                        _label(tokens, 'Beschreibung'),
-                        SizedBox(height: tokens.spaceSm),
-                        DesignTextField(
-                          hint: 'Beschreibung (optional)',
-                          controller: _description,
-                          maxLines: 3,
-                        ),
-                        SizedBox(height: tokens.spaceXl),
-                        TravelTimingFields(
-                          initial: _timing,
-                          onChanged: (value) => _timing = value,
-                        ),
-                        SizedBox(height: tokens.spaceXl),
-                        _label(tokens, 'Banner-Bild'),
-                        SizedBox(height: tokens.spaceSm),
-                        _bannerSection(tokens),
-                        SizedBox(height: tokens.spaceXl),
-                        _label(tokens, 'Details'),
-                        SizedBox(height: tokens.spaceSm),
-                        DesignTextField(
-                          hint: 'Ort/Adresse',
-                          controller: _address,
-                        ),
-                        SizedBox(height: tokens.spaceMd),
-                        DesignTextField(
-                          hint: 'Veranstalter (optional)',
-                          controller: _organizer,
-                        ),
-                        SizedBox(height: tokens.spaceMd),
-                        DesignTextField(
-                          hint: 'Link (optional)',
-                          controller: _url,
-                        ),
-                        SizedBox(height: tokens.spaceXl),
-                        _label(tokens, 'Tickets'),
-                        SizedBox(height: tokens.spaceSm),
-                        _ticketSection(tokens),
-                        SizedBox(height: tokens.spaceXxl),
-                        DesignButton(
-                          label: _isEdit ? 'Speichern' : 'Erstellen',
-                          fullWidth: true,
-                          loading: _saving,
-                          onPressed: _save,
-                        ),
-                        SizedBox(height: tokens.spaceXl),
-                      ],
+                      ),
                     ),
                   ),
           ),
@@ -353,12 +475,103 @@ class _EventFormScreenState extends State<EventFormScreen> {
           ),
           SizedBox(height: tokens.spaceMd),
         ],
-        DesignButton(
-          label: _banner != null ? 'Bild ändern' : 'Bild auswählen',
-          variant: DesignButtonVariant.outlined,
-          icon: Icons.image_rounded,
-          onPressed: _pickBanner,
+        Wrap(
+          spacing: tokens.spaceSm,
+          runSpacing: tokens.spaceSm,
+          children: [
+            DesignButton(
+              label: _banner != null ? 'Bild ändern' : 'Bild auswählen',
+              variant: DesignButtonVariant.outlined,
+              icon: Icons.image_rounded,
+              onPressed: _pickBanner,
+            ),
+            if (_banner != null)
+              DesignButton(
+                label: 'Entfernen',
+                variant: DesignButtonVariant.text,
+                icon: Icons.delete_outline_rounded,
+                onPressed: _removeBanner,
+              ),
+          ],
         ),
+      ],
+    );
+  }
+
+  Widget _mapPickerSection(DesignTokens tokens) {
+    final location = _location;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PressScale(
+          onTap: () => setState(() => _showMapPicker = !_showMapPicker),
+          borderRadius: BorderRadius.circular(tokens.radiusMd),
+          semanticLabel: 'Position auf der Karte wählen',
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+            child: Row(
+              children: [
+                Icon(Icons.map_rounded, size: 18, color: tokens.primary),
+                SizedBox(width: tokens.spaceSm),
+                Expanded(
+                  child: DesignText(
+                    location != null
+                        ? 'Position auf der Karte gesetzt'
+                        : 'Position auf der Karte wählen (optional)',
+                    style: DesignTextStyle.body,
+                    color: tokens.primary,
+                    linkify: false,
+                  ),
+                ),
+                Icon(
+                  _showMapPicker
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  color: tokens.primary,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_showMapPicker) ...[
+          SizedBox(height: tokens.spaceSm),
+          DesignMapCard(
+            center: location ?? const LatLng(51.1657, 10.4515),
+            initialZoom: location != null ? 15 : 6,
+            mapController: _mapController,
+            height: 220,
+            markers: location != null
+                ? [
+                    designMapMarker(
+                      point: location,
+                      icon: Icons.location_on_rounded,
+                      color: tokens.danger,
+                    ),
+                  ]
+                : const [],
+            onMapTap: (_, latLng) => setState(() => _location = latLng),
+          ),
+          if (location != null) ...[
+            SizedBox(height: tokens.spaceSm),
+            Row(
+              children: [
+                Expanded(
+                  child: DesignText(
+                    '${location.latitude.toStringAsFixed(5)}, '
+                    '${location.longitude.toStringAsFixed(5)}',
+                    style: DesignTextStyle.label,
+                    color: tokens.textLow,
+                  ),
+                ),
+                DesignButton(
+                  label: 'Position entfernen',
+                  variant: DesignButtonVariant.text,
+                  onPressed: () => setState(() => _location = null),
+                ),
+              ],
+            ),
+          ],
+        ],
       ],
     );
   }
@@ -374,6 +587,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
                 'Tickets für das Event verwalten',
                 style: DesignTextStyle.body,
                 color: tokens.textHigh,
+                linkify: false,
               ),
             ),
             DesignSwitch(
@@ -385,11 +599,17 @@ class _EventFormScreenState extends State<EventFormScreen> {
         ),
         if (_hasTickets) ...[
           SizedBox(height: tokens.spaceMd),
-          DesignTextField(hint: 'Ticket-Informationen', controller: _ticket),
+          DesignTextField(
+            label: 'Ticket-Informationen',
+            hint: 'Hinweise zu den Tickets (optional)',
+            controller: _ticket,
+          ),
           SizedBox(height: tokens.spaceMd),
           DesignTextField(
-            hint: 'Ticket-URL (optional)',
+            label: 'Ticket-URL (optional)',
+            hint: 'https://...',
             controller: _ticketUrl,
+            keyboardType: TextInputType.url,
           ),
         ],
       ],
@@ -407,6 +627,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
               _error!,
               style: DesignTextStyle.body,
               color: tokens.textHigh,
+              linkify: false,
             ),
             SizedBox(height: tokens.spaceMd),
             DesignButton(
@@ -417,14 +638,6 @@ class _EventFormScreenState extends State<EventFormScreen> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _label(DesignTokens tokens, String text) {
-    return DesignText(
-      text,
-      style: DesignTextStyle.label,
-      color: tokens.textLow,
     );
   }
 }

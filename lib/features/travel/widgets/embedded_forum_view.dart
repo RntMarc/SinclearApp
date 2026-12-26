@@ -1,18 +1,21 @@
+import 'dart:async';
 import 'dart:developer' as developer;
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../../design/widgets/composite/design_refresh_indicator.dart';
-import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../core/di/app_scope.dart';
+import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
-import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_dialog.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../forum/models/forum_models.dart';
-import '../../forum/screens/post_detail_screen.dart';
-import '../../forum/screens/create_post_screen.dart';
 import '../../forum/widgets/forum_detail_widgets.dart';
 
+/// Eingebettete Forum-Ansicht innerhalb einer Reise oder eines Events.
 class EmbeddedForumView extends StatefulWidget {
   final String forumId;
 
@@ -80,7 +83,7 @@ class _EmbeddedForumViewState extends State<EmbeddedForumView> {
         _forum = forum;
         _loading = false;
       });
-      _loadPosts();
+      await _loadPosts();
     } catch (e, st) {
       developer.log('Failed to load forum', error: e, stackTrace: st);
       if (!mounted) return;
@@ -110,6 +113,7 @@ class _EmbeddedForumViewState extends State<EmbeddedForumView> {
       developer.log('Failed to load posts', error: e, stackTrace: st);
       if (!mounted) return;
       setState(() => _postsLoading = false);
+      showDesignToast(context, describeApiError(e));
     }
   }
 
@@ -134,7 +138,11 @@ class _EmbeddedForumViewState extends State<EmbeddedForumView> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _postsLoading = false);
+      setState(() {
+        if (_postPage > 1) _postPage--;
+        _postsLoading = false;
+      });
+      showDesignToast(context, describeApiError(e));
     }
   }
 
@@ -163,42 +171,20 @@ class _EmbeddedForumViewState extends State<EmbeddedForumView> {
       });
     } catch (e) {
       developer.log('Vote failed', error: e);
+      if (!mounted) return;
+      showDesignToast(context, describeApiError(e));
     }
   }
 
   Future<void> _deletePost(FeedPost post) async {
-    final confirmed = await showDesignSheet<bool>(
+    final auth = AppScope.of(context).auth;
+    final isAdminDelete = auth.isAdmin && post.userId != auth.userId;
+    final confirmed = await showDesignDialog<bool>(
       context: context,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DesignText(
-            'Post löschen',
-            style: DesignTextStyle.subtitle,
-            color: DesignTheme.of(context).textHigh,
-          ),
-          SizedBox(height: DesignTheme.of(context).spaceMd),
-          DesignText(
-            'Möchtest du diesen Post wirklich löschen?',
-            style: DesignTextStyle.body,
-            color: DesignTheme.of(context).textHigh,
-          ),
-          SizedBox(height: DesignTheme.of(context).spaceXl),
-          DesignButton(
-            variant: DesignButtonVariant.filled,
-            label: 'Löschen',
-            fullWidth: true,
-            onPressed: () => Navigator.pop(context, true),
-          ),
-          SizedBox(height: DesignTheme.of(context).spaceSm),
-          DesignButton(
-            variant: DesignButtonVariant.outlined,
-            label: 'Abbrechen',
-            fullWidth: true,
-            onPressed: () => Navigator.pop(context, false),
-          ),
-        ],
-      ),
+      title: isAdminDelete ? '👑 Post löschen' : 'Post löschen',
+      message: 'Möchtest du diesen Post wirklich löschen?',
+      cancelLabel: 'Abbrechen',
+      confirmLabel: 'Löschen',
     );
     if (confirmed != true || !mounted) return;
 
@@ -211,7 +197,19 @@ class _EmbeddedForumViewState extends State<EmbeddedForumView> {
       });
     } catch (e) {
       developer.log('Delete post failed', error: e);
+      if (!mounted) return;
+      showDesignToast(context, describeApiError(e));
     }
+  }
+
+  Future<void> _openPost(String forumId, String postId) async {
+    await context.push('/forum/$forumId/beitrag/$postId');
+    if (mounted) unawaited(_refresh());
+  }
+
+  Future<void> _openCreatePost() async {
+    await context.push('/forum/${widget.forumId}/erstellen');
+    if (mounted) unawaited(_refresh());
   }
 
   @override
@@ -225,23 +223,28 @@ class _EmbeddedForumViewState extends State<EmbeddedForumView> {
 
     if (_error != null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.error_outline, size: 48, color: tokens.danger),
-            SizedBox(height: tokens.spaceSm),
-            DesignText(
-              _error!,
-              style: DesignTextStyle.body,
-              color: tokens.textHigh,
-            ),
-            SizedBox(height: tokens.spaceLg),
-            DesignButton(
-              variant: DesignButtonVariant.filled,
-              label: 'Erneut versuchen',
-              onPressed: _load,
-            ),
-          ],
+        child: Padding(
+          padding: EdgeInsets.all(tokens.spaceLg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.error_outline_rounded, size: 48, color: tokens.danger),
+              SizedBox(height: tokens.spaceSm),
+              DesignText(
+                _error!,
+                style: DesignTextStyle.body,
+                color: tokens.textHigh,
+                textAlign: TextAlign.center,
+                linkify: false,
+              ),
+              SizedBox(height: tokens.spaceLg),
+              DesignButton(
+                variant: DesignButtonVariant.filled,
+                label: 'Erneut versuchen',
+                onPressed: _load,
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -255,43 +258,44 @@ class _EmbeddedForumViewState extends State<EmbeddedForumView> {
             onRefresh: _refresh,
             child: SingleChildScrollView(
               controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.only(
                 left: tokens.spaceLg,
                 right: tokens.spaceLg,
                 top: tokens.spaceSm,
                 bottom: tokens.spaceXxl,
               ),
-              child: Column(
-                children: [
-                  ForumHeaderCard(forum: forum),
-                  SizedBox(height: tokens.spaceMd),
-                  const DesignDivider(),
-                  SizedBox(height: tokens.spaceMd),
-                  ListenableBuilder(
-                    listenable: AppScope.of(context).notification,
-                    builder: (context, _) => ForumPostList(
-                      postsLoading: _postsLoading,
-                      posts: _posts,
-                      isMember: forum.isMember,
-                      hasMorePosts: _hasMorePosts,
-                      currentUserId: auth.userId ?? '',
-                      isAdmin: auth.isAdmin,
-                      forumId: widget.forumId,
-                      unreadPostIds: AppScope.of(
-                        context,
-                      ).notification.unreadPostIdsForForum(widget.forumId),
-                      onVote: _votePost,
-                      onDelete: _deletePost,
-                      onPostTap: (fid, pid) => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              PostDetailScreen(forumId: fid, postId: pid),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: Column(
+                    children: [
+                      ForumHeaderCard(forum: forum),
+                      SizedBox(height: tokens.spaceMd),
+                      const DesignDivider(),
+                      SizedBox(height: tokens.spaceMd),
+                      ListenableBuilder(
+                        listenable: AppScope.of(context).notification,
+                        builder: (context, _) => ForumPostList(
+                          postsLoading: _postsLoading,
+                          posts: _posts,
+                          isMember: forum.isMember,
+                          hasMorePosts: _hasMorePosts,
+                          currentUserId: auth.userId ?? '',
+                          isAdmin: auth.isAdmin,
+                          forumId: widget.forumId,
+                          unreadPostIds: AppScope.of(
+                            context,
+                          ).notification.unreadPostIdsForForum(widget.forumId),
+                          onVote: _votePost,
+                          onDelete: _deletePost,
+                          onPostTap: _openPost,
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -299,16 +303,16 @@ class _EmbeddedForumViewState extends State<EmbeddedForumView> {
         if (_forum?.isMember == true)
           Padding(
             padding: EdgeInsets.all(tokens.spaceLg),
-            child: DesignButton(
-              variant: DesignButtonVariant.filled,
-              icon: Icons.add_rounded,
-              label: 'Neuer Beitrag',
-              fullWidth: true,
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                      CreatePostScreen(forumId: widget.forumId),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: DesignButton(
+                  variant: DesignButtonVariant.filled,
+                  icon: Icons.add_rounded,
+                  label: 'Neuer Beitrag',
+                  fullWidth: true,
+                  onPressed: _openCreatePost,
                 ),
               ),
             ),

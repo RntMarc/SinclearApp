@@ -1,23 +1,27 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:developer' as developer;
+
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../core/config/osm_config.dart';
 import '../../../core/di/app_scope.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
-import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
-import '../../../design/widgets/composite/design_map_attribution.dart';
+import '../../../design/widgets/composite/design_map_card.dart';
 import '../../../design/widgets/composite/design_map_marker.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_chip.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
 import '../models/travel_models.dart';
 import '../models/travel_planning_models.dart';
+import '../travel_error_messages.dart';
 import 'accommodation_picker_sheet.dart';
 import 'travel_timing_fields.dart';
 
@@ -134,6 +138,7 @@ class _DateOptionSheet extends StatefulWidget {
 class _DateOptionSheetState extends State<_DateOptionSheet> {
   late final TextEditingController _label;
   late TravelTimingInput _timing;
+  bool _zoneResolved = false;
 
   @override
   void initState() {
@@ -155,6 +160,27 @@ class _DateOptionSheetState extends State<_DateOptionSheet> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_zoneResolved) return;
+    _zoneResolved = true;
+    if (widget.initial == null &&
+        (widget.initialTimezone == null || widget.initialTimezone == 'UTC')) {
+      final effective = AppScope.maybeOf(context)?.timeZones.effective;
+      if (effective != null && effective != _timing.timezone) {
+        _timing = TravelTimingInput(
+          allDay: _timing.allDay,
+          timezone: effective,
+          startDate: _timing.startDate,
+          endDate: _timing.endDate,
+          startAt: _timing.startAt,
+          endAt: _timing.endAt,
+        );
+      }
+    }
+  }
+
+  @override
   void dispose() {
     _label.dispose();
     super.dispose();
@@ -163,66 +189,85 @@ class _DateOptionSheetState extends State<_DateOptionSheet> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DesignText(
-          widget.initial == null ? 'Termin vorschlagen' : 'Termin bearbeiten',
-          style: DesignTextStyle.subtitle,
-          color: tokens.textHigh,
-        ),
-        SizedBox(height: tokens.spaceMd),
-        DesignTextField(hint: 'Bezeichnung (optional)', controller: _label),
-        SizedBox(height: tokens.spaceLg),
-        TravelTimingFields(
-          initial: _timing,
-          onChanged: (value) => _timing = value,
-        ),
-        SizedBox(height: tokens.spaceXl),
-        DesignButton(
-          label: 'Speichern',
-          fullWidth: true,
-          onPressed: () => Navigator.pop(
-            context,
-            PlanningDateOptionDraft(
-              label: _label.text.trim().isEmpty ? null : _label.text.trim(),
-              allDay: _timing.allDay,
-              timezone: _timing.timezone,
-              startDate: _timing.startDate,
-              endDate: _timing.endDate,
-              startAt: _timing.startAt,
-              endAt: _timing.endAt,
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            widget.initial == null ? 'Termin vorschlagen' : 'Termin bearbeiten',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          DesignTextField(
+            label: 'Bezeichnung (optional)',
+            hint: 'z. B. Langes Wochenende',
+            controller: _label,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          TravelTimingFields(
+            initial: _timing,
+            onChanged: (value) => _timing = value,
+          ),
+          SizedBox(height: tokens.spaceXl),
+          DesignButton(
+            label: 'Speichern',
+            fullWidth: true,
+            onPressed: () => Navigator.pop(
+              context,
+              PlanningDateOptionDraft(
+                label: _label.text.trim().isEmpty ? null : _label.text.trim(),
+                allDay: _timing.allDay,
+                timezone: _timing.timezone,
+                startDate: _timing.startDate,
+                endDate: _timing.endDate,
+                startAt: _timing.startAt,
+                endAt: _timing.endAt,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 // ──────────────────────────── Transport ────────────────────────────
 
+/// Bearbeitet die eigenen Transportangaben für Hinfahrt, Rückfahrt oder beide.
 Future<PlanningTransportDraft?> showPlanningTransportSheet({
   required BuildContext context,
   String initialDirection = 'outbound',
   PlanTransport? initial,
+  PlanTransport? outboundInitial,
+  PlanTransport? returnInitial,
   String? initialTimezone,
 }) {
   return showDesignSheet<PlanningTransportDraft>(
     context: context,
     child: _TransportSheet(
       initialDirection: initialDirection,
-      initial: initial,
+      outboundInitial:
+          outboundInitial ??
+          (initial?.direction == 'outbound' ? initial : null),
+      returnInitial:
+          returnInitial ?? (initial?.direction == 'return' ? initial : null),
     ),
   );
 }
 
 class _TransportSheet extends StatefulWidget {
-  const _TransportSheet({required this.initialDirection, this.initial});
+  const _TransportSheet({
+    required this.initialDirection,
+    this.outboundInitial,
+    this.returnInitial,
+  });
 
   final String initialDirection;
-  final PlanTransport? initial;
+  final PlanTransport? outboundInitial;
+  final PlanTransport? returnInitial;
 
   @override
   State<_TransportSheet> createState() => _TransportSheetState();
@@ -235,17 +280,36 @@ class _TransportSheetState extends State<_TransportSheet> {
   late final TextEditingController _notes;
   late bool _offersRide;
 
+  PlanTransport? _entryFor(String direction) {
+    if (direction == 'return') return widget.returnInitial;
+    return widget.outboundInitial ?? widget.returnInitial;
+  }
+
   @override
   void initState() {
     super.initState();
-    final initial = widget.initial;
-    _direction = initial?.direction ?? widget.initialDirection;
+    _direction = widget.initialDirection;
+    final initial = _entryFor(_direction);
     _mode = TextEditingController(text: initial?.mode ?? '');
     _seats = TextEditingController(
       text: initial?.availableSeats?.toString() ?? '',
     );
     _notes = TextEditingController(text: initial?.notes ?? '');
     _offersRide = initial?.offersRide ?? false;
+  }
+
+  void _selectDirection(String direction) {
+    if (_direction == direction) return;
+    final entry = _entryFor(direction);
+    setState(() {
+      _direction = direction;
+      if (direction != 'both') {
+        _mode.text = entry?.mode ?? '';
+        _seats.text = entry?.availableSeats?.toString() ?? '';
+        _notes.text = entry?.notes ?? '';
+        _offersRide = entry?.offersRide ?? false;
+      }
+    });
   }
 
   @override
@@ -256,107 +320,128 @@ class _TransportSheetState extends State<_TransportSheet> {
     super.dispose();
   }
 
+  String get _title => switch (_direction) {
+    'return' => 'Meine Rückfahrt',
+    'both' => 'Meine An- und Abreise',
+    _ => 'Meine Hinfahrt',
+  };
+
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DesignText(
-          'Meine Anreise',
-          style: DesignTextStyle.subtitle,
-          color: tokens.textHigh,
-        ),
-        SizedBox(height: tokens.spaceMd),
-        _label(tokens, 'Richtung'),
-        SizedBox(height: tokens.spaceSm),
-        Wrap(
-          spacing: tokens.spaceSm,
-          runSpacing: tokens.spaceSm,
-          children: [
-            DesignChip(
-              label: 'Hinfahrt',
-              selected: _direction == 'outbound',
-              onTap: () => setState(() => _direction = 'outbound'),
-            ),
-            DesignChip(
-              label: 'Rückfahrt',
-              selected: _direction == 'return',
-              onTap: () => setState(() => _direction = 'return'),
-            ),
-            DesignChip(
-              label: 'Beide Richtungen',
-              selected: _direction == 'both',
-              onTap: () => setState(() => _direction = 'both'),
-            ),
-          ],
-        ),
-        if (_direction == 'both') ...[
-          SizedBox(height: tokens.spaceSm),
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           DesignText(
-            'Gilt für Hin- und Rückfahrt.',
+            _title,
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          DesignText(
+            'Richtung',
             style: DesignTextStyle.label,
             color: tokens.textLow,
           ),
-        ],
-        SizedBox(height: tokens.spaceMd),
-        DesignTextField(hint: 'Verkehrsmittel', controller: _mode),
-        SizedBox(height: tokens.spaceMd),
-        Row(
-          children: [
-            Expanded(
-              child: DesignText(
-                'Ich biete eine Mitfahrgelegenheit an',
-                style: DesignTextStyle.body,
-                color: tokens.textHigh,
+          SizedBox(height: tokens.spaceSm),
+          Wrap(
+            spacing: tokens.spaceSm,
+            runSpacing: tokens.spaceSm,
+            children: [
+              DesignChip(
+                label: 'Hinfahrt',
+                selected: _direction == 'outbound',
+                onTap: () => _selectDirection('outbound'),
               ),
-            ),
-            DesignSwitch(
-              value: _offersRide,
-              semanticLabel: 'Mitfahrgelegenheit anbieten',
-              onChanged: (v) => setState(() => _offersRide = v),
+              DesignChip(
+                label: 'Rückfahrt',
+                selected: _direction == 'return',
+                onTap: () => _selectDirection('return'),
+              ),
+              DesignChip(
+                label: 'Beide Richtungen',
+                selected: _direction == 'both',
+                onTap: () => _selectDirection('both'),
+              ),
+            ],
+          ),
+          if (_direction == 'both') ...[
+            SizedBox(height: tokens.spaceSm),
+            DesignText(
+              'Gilt für Hin- und Rückfahrt.',
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
             ),
           ],
-        ),
-        if (_offersRide) ...[
           SizedBox(height: tokens.spaceMd),
           DesignTextField(
-            hint: 'Freie Plätze',
-            controller: _seats,
-            keyboardType: TextInputType.number,
+            label: 'Verkehrsmittel',
+            hint: 'z. B. Zug, Auto, Flug',
+            controller: _mode,
           ),
-        ],
-        SizedBox(height: tokens.spaceMd),
-        DesignTextField(
-          hint: 'Notizen (optional)',
-          controller: _notes,
-          maxLines: 2,
-        ),
-        SizedBox(height: tokens.spaceXl),
-        DesignButton(
-          label: 'Speichern',
-          fullWidth: true,
-          onPressed: () => Navigator.pop(
-            context,
-            PlanningTransportDraft(
-              direction: _direction,
-              mode: _mode.text.trim().isEmpty ? null : _mode.text.trim(),
-              offersRide: _offersRide,
-              availableSeats: _offersRide
-                  ? int.tryParse(_seats.text.trim())
-                  : null,
-              notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+          SizedBox(height: tokens.spaceMd),
+          Row(
+            children: [
+              Expanded(
+                child: DesignText(
+                  'Ich biete eine Mitfahrgelegenheit an',
+                  style: DesignTextStyle.body,
+                  color: tokens.textHigh,
+                  linkify: false,
+                ),
+              ),
+              DesignSwitch(
+                value: _offersRide,
+                semanticLabel: 'Mitfahrgelegenheit anbieten',
+                onChanged: (v) => setState(() => _offersRide = v),
+              ),
+            ],
+          ),
+          if (_offersRide) ...[
+            SizedBox(height: tokens.spaceMd),
+            DesignTextField(
+              label: 'Freie Plätze',
+              hint: 'Anzahl',
+              controller: _seats,
+              keyboardType: TextInputType.number,
+            ),
+          ],
+          SizedBox(height: tokens.spaceMd),
+          DesignTextField(
+            label: 'Notizen (optional)',
+            hint: 'Treffpunkt, Abfahrtszeit …',
+            controller: _notes,
+            maxLines: 2,
+          ),
+          SizedBox(height: tokens.spaceXl),
+          DesignButton(
+            label: 'Speichern',
+            fullWidth: true,
+            onPressed: () => Navigator.pop(
+              context,
+              PlanningTransportDraft(
+                direction: _direction,
+                mode: _mode.text.trim().isEmpty ? null : _mode.text.trim(),
+                offersRide: _offersRide,
+                availableSeats: _offersRide
+                    ? int.tryParse(_seats.text.trim())
+                    : null,
+                notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 // ──────────────────────────── Unterkunft ────────────────────────────
 
+/// Schlägt eine Unterkunftsoption vor oder bearbeitet eine bestehende.
 Future<PlanningAccommodationDraft?> showPlanningAccommodationSheet({
   required BuildContext context,
   PlanAccommodationOption? initial,
@@ -384,6 +469,7 @@ class _AccommodationSheetState extends State<_AccommodationSheet> {
   final _currency = TextEditingController(text: 'EUR');
 
   TravelAccommodation? _selected;
+  bool _loadingCatalog = false;
 
   bool get _isEdit => widget.initial != null;
 
@@ -415,9 +501,21 @@ class _AccommodationSheetState extends State<_AccommodationSheet> {
   /// Öffnet ein eigenes Auswahl-Sheet mit den bereits gespeicherten
   /// Katalog-Unterkünften (aus früheren Reisen).
   Future<void> _pickExisting() async {
-    final catalog = await AppScope.of(
-      context,
-    ).travel.listAccommodationCatalog();
+    if (_loadingCatalog) return;
+    setState(() => _loadingCatalog = true);
+    List<TravelAccommodation> catalog;
+    try {
+      catalog = await AppScope.of(context).travel.listAccommodationCatalog();
+    } on ApiException catch (e) {
+      if (mounted) showDesignToast(context, travelErrorMessage(e));
+      return;
+    } catch (e, st) {
+      developer.log('Failed to load catalog', error: e, stackTrace: st);
+      if (mounted) showDesignToast(context, describeApiError(e));
+      return;
+    } finally {
+      if (mounted) setState(() => _loadingCatalog = false);
+    }
     if (!mounted) return;
     final chosenId = await showAccommodationPicker(
       context,
@@ -481,123 +579,146 @@ class _AccommodationSheetState extends State<_AccommodationSheet> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DesignText(
-          _isEdit ? 'Unterkunft bearbeiten' : 'Unterkunft vorschlagen',
-          style: DesignTextStyle.subtitle,
-          color: tokens.textHigh,
-        ),
-        SizedBox(height: tokens.spaceMd),
-        if (!_isEdit) ...[
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           DesignText(
-            'Vorhandene Unterkunft',
-            style: DesignTextStyle.label,
-            color: tokens.textLow,
+            _isEdit ? 'Unterkunft bearbeiten' : 'Unterkunft vorschlagen',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
           ),
-          SizedBox(height: tokens.spaceSm),
-          DesignButton(
-            label: 'Gespeicherte Unterkünfte wählen',
-            variant: DesignButtonVariant.outlined,
-            icon: Icons.list_rounded,
-            onPressed: _pickExisting,
-          ),
-          if (_selected != null) ...[
-            SizedBox(height: tokens.spaceSm),
-            Row(
-              children: [
-                Icon(
-                  Icons.check_circle_rounded,
-                  color: tokens.primary,
-                  size: 20,
-                ),
-                SizedBox(width: tokens.spaceSm),
-                Expanded(
-                  child: DesignText(
-                    _selected!.name,
-                    style: DesignTextStyle.body,
-                    color: tokens.textHigh,
-                  ),
-                ),
-                DesignButton(
-                  label: 'Ändern',
-                  variant: DesignButtonVariant.text,
-                  onPressed: () => setState(() => _selected = null),
-                ),
-              ],
-            ),
-          ],
-          if (_selected == null) ...[
-            SizedBox(height: tokens.spaceMd),
+          SizedBox(height: tokens.spaceLg),
+          if (!_isEdit) ...[
             DesignText(
-              'Oder neue Unterkunft anlegen',
+              'Vorhandene Unterkunft',
               style: DesignTextStyle.label,
               color: tokens.textLow,
             ),
             SizedBox(height: tokens.spaceSm),
+            DesignButton(
+              label: 'Gespeicherte Unterkünfte wählen',
+              variant: DesignButtonVariant.outlined,
+              icon: Icons.list_rounded,
+              loading: _loadingCatalog,
+              onPressed: _loadingCatalog ? null : _pickExisting,
+            ),
+            if (_selected != null) ...[
+              SizedBox(height: tokens.spaceSm),
+              Row(
+                children: [
+                  Icon(
+                    Icons.check_circle_rounded,
+                    color: tokens.primary,
+                    size: 20,
+                  ),
+                  SizedBox(width: tokens.spaceSm),
+                  Expanded(
+                    child: DesignText(
+                      _selected!.name,
+                      style: DesignTextStyle.body,
+                      color: tokens.textHigh,
+                      linkify: false,
+                    ),
+                  ),
+                  DesignButton(
+                    label: 'Ändern',
+                    variant: DesignButtonVariant.text,
+                    onPressed: () => setState(() => _selected = null),
+                  ),
+                ],
+              ),
+            ],
+            if (_selected == null) ...[
+              SizedBox(height: tokens.spaceMd),
+              DesignText(
+                'Oder neue Unterkunft anlegen',
+                style: DesignTextStyle.label,
+                color: tokens.textLow,
+              ),
+              SizedBox(height: tokens.spaceSm),
+              DesignTextField(
+                label: 'Name',
+                hint: 'Name',
+                controller: _name,
+                onChanged: (_) => setState(() {}),
+              ),
+              SizedBox(height: tokens.spaceMd),
+              DesignTextField(
+                label: 'Adresse (optional)',
+                hint: 'Adresse',
+                controller: _address,
+              ),
+              SizedBox(height: tokens.spaceMd),
+              DesignTextField(
+                label: 'Beschreibung (optional)',
+                hint: 'Beschreibung',
+                controller: _description,
+                maxLines: 2,
+              ),
+            ],
+          ] else ...[
             DesignTextField(
+              label: 'Name',
               hint: 'Name',
               controller: _name,
               onChanged: (_) => setState(() {}),
             ),
             SizedBox(height: tokens.spaceMd),
-            DesignTextField(hint: 'Adresse (optional)', controller: _address),
+            DesignTextField(
+              label: 'Adresse (optional)',
+              hint: 'Adresse',
+              controller: _address,
+            ),
             SizedBox(height: tokens.spaceMd),
             DesignTextField(
-              hint: 'Beschreibung (optional)',
+              label: 'Beschreibung (optional)',
+              hint: 'Beschreibung',
               controller: _description,
               maxLines: 2,
             ),
           ],
-        ] else ...[
-          DesignTextField(
-            hint: 'Name',
-            controller: _name,
-            onChanged: (_) => setState(() {}),
-          ),
           SizedBox(height: tokens.spaceMd),
-          DesignTextField(hint: 'Adresse (optional)', controller: _address),
-          SizedBox(height: tokens.spaceMd),
-          DesignTextField(
-            hint: 'Beschreibung (optional)',
-            controller: _description,
-            maxLines: 2,
-          ),
-        ],
-        SizedBox(height: tokens.spaceMd),
-        Row(
-          children: [
-            Expanded(
-              flex: 2,
-              child: DesignTextField(
-                hint: 'Preis pro Person/Nacht',
-                controller: _price,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+          Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: DesignTextField(
+                  label: 'Preis pro Person/Nacht',
+                  hint: 'z. B. 45,00',
+                  controller: _price,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                 ),
               ),
-            ),
-            SizedBox(width: tokens.spaceMd),
-            Expanded(
-              child: DesignTextField(hint: 'Währung', controller: _currency),
-            ),
-          ],
-        ),
-        SizedBox(height: tokens.spaceXl),
-        DesignButton(
-          label: 'Speichern',
-          fullWidth: true,
-          onPressed: _canSave ? _save : null,
-        ),
-      ],
+              SizedBox(width: tokens.spaceMd),
+              Expanded(
+                child: DesignTextField(
+                  label: 'Währung',
+                  hint: 'EUR',
+                  controller: _currency,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: tokens.spaceXl),
+          DesignButton(
+            label: 'Speichern',
+            fullWidth: true,
+            onPressed: _canSave ? _save : null,
+          ),
+        ],
+      ),
     );
   }
 }
 
 // ──────────────────────────── Eventvorschlag ────────────────────────────
 
+/// Schlägt ein Event für das Tagesprogramm vor oder bearbeitet es.
 Future<PlanningEventDraft?> showPlanningEventSheet({
   required BuildContext context,
   PlanEventSuggestion? initial,
@@ -626,6 +747,7 @@ class _EventSheetState extends State<_EventSheet> {
   final _mapController = MapController();
   late TravelTimingInput _timing;
   LatLng? _location;
+  bool _zoneResolved = false;
 
   @override
   void initState() {
@@ -649,6 +771,27 @@ class _EventSheetState extends State<_EventSheet> {
           ? instantToWallTime(initial.endAt!, initial.timezone)
           : null,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_zoneResolved) return;
+    _zoneResolved = true;
+    if (widget.initial == null &&
+        (widget.initialTimezone == null || widget.initialTimezone == 'UTC')) {
+      final effective = AppScope.maybeOf(context)?.timeZones.effective;
+      if (effective != null && effective != _timing.timezone) {
+        _timing = TravelTimingInput(
+          allDay: _timing.allDay,
+          timezone: effective,
+          startDate: _timing.startDate,
+          endDate: _timing.endDate,
+          startAt: _timing.startAt,
+          endAt: _timing.endAt,
+        );
+      }
+    }
   }
 
   @override
@@ -684,43 +827,52 @@ class _EventSheetState extends State<_EventSheet> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DesignText(
-          widget.initial == null ? 'Event vorschlagen' : 'Event bearbeiten',
-          style: DesignTextStyle.subtitle,
-          color: tokens.textHigh,
-        ),
-        SizedBox(height: tokens.spaceMd),
-        DesignTextField(
-          hint: 'Name',
-          controller: _name,
-          onChanged: (_) => setState(() {}),
-        ),
-        SizedBox(height: tokens.spaceMd),
-        DesignTextField(
-          hint: 'Beschreibung (optional)',
-          controller: _description,
-          maxLines: 2,
-        ),
-        SizedBox(height: tokens.spaceMd),
-        _buildMap(tokens),
-        SizedBox(height: tokens.spaceMd),
-        DesignTextField(hint: 'Ort (optional)', controller: _address),
-        SizedBox(height: tokens.spaceLg),
-        TravelTimingFields(
-          initial: _timing,
-          onChanged: (value) => _timing = value,
-        ),
-        SizedBox(height: tokens.spaceXl),
-        DesignButton(
-          label: 'Speichern',
-          fullWidth: true,
-          onPressed: _name.text.trim().isEmpty ? null : _save,
-        ),
-      ],
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            widget.initial == null ? 'Event vorschlagen' : 'Event bearbeiten',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          DesignTextField(
+            label: 'Name',
+            hint: 'Name des Events',
+            controller: _name,
+            onChanged: (_) => setState(() {}),
+          ),
+          SizedBox(height: tokens.spaceMd),
+          DesignTextField(
+            label: 'Beschreibung (optional)',
+            hint: 'Beschreibung',
+            controller: _description,
+            maxLines: 2,
+          ),
+          SizedBox(height: tokens.spaceMd),
+          _buildMap(tokens),
+          SizedBox(height: tokens.spaceMd),
+          DesignTextField(
+            label: 'Ort (optional)',
+            hint: 'Adresse oder Treffpunkt',
+            controller: _address,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          TravelTimingFields(
+            initial: _timing,
+            onChanged: (value) => _timing = value,
+          ),
+          SizedBox(height: tokens.spaceXl),
+          DesignButton(
+            label: 'Speichern',
+            fullWidth: true,
+            onPressed: _name.text.trim().isEmpty ? null : _save,
+          ),
+        ],
+      ),
     );
   }
 
@@ -735,50 +887,40 @@ class _EventSheetState extends State<_EventSheet> {
           color: tokens.textLow,
         ),
         SizedBox(height: tokens.spaceSm),
-        SizedBox(
+        DesignMapCard(
+          center: location ?? const LatLng(51.1657, 10.4515),
+          initialZoom: location != null ? 15 : 6,
+          mapController: _mapController,
           height: 220,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(tokens.radiusMd),
-            child: FlutterMap(
-              mapController: _mapController,
-              options: MapOptions(
-                initialCenter: location ?? const LatLng(51.1657, 10.4515),
-                initialZoom: location != null ? 15 : 6,
-                interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                ),
-                onTap: (tapPosition, latLng) {
-                  setState(() => _location = latLng);
-                },
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate: OsmConfig.tileUrlTemplate,
-                  userAgentPackageName: OsmConfig.tileUserAgent,
-                  tileProvider: osmTileProvider(),
-                ),
-                if (location != null)
-                  MarkerLayer(
-                    markers: [
-                      designMapMarker(
-                        point: location,
-                        icon: Icons.location_on_rounded,
-                        color: tokens.danger,
-                      ),
-                    ],
+          markers: location != null
+              ? [
+                  designMapMarker(
+                    point: location,
+                    icon: Icons.location_on_rounded,
+                    color: tokens.danger,
                   ),
-                const DesignMapAttribution(),
-              ],
-            ),
-          ),
+                ]
+              : const [],
+          onMapTap: (_, latLng) => setState(() => _location = latLng),
         ),
         if (location != null) ...[
           SizedBox(height: tokens.spaceSm),
-          DesignText(
-            '${location.latitude.toStringAsFixed(5)}, '
-            '${location.longitude.toStringAsFixed(5)}',
-            style: DesignTextStyle.label,
-            color: tokens.textLow,
+          Row(
+            children: [
+              Expanded(
+                child: DesignText(
+                  '${location.latitude.toStringAsFixed(5)}, '
+                  '${location.longitude.toStringAsFixed(5)}',
+                  style: DesignTextStyle.label,
+                  color: tokens.textLow,
+                ),
+              ),
+              DesignButton(
+                label: 'Entfernen',
+                variant: DesignButtonVariant.text,
+                onPressed: () => setState(() => _location = null),
+              ),
+            ],
           ),
         ],
       ],
@@ -788,18 +930,28 @@ class _EventSheetState extends State<_EventSheet> {
 
 // ──────────────────────────── Mitglied einladen ────────────────────────────
 
-/// Zeigt die Nutzerauswahl zum Einladen in die Planung und liefert die
-/// gewählte `userId` oder `null`.
+/// Zeigt die durchsuchbare Nutzerauswahl zum Einladen in die Planung und
+/// liefert die gewählte `userId` oder `null`.
 Future<String?> showPlanningInviteSheet({
   required BuildContext context,
   required Set<String> existingUserIds,
 }) async {
-  final users = await AppScope.of(context).user.listAll();
+  List<({String id, String displayName, String? image})> candidates;
+  try {
+    final users = await AppScope.of(context).user.listAll();
+    candidates = users
+        .where((u) => !existingUserIds.contains(u.id))
+        .map((u) => (id: u.id, displayName: u.displayName, image: u.image))
+        .toList();
+  } on ApiException catch (e) {
+    if (context.mounted) showDesignToast(context, travelErrorMessage(e));
+    return null;
+  } catch (e, st) {
+    developer.log('Failed to load users for invite', error: e, stackTrace: st);
+    if (context.mounted) showDesignToast(context, describeApiError(e));
+    return null;
+  }
   if (!context.mounted) return null;
-  final candidates = users
-      .where((u) => !existingUserIds.contains(u.id))
-      .map((u) => (id: u.id, displayName: u.displayName, image: u.image))
-      .toList();
   return showDesignSheet<String>(
     context: context,
     child: Builder(
@@ -811,11 +963,11 @@ Future<String?> showPlanningInviteSheet({
   );
 }
 
-/// Auswahlliste zum Einladen von Nutzern in eine Planung.
+/// Durchsuchbare Auswahlliste zum Einladen von Nutzern in eine Planung.
 ///
 /// Modell-frei über die Anzeigedaten (`id`, `displayName`, `image`); der
 /// Aufrufer entscheidet über [onPick], was mit der gewählten `userId` passiert.
-class PlanningInvitePicker extends StatelessWidget {
+class PlanningInvitePicker extends StatefulWidget {
   const PlanningInvitePicker({
     required this.candidates,
     required this.onPick,
@@ -826,53 +978,90 @@ class PlanningInvitePicker extends StatelessWidget {
   final ValueChanged<String> onPick;
 
   @override
-  Widget build(BuildContext context) {
-    final tokens = DesignTheme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DesignText(
-          'Zur Planung einladen',
-          style: DesignTextStyle.subtitle,
-          color: tokens.textHigh,
-        ),
-        SizedBox(height: tokens.spaceMd),
-        if (candidates.isEmpty)
-          DesignText(
-            'Keine weiteren Nutzer verfügbar.',
-            style: DesignTextStyle.body,
-            color: tokens.textLow,
-          )
-        else
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final user in candidates)
-                DesignListTile(
-                  leading: DesignAvatar(
-                    imageUrl: user.image,
-                    name: user.displayName,
-                    size: 32,
-                  ),
-                  title: user.displayName,
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    color: tokens.textLow,
-                  ),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: tokens.spaceSm,
-                    vertical: tokens.spaceSm,
-                  ),
-                  onTap: () => onPick(user.id),
-                ),
-            ],
-          ),
-      ],
-    );
-  }
+  State<PlanningInvitePicker> createState() => _PlanningInvitePickerState();
 }
 
-Widget _label(DesignTokens tokens, String text) {
-  return DesignText(text, style: DesignTextStyle.label, color: tokens.textLow);
+class _PlanningInvitePickerState extends State<PlanningInvitePicker> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  List<({String id, String displayName, String? image})> get _visible {
+    final query = _search.text.trim().toLowerCase();
+    if (query.isEmpty) return widget.candidates;
+    return widget.candidates
+        .where((u) => u.displayName.toLowerCase().contains(query))
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final visible = _visible;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            'Zur Planung einladen',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          if (widget.candidates.isNotEmpty) ...[
+            DesignTextField(
+              hint: 'Person suchen',
+              controller: _search,
+              prefixIcon: Icons.search_rounded,
+              onChanged: (_) => setState(() {}),
+            ),
+            SizedBox(height: tokens.spaceMd),
+          ],
+          if (visible.isEmpty)
+            DesignText(
+              widget.candidates.isEmpty
+                  ? 'Keine weiteren Nutzer verfügbar.'
+                  : 'Keine passenden Nutzer gefunden.',
+              style: DesignTextStyle.body,
+              color: tokens.textLow,
+              linkify: false,
+            )
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 320),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: visible.length,
+                itemBuilder: (context, index) {
+                  final user = visible[index];
+                  return DesignListTile(
+                    leading: DesignAvatar(
+                      imageUrl: user.image,
+                      name: user.displayName,
+                      size: 32,
+                    ),
+                    title: user.displayName,
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: tokens.textLow,
+                    ),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: tokens.spaceSm,
+                      vertical: tokens.spaceSm,
+                    ),
+                    onTap: () => widget.onPick(user.id),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

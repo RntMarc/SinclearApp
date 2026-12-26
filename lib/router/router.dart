@@ -37,6 +37,7 @@ import '../features/explore/screens/library_screen.dart';
 import '../features/explore/models/explore_models.dart';
 
 import '../features/shell/main_shell.dart';
+import '../features/travel/models/pt_models.dart';
 import '../features/travel/screens/travel_screen.dart';
 import '../features/travel/screens/event_detail_screen.dart';
 import '../features/travel/screens/trip_detail_screen.dart';
@@ -44,8 +45,11 @@ import '../features/travel/screens/trip_form_screen.dart';
 import '../features/travel/screens/planning_create_screen.dart';
 import '../features/travel/screens/planning_detail_screen.dart';
 import '../features/travel/screens/event_form_screen.dart';
+import '../features/travel/screens/accommodation_detail_screen.dart';
 import '../features/travel/screens/accommodation_form_screen.dart';
 import '../features/travel/screens/pt_journey_detail_screen.dart';
+import '../features/travel/screens/pt_search_screen.dart';
+import '../features/travel/screens/pt_search_results_screen.dart';
 import '../features/weather/screens/weather_screen.dart';
 import '../features/user/screens/contacts_screen.dart';
 import '../features/photos/screens/photos_screen.dart';
@@ -228,6 +232,29 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
                     PlanningDetailScreen(id: state.pathParameters['id']!),
               ),
               GoRoute(
+                path: 'pt/suche',
+                builder: (context, state) => const PtSearchScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'ergebnisse',
+                    redirect: (context, state) => state.extra is PtSearchQuery
+                        ? null
+                        : '/reisen/pt/suche',
+                    builder: (context, state) {
+                      final query = state.extra! as PtSearchQuery;
+                      return PtSearchResultsScreen(
+                        fromStation: query.fromStation,
+                        toStation: query.toStation,
+                        departure: query.departure,
+                        arriveBy: query.arriveBy,
+                        maxTransfers: query.maxTransfers,
+                        results: query.results,
+                      );
+                    },
+                  ),
+                ],
+              ),
+              GoRoute(
                 path: 'pt/:id',
                 builder: (context, state) => PtJourneyDetailScreen(
                   journeyId: state.pathParameters['id']!,
@@ -249,11 +276,19 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
                         EventFormScreen(tripId: state.pathParameters['id']!),
                   ),
                   GoRoute(
-                    path: 'events/:eventId/bearbeiten',
-                    builder: (context, state) => EventFormScreen(
-                      tripId: state.pathParameters['id']!,
-                      eventId: state.pathParameters['eventId']!,
+                    path: 'events/:eventId',
+                    builder: (context, state) => TravelEventDetailScreen(
+                      id: state.pathParameters['eventId']!,
                     ),
+                    routes: [
+                      GoRoute(
+                        path: 'bearbeiten',
+                        builder: (context, state) => EventFormScreen(
+                          tripId: state.pathParameters['id']!,
+                          eventId: state.pathParameters['eventId']!,
+                        ),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'unterkunft/neu',
@@ -262,11 +297,24 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
                     ),
                   ),
                   GoRoute(
-                    path: 'unterkunft/:accommodationId/bearbeiten',
-                    builder: (context, state) => AccommodationFormScreen(
+                    path: 'unterkunft/:accommodationId',
+                    builder: (context, state) => AccommodationDetailScreen(
                       tripId: state.pathParameters['id']!,
                       accommodationId: state.pathParameters['accommodationId']!,
+                      canEdit: state.extra is bool
+                          ? state.extra! as bool
+                          : null,
                     ),
+                    routes: [
+                      GoRoute(
+                        path: 'bearbeiten',
+                        builder: (context, state) => AccommodationFormScreen(
+                          tripId: state.pathParameters['id']!,
+                          accommodationId:
+                              state.pathParameters['accommodationId']!,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

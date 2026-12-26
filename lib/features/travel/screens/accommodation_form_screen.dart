@@ -1,19 +1,25 @@
 import 'dart:developer' as developer;
 
-import 'package:material_ui/material_ui.dart';
-import '../../../design/widgets/composite/design_toast.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
-import '../../../design/widgets/primitives/design_switch.dart';
+import '../../../design/widgets/composite/design_map_card.dart';
+import '../../../design/widgets/composite/design_map_marker.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/travel_models.dart';
 import '../services/travel_service.dart';
 import '../travel_error_messages.dart';
@@ -43,11 +49,16 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
   final _address = TextEditingController();
   final _phone = TextEditingController();
   final _mail = TextEditingController();
+  final _mapController = MapController();
 
   bool _isHotel = false;
-  bool _loading = true;
+  LatLng? _location;
+  bool _showMapPicker = false;
+  bool _initialized = false;
+  bool _loading = false;
   bool _saving = false;
   String? _error;
+  String? _nameError;
 
   /// Beim Anlegen gewählte vorhandene Unterkunft (Wiederverwendung).
   TravelAccommodation? _reuse;
@@ -57,12 +68,19 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_loading) return;
-    _loading = false;
-    if (_isEdit) _load();
+    if (_initialized) return;
+    _initialized = true;
+    if (_isEdit) {
+      _loading = true;
+      _load();
+    }
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final accommodation = await _service.getAccommodationDetail(
         widget.tripId,
@@ -76,11 +94,26 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
         _phone.text = accommodation.phone ?? '';
         _mail.text = accommodation.mail ?? '';
         _isHotel = accommodation.ishotel == 1;
+        if (accommodation.latitude != null && accommodation.longitude != null) {
+          _location = LatLng(accommodation.latitude!, accommodation.longitude!);
+          _showMapPicker = true;
+        }
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      developer.log('Failed to load accommodation', error: e);
+      if (!mounted) return;
+      setState(() {
+        _error = travelErrorMessage(e);
+        _loading = false;
       });
     } catch (e, st) {
       developer.log('Failed to load accommodation', error: e, stackTrace: st);
       if (!mounted) return;
-      setState(() => _error = 'Unterkunft konnte nicht geladen werden.');
+      setState(() {
+        _error = describeApiError(e);
+        _loading = false;
+      });
     }
   }
 
@@ -94,11 +127,15 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
         options: catalog,
         selectedId: _reuse?.id,
         title: 'Vorhandene Unterkunft wählen',
+        searchable: true,
       );
       if (!mounted || chosen == null) return;
       for (final a in catalog) {
         if (a.id == chosen) {
-          setState(() => _reuse = a);
+          setState(() {
+            _reuse = a;
+            _nameError = null;
+          });
           break;
         }
       }
@@ -108,7 +145,7 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
     } catch (e, st) {
       developer.log('Failed to load catalog', error: e, stackTrace: st);
       if (!mounted) return;
-      showDesignToast(context, 'Laden fehlgeschlagen.');
+      showDesignToast(context, describeApiError(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -120,14 +157,18 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
       try {
         await _service.linkAccommodation(widget.tripId, _reuse!.id);
         if (!mounted) return;
-        context.pop(true);
+        if (context.canPop()) {
+          context.pop(true);
+        } else {
+          context.go('/reisen/${widget.tripId}');
+        }
       } on ApiException catch (e) {
         if (!mounted) return;
         showDesignToast(context, travelErrorMessage(e));
       } catch (e, st) {
         developer.log('Failed to link accommodation', error: e, stackTrace: st);
         if (!mounted) return;
-        showDesignToast(context, 'Fehler beim Speichern.');
+        showDesignToast(context, describeApiError(e));
       } finally {
         if (mounted) setState(() => _saving = false);
       }
@@ -136,7 +177,7 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
 
     final name = _name.text.trim();
     if (name.isEmpty) {
-      showDesignToast(context, 'Bitte gib einen Namen an.');
+      setState(() => _nameError = 'Bitte gib einen Namen an.');
       return;
     }
 
@@ -152,6 +193,8 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
           phone: _phone.text.trim(),
           mail: _mail.text.trim(),
           isHotel: _isHotel,
+          latitude: _location?.latitude,
+          longitude: _location?.longitude,
         );
       } else {
         await _service.createAccommodation(
@@ -164,10 +207,16 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
           phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
           mail: _mail.text.trim().isEmpty ? null : _mail.text.trim(),
           isHotel: _isHotel,
+          latitude: _location?.latitude,
+          longitude: _location?.longitude,
         );
       }
       if (!mounted) return;
-      context.pop(true);
+      if (context.canPop()) {
+        context.pop(true);
+      } else {
+        context.go('/reisen/${widget.tripId}');
+      }
     } on ApiException catch (e) {
       developer.log('Failed to save accommodation', error: e);
       if (!mounted) return;
@@ -175,9 +224,17 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
     } catch (e, st) {
       developer.log('Failed to save accommodation', error: e, stackTrace: st);
       if (!mounted) return;
-      showDesignToast(context, 'Fehler beim Speichern.');
+      showDesignToast(context, describeApiError(e));
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _navigateBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/reisen/${widget.tripId}');
     }
   }
 
@@ -188,6 +245,7 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
     _address.dispose();
     _phone.dispose();
     _mail.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
@@ -201,95 +259,118 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
           DesignSubpageHeader(
             leading: DesignIconButton(
               icon: Icons.arrow_back_rounded,
-              onPressed: () => context.pop(),
+              semanticLabel: 'Zurück',
+              tooltip: 'Zurück',
+              onPressed: _navigateBack,
             ),
             title: _isEdit ? 'Unterkunft bearbeiten' : 'Neue Unterkunft',
           ),
           Expanded(
-            child: _error != null
+            child: _loading
+                ? Center(child: DesignSpinner(color: tokens.primary))
+                : _error != null
                 ? _errorView(tokens)
                 : SingleChildScrollView(
-                    padding: EdgeInsets.all(tokens.spaceLg),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (!_isEdit) ...[
-                          _reuseSection(tokens),
-                          if (_reuse == null) ...[
-                            SizedBox(height: tokens.spaceXl),
-                            DesignText(
-                              'Oder neue Unterkunft anlegen',
-                              style: DesignTextStyle.subtitle,
-                              color: tokens.textHigh,
-                            ),
-                            SizedBox(height: tokens.spaceLg),
-                          ],
-                        ],
-                        if (_isEdit || _reuse == null) ...[
-                          _label(tokens, 'Name'),
-                          SizedBox(height: tokens.spaceSm),
-                          DesignTextField(
-                            hint: 'Name der Unterkunft',
-                            controller: _name,
-                          ),
-                          SizedBox(height: tokens.spaceMd),
-                          _label(tokens, 'Beschreibung'),
-                          SizedBox(height: tokens.spaceSm),
-                          DesignTextField(
-                            hint: 'Beschreibung (optional)',
-                            controller: _description,
-                            maxLines: 3,
-                          ),
-                          SizedBox(height: tokens.spaceMd),
-                          _label(tokens, 'Adresse'),
-                          SizedBox(height: tokens.spaceSm),
-                          DesignTextField(
-                            hint: 'Adresse',
-                            controller: _address,
-                          ),
-                          SizedBox(height: tokens.spaceMd),
-                          _label(tokens, 'Kontakt'),
-                          SizedBox(height: tokens.spaceSm),
-                          DesignTextField(
-                            hint: 'Telefon (optional)',
-                            controller: _phone,
-                            keyboardType: TextInputType.phone,
-                          ),
-                          SizedBox(height: tokens.spaceMd),
-                          DesignTextField(
-                            hint: 'E-Mail (optional)',
-                            controller: _mail,
-                            keyboardType: TextInputType.emailAddress,
-                          ),
-                          SizedBox(height: tokens.spaceLg),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: DesignText(
-                                  'Hotel',
-                                  style: DesignTextStyle.body,
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spaceLg,
+                      tokens.spaceSm,
+                      tokens.spaceLg,
+                      tokens.spaceXl,
+                    ),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (!_isEdit) ...[
+                              _reuseSection(tokens),
+                              if (_reuse == null) ...[
+                                SizedBox(height: tokens.spaceXl),
+                                DesignText(
+                                  'Oder neue Unterkunft anlegen',
+                                  style: DesignTextStyle.subtitle,
                                   color: tokens.textHigh,
                                 ),
+                                SizedBox(height: tokens.spaceLg),
+                              ],
+                            ],
+                            if (_isEdit || _reuse == null) ...[
+                              DesignTextField(
+                                label: 'Name',
+                                hint: 'Name der Unterkunft',
+                                controller: _name,
+                                errorText: _nameError,
+                                onChanged: (_) {
+                                  if (_nameError != null) {
+                                    setState(() => _nameError = null);
+                                  }
+                                },
                               ),
-                              DesignSwitch(
-                                value: _isHotel,
-                                semanticLabel: 'Hotel',
-                                onChanged: (v) => setState(() => _isHotel = v),
+                              SizedBox(height: tokens.spaceMd),
+                              DesignTextField(
+                                label: 'Beschreibung',
+                                hint: 'Beschreibung (optional)',
+                                controller: _description,
+                                maxLines: 3,
+                              ),
+                              SizedBox(height: tokens.spaceMd),
+                              DesignTextField(
+                                label: 'Adresse',
+                                hint: 'Adresse (optional)',
+                                controller: _address,
+                              ),
+                              SizedBox(height: tokens.spaceMd),
+                              _mapPickerSection(tokens),
+                              SizedBox(height: tokens.spaceMd),
+                              DesignTextField(
+                                label: 'Telefon (optional)',
+                                hint: 'Telefonnummer',
+                                controller: _phone,
+                                keyboardType: TextInputType.phone,
+                              ),
+                              SizedBox(height: tokens.spaceMd),
+                              DesignTextField(
+                                label: 'E-Mail (optional)',
+                                hint: 'E-Mail-Adresse',
+                                controller: _mail,
+                                keyboardType: TextInputType.emailAddress,
+                              ),
+                              SizedBox(height: tokens.spaceLg),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: DesignText(
+                                      'Hotel',
+                                      style: DesignTextStyle.body,
+                                      color: tokens.textHigh,
+                                      linkify: false,
+                                    ),
+                                  ),
+                                  DesignSwitch(
+                                    value: _isHotel,
+                                    semanticLabel: 'Hotel',
+                                    onChanged: (v) =>
+                                        setState(() => _isHotel = v),
+                                  ),
+                                ],
                               ),
                             ],
-                          ),
-                        ],
-                        SizedBox(height: tokens.spaceXxl),
-                        DesignButton(
-                          label: _isEdit
-                              ? 'Speichern'
-                              : (_reuse != null ? 'Übernehmen' : 'Erstellen'),
-                          fullWidth: true,
-                          loading: _saving,
-                          onPressed: _save,
+                            SizedBox(height: tokens.spaceXxl),
+                            DesignButton(
+                              label: _isEdit
+                                  ? 'Speichern'
+                                  : (_reuse != null
+                                        ? 'Übernehmen'
+                                        : 'Erstellen'),
+                              fullWidth: true,
+                              loading: _saving,
+                              onPressed: _saving ? null : _save,
+                            ),
+                          ],
                         ),
-                        SizedBox(height: tokens.spaceXl),
-                      ],
+                      ),
                     ),
                   ),
           ),
@@ -298,12 +379,94 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
     );
   }
 
+  Widget _mapPickerSection(DesignTokens tokens) {
+    final location = _location;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PressScale(
+          onTap: () => setState(() => _showMapPicker = !_showMapPicker),
+          borderRadius: BorderRadius.circular(tokens.radiusMd),
+          semanticLabel: 'Position auf der Karte wählen',
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+            child: Row(
+              children: [
+                Icon(Icons.map_rounded, size: 18, color: tokens.primary),
+                SizedBox(width: tokens.spaceSm),
+                Expanded(
+                  child: DesignText(
+                    location != null
+                        ? 'Position auf der Karte gesetzt'
+                        : 'Position auf der Karte wählen (optional)',
+                    style: DesignTextStyle.body,
+                    color: tokens.primary,
+                    linkify: false,
+                  ),
+                ),
+                Icon(
+                  _showMapPicker
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  color: tokens.primary,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_showMapPicker) ...[
+          SizedBox(height: tokens.spaceSm),
+          DesignMapCard(
+            center: location ?? const LatLng(51.1657, 10.4515),
+            initialZoom: location != null ? 15 : 6,
+            mapController: _mapController,
+            height: 220,
+            markers: location != null
+                ? [
+                    designMapMarker(
+                      point: location,
+                      icon: Icons.hotel_rounded,
+                      color: tokens.primary,
+                    ),
+                  ]
+                : const [],
+            onMapTap: (_, latLng) => setState(() => _location = latLng),
+          ),
+          if (location != null) ...[
+            SizedBox(height: tokens.spaceSm),
+            Row(
+              children: [
+                Expanded(
+                  child: DesignText(
+                    '${location.latitude.toStringAsFixed(5)}, '
+                    '${location.longitude.toStringAsFixed(5)}',
+                    style: DesignTextStyle.label,
+                    color: tokens.textLow,
+                  ),
+                ),
+                DesignButton(
+                  label: 'Position entfernen',
+                  variant: DesignButtonVariant.text,
+                  onPressed: () => setState(() => _location = null),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ],
+    );
+  }
+
   Widget _reuseSection(DesignTokens tokens) {
     final reuse = _reuse;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _label(tokens, 'Vorhandene Unterkunft'),
+        DesignText(
+          'Vorhandene Unterkunft',
+          style: DesignTextStyle.label,
+          color: tokens.textLow,
+        ),
         SizedBox(height: tokens.spaceSm),
         if (reuse != null) ...[
           Row(
@@ -315,11 +478,12 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
                   reuse.name,
                   style: DesignTextStyle.body,
                   color: tokens.textHigh,
+                  linkify: false,
                 ),
               ),
             ],
           ),
-          if (reuse.address != null) ...[
+          if (reuse.address != null && reuse.address!.isNotEmpty) ...[
             SizedBox(height: tokens.spaceXs),
             DesignText(
               reuse.address!,
@@ -335,10 +499,10 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
               : 'Andere Unterkunft wählen',
           variant: DesignButtonVariant.outlined,
           icon: Icons.search_rounded,
-          onPressed: _pickExisting,
+          onPressed: _saving ? null : _pickExisting,
         ),
         if (reuse != null) ...[
-          SizedBox(height: tokens.spaceSm),
+          SizedBox(height: tokens.spaceMd),
           DesignButton(
             label: 'Stattdessen neue Unterkunft anlegen',
             variant: DesignButtonVariant.text,
@@ -360,6 +524,7 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
               _error!,
               style: DesignTextStyle.body,
               color: tokens.textHigh,
+              linkify: false,
             ),
             SizedBox(height: tokens.spaceMd),
             DesignButton(
@@ -370,14 +535,6 @@ class _AccommodationFormScreenState extends State<AccommodationFormScreen> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _label(DesignTokens tokens, String text) {
-    return DesignText(
-      text,
-      style: DesignTextStyle.label,
-      color: tokens.textLow,
     );
   }
 }

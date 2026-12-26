@@ -1,19 +1,20 @@
 import 'dart:developer' as developer;
 
-import 'package:material_ui/material_ui.dart';
-import '../../../design/widgets/composite/design_toast.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
-import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
 import '../services/travel_service.dart';
 import '../travel_error_messages.dart';
@@ -43,25 +44,37 @@ class _TripFormScreenState extends State<TripFormScreen> {
   );
 
   bool _hasTickets = false;
-  bool _loading = true;
+  bool _initialized = false;
+  bool _loading = false;
   bool _saving = false;
   String? _error;
+  String? _nameError;
+  String? _timingError;
+
+  bool get _isEdit => widget.tripId != null;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_loading) return;
-    _loading = false;
+    if (_initialized) return;
+    _initialized = true;
     _timing = TravelTimingInput(
       allDay: true,
       timezone: AppScope.of(context).timeZones.effective,
       startDate: DateTime.now(),
       endDate: DateTime.now(),
     );
-    if (widget.tripId != null) _load();
+    if (_isEdit) {
+      _loading = true;
+      _load();
+    }
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final trip = await _service.getTrip(widget.tripId!);
       if (!mounted) return;
@@ -83,24 +96,56 @@ class _TripFormScreenState extends State<TripFormScreen> {
               ? instantToWallTime(trip.endAt!, trip.timezone)
               : null,
         );
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      developer.log('Failed to load trip', error: e);
+      if (!mounted) return;
+      setState(() {
+        _error = travelErrorMessage(e);
+        _loading = false;
       });
     } catch (e, st) {
       developer.log('Failed to load trip', error: e, stackTrace: st);
       if (!mounted) return;
-      setState(() => _error = 'Reise konnte nicht geladen werden.');
+      setState(() {
+        _error = describeApiError(e);
+        _loading = false;
+      });
     }
   }
 
-  Future<void> _save() async {
-    final name = _name.text.trim();
-    if (name.isEmpty) {
-      showDesignToast(context, 'Bitte gib einen Namen an.');
-      return;
+  bool _validate() {
+    String? nameError;
+    String? timingError;
+    if (_name.text.trim().isEmpty) {
+      nameError = 'Bitte gib einen Namen an.';
     }
+    if (_timing.allDay) {
+      if (_timing.startDate == null || _timing.endDate == null) {
+        timingError = 'Bitte gib Start- und Enddatum an.';
+      }
+    } else {
+      if (_timing.startAt == null || _timing.endAt == null) {
+        timingError = 'Bitte gib Start- und Endzeit an.';
+      }
+    }
+    setState(() {
+      _nameError = nameError;
+      _timingError = timingError;
+    });
+    return nameError == null && timingError == null;
+  }
+
+  Future<void> _save() async {
+    if (!_validate()) return;
+    final name = _name.text.trim();
 
     setState(() => _saving = true);
     try {
-      if (widget.tripId == null) {
+      final ticketText = _hasTickets ? _ticket.text.trim() : '';
+      final ticketUrlText = _hasTickets ? _ticketUrl.text.trim() : '';
+      if (!_isEdit) {
         await _service.createTrip(
           name: name,
           description: _description.text.trim().isEmpty
@@ -113,10 +158,8 @@ class _TripFormScreenState extends State<TripFormScreen> {
           startAt: _timing.startAt,
           endAt: _timing.endAt,
           hastickets: _hasTickets,
-          ticket: _ticket.text.trim().isEmpty ? null : _ticket.text.trim(),
-          ticketUrl: _ticketUrl.text.trim().isEmpty
-              ? null
-              : _ticketUrl.text.trim(),
+          ticket: ticketText.isEmpty ? null : ticketText,
+          ticketUrl: ticketUrlText.isEmpty ? null : ticketUrlText,
         );
       } else {
         await _service.updateTrip(
@@ -130,12 +173,16 @@ class _TripFormScreenState extends State<TripFormScreen> {
           startAt: _timing.startAt,
           endAt: _timing.endAt,
           hastickets: _hasTickets,
-          ticket: _ticket.text.trim(),
-          ticketUrl: _ticketUrl.text.trim(),
+          ticket: ticketText,
+          ticketUrl: ticketUrlText,
         );
       }
       if (!mounted) return;
-      context.pop(true);
+      if (context.canPop()) {
+        context.pop(true);
+      } else {
+        context.go(_isEdit ? '/reisen/${widget.tripId}' : '/reisen');
+      }
     } on ApiException catch (e) {
       developer.log('Failed to save trip', error: e);
       if (!mounted) return;
@@ -143,9 +190,17 @@ class _TripFormScreenState extends State<TripFormScreen> {
     } catch (e, st) {
       developer.log('Failed to save trip', error: e, stackTrace: st);
       if (!mounted) return;
-      showDesignToast(context, 'Fehler beim Speichern.');
+      showDesignToast(context, describeApiError(e));
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _navigateBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(_isEdit ? '/reisen/${widget.tripId}' : '/reisen');
     }
   }
 
@@ -161,7 +216,6 @@ class _TripFormScreenState extends State<TripFormScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final isEdit = widget.tripId != null;
 
     return DesignSurface(
       child: Column(
@@ -169,50 +223,78 @@ class _TripFormScreenState extends State<TripFormScreen> {
           DesignSubpageHeader(
             leading: DesignIconButton(
               icon: Icons.arrow_back_rounded,
-              onPressed: () => context.pop(),
+              semanticLabel: 'Zurück',
+              tooltip: 'Zurück',
+              onPressed: _navigateBack,
             ),
-            title: isEdit ? 'Reise bearbeiten' : 'Neue Reise',
+            title: _isEdit ? 'Reise bearbeiten' : 'Neue Reise',
           ),
           Expanded(
-            child: _error != null
+            child: _loading
+                ? Center(child: DesignSpinner(color: tokens.primary))
+                : _error != null
                 ? _errorView(tokens)
                 : SingleChildScrollView(
-                    padding: EdgeInsets.all(tokens.spaceLg),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _label(tokens, 'Name'),
-                        SizedBox(height: tokens.spaceSm),
-                        DesignTextField(
-                          hint: 'Name der Reise',
-                          controller: _name,
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spaceLg,
+                      tokens.spaceSm,
+                      tokens.spaceLg,
+                      tokens.spaceXl,
+                    ),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            DesignTextField(
+                              label: 'Name',
+                              hint: 'Name der Reise',
+                              controller: _name,
+                              errorText: _nameError,
+                              onChanged: (_) {
+                                if (_nameError != null) {
+                                  setState(() => _nameError = null);
+                                }
+                              },
+                            ),
+                            SizedBox(height: tokens.spaceMd),
+                            DesignTextField(
+                              label: 'Beschreibung',
+                              hint: 'Beschreibung (optional)',
+                              controller: _description,
+                              maxLines: 3,
+                            ),
+                            SizedBox(height: tokens.spaceXl),
+                            TravelTimingFields(
+                              initial: _timing,
+                              errorText: _timingError,
+                              onChanged: (value) {
+                                _timing = value;
+                                if (_timingError != null) {
+                                  setState(() => _timingError = null);
+                                }
+                              },
+                            ),
+                            SizedBox(height: tokens.spaceXl),
+                            DesignText(
+                              'Tickets',
+                              style: DesignTextStyle.label,
+                              color: tokens.textLow,
+                            ),
+                            SizedBox(height: tokens.spaceSm),
+                            _ticketSection(tokens),
+                            SizedBox(height: tokens.spaceXxl),
+                            DesignButton(
+                              label: _isEdit ? 'Speichern' : 'Erstellen',
+                              fullWidth: true,
+                              loading: _saving,
+                              onPressed: _saving ? null : _save,
+                            ),
+                          ],
                         ),
-                        SizedBox(height: tokens.spaceMd),
-                        _label(tokens, 'Beschreibung'),
-                        SizedBox(height: tokens.spaceSm),
-                        DesignTextField(
-                          hint: 'Beschreibung (optional)',
-                          controller: _description,
-                          maxLines: 3,
-                        ),
-                        SizedBox(height: tokens.spaceXl),
-                        TravelTimingFields(
-                          initial: _timing,
-                          onChanged: (value) => _timing = value,
-                        ),
-                        SizedBox(height: tokens.spaceXl),
-                        _label(tokens, 'Tickets'),
-                        SizedBox(height: tokens.spaceSm),
-                        _ticketSection(tokens),
-                        SizedBox(height: tokens.spaceXxl),
-                        DesignButton(
-                          label: isEdit ? 'Speichern' : 'Erstellen',
-                          fullWidth: true,
-                          loading: _saving,
-                          onPressed: _save,
-                        ),
-                        SizedBox(height: tokens.spaceXl),
-                      ],
+                      ),
                     ),
                   ),
           ),
@@ -232,6 +314,7 @@ class _TripFormScreenState extends State<TripFormScreen> {
                 'Tickets für die Reise verwalten',
                 style: DesignTextStyle.body,
                 color: tokens.textHigh,
+                linkify: false,
               ),
             ),
             DesignSwitch(
@@ -243,11 +326,17 @@ class _TripFormScreenState extends State<TripFormScreen> {
         ),
         if (_hasTickets) ...[
           SizedBox(height: tokens.spaceMd),
-          DesignTextField(hint: 'Ticket-Informationen', controller: _ticket),
+          DesignTextField(
+            label: 'Ticket-Informationen',
+            hint: 'Hinweise zu den Tickets (optional)',
+            controller: _ticket,
+          ),
           SizedBox(height: tokens.spaceMd),
           DesignTextField(
-            hint: 'Ticket-URL (optional)',
+            label: 'Ticket-URL (optional)',
+            hint: 'https://...',
             controller: _ticketUrl,
+            keyboardType: TextInputType.url,
           ),
         ],
       ],
@@ -265,24 +354,17 @@ class _TripFormScreenState extends State<TripFormScreen> {
               _error!,
               style: DesignTextStyle.body,
               color: tokens.textHigh,
+              linkify: false,
             ),
             SizedBox(height: tokens.spaceMd),
             DesignButton(
               label: 'Erneut versuchen',
               variant: DesignButtonVariant.outlined,
-              onPressed: widget.tripId == null ? () {} : _load,
+              onPressed: _isEdit ? _load : null,
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _label(DesignTokens tokens, String text) {
-    return DesignText(
-      text,
-      style: DesignTextStyle.label,
-      color: tokens.textLow,
     );
   }
 }

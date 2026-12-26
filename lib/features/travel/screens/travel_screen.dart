@@ -17,11 +17,10 @@ import '../../../design/widgets/primitives/design_fab.dart';
 import '../models/pt_models.dart';
 import '../models/travel_models.dart';
 import '../models/travel_planning_models.dart';
-import '../screens/event_detail_screen.dart';
-import '../screens/pt_search_screen.dart';
 import '../widgets/pt_journey_card.dart';
 import '../widgets/travel_create_sheet.dart';
 
+/// Hauptübersicht für Planungen, Reisen, Einzelevents und ÖPNV-Fahrten.
 class TravelScreen extends StatefulWidget {
   const TravelScreen({super.key});
 
@@ -146,7 +145,8 @@ class _TravelScreenState extends State<TravelScreen> {
       final past = <TimelineEntry>[];
 
       for (final entry in entries) {
-        if (entry.startInstant.isBefore(now) && entry.endInstant.isAfter(now)) {
+        if (!entry.startInstant.isAfter(now) &&
+            !entry.endInstant.isBefore(now)) {
           current.add(entry);
         } else if (entry.startInstant.isAfter(now)) {
           future.add(entry);
@@ -189,14 +189,6 @@ class _TravelScreenState extends State<TravelScreen> {
     }
   }
 
-  Future<void> _navigateToSearch() async {
-    final result = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (context) => const PtSearchScreen()),
-    );
-    if (result == true && mounted) _load();
-  }
-
   Future<void> _navigateToCreate(String route) async {
     final changed = await context.push<bool>(route);
     if (changed == true && mounted) _load();
@@ -213,7 +205,7 @@ class _TravelScreenState extends State<TravelScreen> {
       case TravelCreateAction.standaloneEvent:
         await _navigateToCreate('/reisen/einzelevent/neu');
       case TravelCreateAction.ptSearch:
-        await _navigateToSearch();
+        await _navigateToCreate('/reisen/pt/suche');
     }
   }
 
@@ -230,6 +222,7 @@ class _TravelScreenState extends State<TravelScreen> {
             icon: Icons.add_rounded,
             onPressed: _openCreateMenu,
             tooltip: 'Neu erstellen',
+            semanticLabel: 'Neu erstellen',
           ),
         ),
       ],
@@ -268,12 +261,15 @@ class _TravelScreenState extends State<TravelScreen> {
                       'Fehler beim Laden der Reisen',
                       style: DesignTextStyle.body,
                       color: tokens.textHigh,
+                      textAlign: TextAlign.center,
+                      linkify: false,
                     ),
                     SizedBox(height: tokens.spaceSm),
                     DesignText(
                       _error!,
                       style: DesignTextStyle.label,
                       color: tokens.textLow,
+                      textAlign: TextAlign.center,
                     ),
                     SizedBox(height: tokens.spaceMd),
                     DesignButton(
@@ -315,6 +311,8 @@ class _TravelScreenState extends State<TravelScreen> {
                       'gefunden',
                       style: DesignTextStyle.body,
                       color: tokens.textLow,
+                      textAlign: TextAlign.center,
+                      linkify: false,
                     ),
                   ],
                 ),
@@ -331,20 +329,27 @@ class _TravelScreenState extends State<TravelScreen> {
         onRefresh: _load,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (_partialError != null) _buildPartialErrorBanner(),
-              if (_planning.isNotEmpty) ..._buildPlanningSection(),
-              if (_current.isNotEmpty)
-                ..._buildSection('Aktuelle Reisen', _current),
-              if (_future.isNotEmpty)
-                ..._buildSection('Kommende Reisen', _future),
-              if (_ptJourneys.isNotEmpty) ..._buildPtSection(),
-              if (_past.isNotEmpty)
-                ..._buildSection('Vergangene Reisen', _past),
-              SizedBox(height: tokens.spaceXxl + 80),
-            ],
+          padding: EdgeInsets.only(
+            top: tokens.spaceSm,
+            bottom: tokens.spaceXxl * 3,
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_partialError != null) _buildPartialErrorBanner(),
+                  if (_planning.isNotEmpty) ..._buildPlanningSection(),
+                  if (_current.isNotEmpty)
+                    ..._buildSection('Aktuell', _current),
+                  if (_future.isNotEmpty) ..._buildSection('Kommend', _future),
+                  if (_ptJourneys.isNotEmpty) ..._buildPtSection(),
+                  if (_past.isNotEmpty) ..._buildSection('Vergangen', _past),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -403,18 +408,13 @@ class _TravelScreenState extends State<TravelScreen> {
             tokens.spaceLg,
             0,
             tokens.spaceLg,
-            tokens.spaceXs,
+            tokens.spaceMd,
           ),
           padding: EdgeInsets.all(tokens.spaceMd),
           pulseColor: unreadIds.contains(entry.id) ? tokens.accentA : null,
           onTap: entry.isTrip
               ? () => context.go('/reisen/${entry.id}')
-              : () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => TravelEventDetailScreen(id: entry.id),
-                  ),
-                ),
+              : () => _navigateToCreate('/reisen/einzelevent/${entry.id}'),
           child: Row(
             children: [
               Container(
@@ -439,7 +439,12 @@ class _TravelScreenState extends State<TravelScreen> {
                       entry.name,
                       style: DesignTextStyle.body,
                       color: tokens.textHigh,
+                      linkify: false,
                     ),
+                    if (!entry.isTrip) ...[
+                      SizedBox(height: tokens.spaceXs),
+                      DesignBadge(label: 'Event', color: tokens.primary),
+                    ],
                     SizedBox(height: tokens.spaceXs),
                     DesignText(
                       entry.allDay
@@ -455,14 +460,10 @@ class _TravelScreenState extends State<TravelScreen> {
                   ],
                 ),
               ),
-              if (entry.isTrip)
-                Padding(
-                  padding: EdgeInsets.only(left: tokens.spaceMd),
-                  child: Icon(
-                    Icons.chevron_right_rounded,
-                    color: tokens.textLow,
-                  ),
-                ),
+              Padding(
+                padding: EdgeInsets.only(left: tokens.spaceMd),
+                child: Icon(Icons.chevron_right_rounded, color: tokens.textLow),
+              ),
             ],
           ),
         );
@@ -488,16 +489,20 @@ class _TravelScreenState extends State<TravelScreen> {
         ),
       ),
       ..._planning.map((trip) {
-        final done = PlanningPhase.order
-            .where((topic) => trip.topicStatusFor(topic) == 'completed')
-            .length;
+        final resolved = PlanningPhase.order.where((topic) {
+          final status = trip.topicStatusFor(topic);
+          return status == 'completed' || status == 'skipped';
+        }).length;
+        final statusText = trip.allPhasesResolved
+            ? 'Bereit zur Aktivierung'
+            : '$resolved von 3 Phasen erledigt';
         final dateLabel = _planningDateText(trip);
         return DesignCard(
           margin: EdgeInsets.fromLTRB(
             tokens.spaceLg,
             0,
             tokens.spaceLg,
-            tokens.spaceXs,
+            tokens.spaceMd,
           ),
           padding: EdgeInsets.all(tokens.spaceMd),
           pulseColor: unread.contains(trip.id) ? tokens.accentA : null,
@@ -526,14 +531,22 @@ class _TravelScreenState extends State<TravelScreen> {
                       trip.name,
                       style: DesignTextStyle.body,
                       color: tokens.textHigh,
+                      linkify: false,
                     ),
                     SizedBox(height: tokens.spaceXs),
-                    Row(
+                    Wrap(
+                      spacing: tokens.spaceSm,
+                      runSpacing: tokens.spaceXs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         DesignBadge(label: 'Planung', color: tokens.accentA),
-                        SizedBox(width: tokens.spaceSm),
+                        if (trip.memberStatus == 'invited')
+                          DesignBadge(
+                            label: 'Eingeladen',
+                            color: tokens.warning,
+                          ),
                         DesignText(
-                          '$done von 3 Phasen abgeschlossen',
+                          statusText,
                           style: DesignTextStyle.label,
                           color: tokens.textLow,
                         ),

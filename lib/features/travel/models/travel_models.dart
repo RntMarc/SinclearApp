@@ -84,7 +84,7 @@ class TravelTrip {
     if (allDay) {
       final date = endDate ?? startDate;
       if (date == null) return DateTime.fromMillisecondsSinceEpoch(0);
-      return DateTime(date.year, date.month, date.day, 23, 59);
+      return DateTime(date.year, date.month, date.day, 23, 59, 59, 999);
     }
     return endAt ?? startInstant;
   }
@@ -201,7 +201,7 @@ class TravelEvent {
     if (allDay) {
       final date = endDate ?? startDate;
       if (date == null) return DateTime.fromMillisecondsSinceEpoch(0);
-      return DateTime(date.year, date.month, date.day, 23, 59);
+      return DateTime(date.year, date.month, date.day, 23, 59, 59, 999);
     }
     return endAt ?? startInstant;
   }
@@ -442,7 +442,7 @@ class TimelineEntry {
     if (allDay) {
       final date = endDate ?? startDate;
       if (date == null) return DateTime.fromMillisecondsSinceEpoch(0);
-      return DateTime(date.year, date.month, date.day, 23, 59);
+      return DateTime(date.year, date.month, date.day, 23, 59, 59, 999);
     }
     return endAt ?? startInstant;
   }

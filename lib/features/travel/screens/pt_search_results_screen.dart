@@ -1,22 +1,26 @@
 import 'dart:developer' as developer;
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../../design/widgets/composite/design_toast.dart';
-import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../core/di/app_scope.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_picker_field.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../models/pt_models.dart';
 import '../models/travel_models.dart';
 
+/// Ergebnisliste einer ÖPNV-Verbindungssuche inklusive Speichern und
+/// optionaler Zuordnung zu einer Reise.
 class PtSearchResultsScreen extends StatefulWidget {
   const PtSearchResultsScreen({
     required this.fromStation,
@@ -43,7 +47,6 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
   List<PtJourneySearchResult>? _results;
   bool _loading = true;
   String? _error;
-  bool _isSaving = false;
   bool _hasLoaded = false;
 
   @override
@@ -52,6 +55,14 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
     if (!_hasLoaded) {
       _hasLoaded = true;
       _search();
+    }
+  }
+
+  void _navigateBack([bool? result]) {
+    if (context.canPop()) {
+      context.pop(result);
+    } else {
+      context.go(result == true ? '/reisen' : '/reisen/pt/suche');
     }
   }
 
@@ -79,14 +90,16 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
       developer.log('PT search failed', error: e, stackTrace: st);
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = describeApiError(e);
         _loading = false;
       });
     }
   }
 
   Future<void> _showSaveSheet(PtJourneySearchResult result) async {
-    final travelService = AppScope.of(context).travel;
+    final scope = AppScope.of(context);
+    final travelService = scope.travel;
+    final timezone = scope.timeZones.effective;
 
     List<TravelTrip> trips = [];
     try {
@@ -97,12 +110,58 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
     if (!mounted) return;
 
     String? selectedTripId;
+    var saving = false;
 
     await showDesignSheet<void>(
       context: context,
       child: StatefulBuilder(
         builder: (sheetContext, setSheetState) {
           final tokens = DesignTheme.of(sheetContext);
+
+          Future<void> handleSave() async {
+            if (saving) return;
+            if (result.legs.isEmpty) {
+              showDesignToast(sheetContext, 'Keine Fahrtabschnitte vorhanden');
+              return;
+            }
+            setSheetState(() => saving = true);
+            try {
+              final service = AppScope.of(sheetContext).publicTransport;
+              final legMaps = result.legs.map((leg) {
+                final json = leg.toJson();
+                json['fromStationId'] ??= widget.fromStation.id;
+                json['fromStationName'] ??= widget.fromStation.name;
+                json['toStationId'] ??= widget.toStation.id;
+                json['toStationName'] ??= widget.toStation.name;
+                return json;
+              }).toList();
+              final request = PtSaveJourneyRequest(
+                tripId: selectedTripId,
+                fromStationId: widget.fromStation.id,
+                fromStationName: widget.fromStation.name,
+                toStationId: widget.toStation.id,
+                toStationName: widget.toStation.name,
+                departureTime: toApiDate(
+                  result.departureTime ?? widget.departure,
+                ),
+                arrivalTime: toApiDate(result.arrivalTime ?? widget.departure),
+                duration: result.duration,
+                transfers: result.transfers,
+                legs: legMaps,
+              );
+              await service.saveJourney(request);
+              if (!sheetContext.mounted) return;
+              Navigator.pop(sheetContext);
+              if (!mounted) return;
+              _navigateBack(true);
+            } catch (e, st) {
+              developer.log('Save journey failed', error: e, stackTrace: st);
+              if (!sheetContext.mounted) return;
+              showDesignToast(sheetContext, describeApiError(e));
+              setSheetState(() => saving = false);
+            }
+          }
+
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -112,8 +171,8 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
                 style: DesignTextStyle.subtitle,
                 color: tokens.textHigh,
               ),
-              SizedBox(height: tokens.spaceMd),
-              _buildResultSummary(result),
+              SizedBox(height: tokens.spaceLg),
+              _buildResultSummary(result, timezone, tokens),
               SizedBox(height: tokens.spaceLg),
               if (trips.isNotEmpty) ...[
                 DesignPickerField(
@@ -134,14 +193,11 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
                 SizedBox(height: tokens.spaceLg),
               ],
               DesignButton(
-                label: _isSaving ? 'Speichern...' : 'Speichern',
+                label: saving ? 'Speichern...' : 'Speichern',
                 icon: Icons.bookmark_rounded,
                 fullWidth: true,
-                loading: _isSaving,
-                onPressed: _isSaving
-                    ? null
-                    : () =>
-                          _saveFromSheet(sheetContext, result, selectedTripId),
+                loading: saving,
+                onPressed: saving ? null : handleSave,
               ),
             ],
           );
@@ -150,9 +206,13 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
     );
   }
 
-  Widget _buildResultSummary(PtJourneySearchResult result) {
-    final tokens = DesignTheme.of(context);
+  Widget _buildResultSummary(
+    PtJourneySearchResult result,
+    String timezone,
+    DesignTokens tokens,
+  ) {
     return DesignCard(
+      margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -160,17 +220,21 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
             '${widget.fromStation.name} \u2192 ${widget.toStation.name}',
             style: DesignTextStyle.body,
             color: tokens.textHigh,
+            linkify: false,
           ),
           SizedBox(height: tokens.spaceXs),
           if (result.departureTime != null && result.arrivalTime != null)
             DesignText(
-              '${formatDateTime(result.departureTime!)} \u2013 ${formatDateTime(result.arrivalTime!)}',
+              '${formatDateTimeInZone(result.departureTime!, timezone)} '
+              '\u2013 '
+              '${formatDateTimeInZone(result.arrivalTime!, timezone)}',
               style: DesignTextStyle.label,
               color: tokens.textLow,
             ),
           SizedBox(height: tokens.spaceXs),
           DesignText(
-            'Dauer: ${_formatDuration(result.duration)} \u2022 ${result.transfers} Umstieg${result.transfers == 1 ? '' : 'e'}',
+            'Dauer: ${formatPtDuration(result.duration)} \u2022 '
+            '${result.transfers} Umstieg${result.transfers == 1 ? '' : 'e'}',
             style: DesignTextStyle.label,
             color: tokens.textLow,
           ),
@@ -183,8 +247,10 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
                 Expanded(
                   child: DesignText(
                     leg.lineName != null
-                        ? '${leg.lineName}: ${leg.fromStationName ?? ""} \u2192 ${leg.toStationName ?? ""}'
-                        : '${leg.fromStationName ?? ""} \u2192 ${leg.toStationName ?? ""}',
+                        ? '${leg.lineName}: ${leg.fromStationName ?? ""} '
+                              '\u2192 ${leg.toStationName ?? ""}'
+                        : '${leg.fromStationName ?? ""} '
+                              '\u2192 ${leg.toStationName ?? ""}',
                     style: DesignTextStyle.label,
                     color: tokens.textLow,
                   ),
@@ -198,74 +264,24 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
     );
   }
 
-  Future<void> _saveFromSheet(
-    BuildContext sheetContext,
-    PtJourneySearchResult result,
-    String? tripId,
-  ) async {
-    setState(() => _isSaving = true);
-
-    if (result.legs.isEmpty) {
-      if (!sheetContext.mounted) return;
-      showDesignToast(sheetContext, 'Keine Fahrtabschnitte vorhanden');
-      setState(() => _isSaving = false);
-      return;
-    }
-
-    try {
-      final service = AppScope.of(sheetContext).publicTransport;
-      final legMaps = result.legs.map((leg) {
-        final json = leg.toJson();
-        json['fromStationId'] ??= widget.fromStation.id;
-        json['fromStationName'] ??= widget.fromStation.name;
-        json['toStationId'] ??= widget.toStation.id;
-        json['toStationName'] ??= widget.toStation.name;
-        return json;
-      }).toList();
-      final request = PtSaveJourneyRequest(
-        tripId: tripId,
-        fromStationId: widget.fromStation.id,
-        fromStationName: widget.fromStation.name,
-        toStationId: widget.toStation.id,
-        toStationName: widget.toStation.name,
-        departureTime: toApiDate(result.departureTime ?? widget.departure),
-        arrivalTime: toApiDate(result.arrivalTime ?? widget.departure),
-        duration: result.duration,
-        transfers: result.transfers,
-        legs: legMaps,
-      );
-      await service.saveJourney(request);
-      if (!sheetContext.mounted) return;
-      Navigator.pop(sheetContext);
-      if (!mounted) return;
-      Navigator.pop(context, true);
-    } catch (e, st) {
-      developer.log('Save journey failed', error: e, stackTrace: st);
-      if (!sheetContext.mounted) return;
-      showDesignToast(sheetContext, 'Fehler beim Speichern: $e');
-      setState(() => _isSaving = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
 
     return DesignSurface(
-      child: Material(
-        color: Colors.transparent,
-        child: Column(
-          children: [
-            DesignSubpageHeader(
-              title: 'Suchergebnisse',
-              leading: DesignIconButton(
-                icon: Icons.arrow_back_rounded,
-                onPressed: () => Navigator.pop(context),
-              ),
+      child: Column(
+        children: [
+          DesignSubpageHeader(
+            title: 'Suchergebnisse',
+            leading: DesignIconButton(
+              icon: Icons.arrow_back_rounded,
+              semanticLabel: 'Zurück',
+              tooltip: 'Zurück',
+              onPressed: _navigateBack,
             ),
-            Expanded(child: _buildBody(tokens)),
-          ],
-        ),
+          ),
+          Expanded(child: _buildBody(tokens)),
+        ],
       ),
     );
   }
@@ -277,21 +293,32 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
 
     if (_error != null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DesignText(
-              'Fehler bei der Suche',
-              style: DesignTextStyle.body,
-              color: tokens.textHigh,
-            ),
-            SizedBox(height: tokens.spaceMd),
-            DesignButton(
-              variant: DesignButtonVariant.outlined,
-              label: 'Erneut versuchen',
-              onPressed: _search,
-            ),
-          ],
+        child: Padding(
+          padding: EdgeInsets.all(tokens.spaceLg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DesignText(
+                'Fehler bei der Suche',
+                style: DesignTextStyle.body,
+                color: tokens.textHigh,
+                linkify: false,
+              ),
+              SizedBox(height: tokens.spaceXs),
+              DesignText(
+                _error!,
+                style: DesignTextStyle.label,
+                color: tokens.textLow,
+                textAlign: TextAlign.center,
+              ),
+              SizedBox(height: tokens.spaceMd),
+              DesignButton(
+                variant: DesignButtonVariant.outlined,
+                label: 'Erneut versuchen',
+                onPressed: _search,
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -302,49 +329,56 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
           'Keine Verbindungen gefunden',
           style: DesignTextStyle.body,
           color: tokens.textLow,
+          linkify: false,
         ),
       );
     }
 
-    return ListView.builder(
-      padding: EdgeInsets.fromLTRB(0, 0, 0, tokens.spaceXl),
-      itemCount: _results!.length,
-      itemBuilder: (context, index) {
-        final result = _results![index];
-        return Padding(
+    final timezone = AppScope.of(context).timeZones.effective;
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: ListView.separated(
           padding: EdgeInsets.fromLTRB(
             tokens.spaceLg,
-            0,
+            tokens.spaceSm,
             tokens.spaceLg,
-            tokens.spaceXs,
+            tokens.spaceXl,
           ),
-          child: _ResultCard(
-            result: result,
-            onTap: () => _showSaveSheet(result),
-          ),
-        );
-      },
+          itemCount: _results!.length,
+          separatorBuilder: (_, _) => SizedBox(height: tokens.spaceMd),
+          itemBuilder: (context, index) {
+            final result = _results![index];
+            return _ResultCard(
+              result: result,
+              timezone: timezone,
+              onTap: () => _showSaveSheet(result),
+            );
+          },
+        ),
+      ),
     );
-  }
-
-  String _formatDuration(int seconds) {
-    final h = seconds ~/ 3600;
-    final m = (seconds % 3600) ~/ 60;
-    if (h > 0) return '${h}h ${m}min';
-    return '${m}min';
   }
 }
 
 class _ResultCard extends StatelessWidget {
-  const _ResultCard({required this.result, required this.onTap});
+  const _ResultCard({
+    required this.result,
+    required this.timezone,
+    required this.onTap,
+  });
 
   final PtJourneySearchResult result;
+  final String timezone;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     return DesignCard(
+      margin: EdgeInsets.zero,
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,16 +394,20 @@ class _ResultCard extends StatelessWidget {
               if (result.departureTime != null && result.arrivalTime != null)
                 Expanded(
                   child: DesignText(
-                    '${formatTime(result.departureTime!)} \u2013 ${formatTime(result.arrivalTime!)}',
+                    '${formatTimeInZone(result.departureTime!, timezone)} '
+                    '\u2013 '
+                    '${formatTimeInZone(result.arrivalTime!, timezone)}',
                     style: DesignTextStyle.body,
                     color: tokens.textHigh,
+                    linkify: false,
                   ),
                 ),
             ],
           ),
           SizedBox(height: tokens.spaceXs),
           DesignText(
-            '${_formatDuration(result.duration)} \u2022 ${result.transfers} Umstieg${result.transfers == 1 ? '' : 'e'}',
+            '${formatPtDuration(result.duration)} \u2022 '
+            '${result.transfers} Umstieg${result.transfers == 1 ? '' : 'e'}',
             style: DesignTextStyle.label,
             color: tokens.textLow,
           ),
@@ -385,12 +423,5 @@ class _ResultCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  String _formatDuration(int seconds) {
-    final h = seconds ~/ 3600;
-    final m = (seconds % 3600) ~/ 60;
-    if (h > 0) return '${h}h ${m}min';
-    return '${m}min';
   }
 }

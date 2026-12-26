@@ -39,8 +39,8 @@ class PlanningPhase {
   /// werden.
   static String explanation(String topic) => switch (topic) {
     participants =>
-      'Hier klärst du, wer mitfährt und wann ihr reist. Jedes Mitglied '
-          'lädt andere ein und stimmt über Terminvorschläge mit '
+      'Hier klärst du, wer mitfährt und wann ihr reist. Die Leitung lädt '
+          'Teilnehmende ein, und alle stimmen über Terminvorschläge mit '
           'Ja/Vielleicht/Nein ab. Die Leitung legt am Ende einen Termin '
           'verbindlich fest.',
     travel =>

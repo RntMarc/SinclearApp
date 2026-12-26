@@ -1,17 +1,24 @@
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'dart:typed_data';
-import 'package:material_ui/material_ui.dart';
+
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_dialog.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
 import '../services/travel_service.dart';
+import '../travel_error_messages.dart';
 import 'qr_scanner_page.dart';
 
+/// Öffnet das Formular zum Hinzufügen eines persönlichen Tickets.
 Future<bool?> showTicketFormSheet({
   required BuildContext context,
   required TravelService service,
@@ -42,18 +49,29 @@ class _TicketFormSheetState extends State<_TicketFormSheet> {
   bool _saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    _titleController.addListener(_onTextChanged);
+    _qrController.addListener(_onTextChanged);
+  }
+
+  void _onTextChanged() => setState(() {});
+
+  @override
   void dispose() {
+    _titleController.removeListener(_onTextChanged);
+    _qrController.removeListener(_onTextChanged);
     _titleController.dispose();
     _qrController.dispose();
     super.dispose();
   }
 
   Future<void> _scanQr() async {
-    final result = await Navigator.push<String>(
+    final result = await Navigator.of(
       context,
-      MaterialPageRoute(builder: (_) => const QrScannerPage()),
-    );
-    if (result != null) {
+      rootNavigator: true,
+    ).push<String>(MaterialPageRoute(builder: (_) => const QrScannerPage()));
+    if (result != null && mounted) {
       setState(() => _qrController.text = result);
     }
   }
@@ -80,7 +98,7 @@ class _TicketFormSheetState extends State<_TicketFormSheet> {
         ),
       ],
     );
-    if (source == null) return;
+    if (source == null || !mounted) return;
 
     try {
       final picker = ImagePicker();
@@ -89,42 +107,48 @@ class _TicketFormSheetState extends State<_TicketFormSheet> {
       final bytes = await photo.readAsBytes();
       if (!mounted) return;
       setState(() => _imageBytes = bytes);
-    } catch (_) {
+    } catch (e, st) {
+      developer.log('Pick ticket image failed', error: e, stackTrace: st);
       if (!mounted) return;
-      await showDesignDialog<void>(
-        context: context,
-        title: 'Hinweis',
-        message: 'Kamera nicht verfügbar',
+      showDesignToast(
+        context,
+        source == ImageSource.camera
+            ? 'Kamera nicht verfügbar.'
+            : 'Bild konnte nicht geladen werden.',
       );
     }
   }
 
   bool get _hasContent =>
-      _titleController.text.isNotEmpty ||
-      _qrController.text.isNotEmpty ||
+      _titleController.text.trim().isNotEmpty ||
+      _qrController.text.trim().isNotEmpty ||
       _imageBytes != null;
 
   Future<void> _save() async {
-    if (!_hasContent) return;
+    if (!_hasContent || _saving) return;
     setState(() => _saving = true);
     try {
+      final title = _titleController.text.trim();
+      final qr = _qrController.text.trim();
       await widget.service.createUserTicket(
-        title: _titleController.text.isNotEmpty ? _titleController.text : null,
-        qrcode: _qrController.text.isNotEmpty ? _qrController.text : null,
+        title: title.isNotEmpty ? title : null,
+        qrcode: qr.isNotEmpty ? qr : null,
         image: _imageBytes != null ? base64Encode(_imageBytes!) : null,
         tripId: widget.tripId,
         eventId: widget.eventId,
       );
       if (!mounted) return;
       Navigator.pop(context, true);
-    } catch (e) {
+    } on ApiException catch (e) {
+      developer.log('Create ticket failed', error: e);
       if (!mounted) return;
       setState(() => _saving = false);
-      await showDesignDialog<void>(
-        context: context,
-        title: 'Fehler',
-        message: 'Fehler beim Speichern: $e',
-      );
+      showDesignToast(context, travelErrorMessage(e));
+    } catch (e, st) {
+      developer.log('Create ticket failed', error: e, stackTrace: st);
+      if (!mounted) return;
+      setState(() => _saving = false);
+      showDesignToast(context, describeApiError(e));
     }
   }
 
@@ -149,6 +173,7 @@ class _TicketFormSheetState extends State<_TicketFormSheet> {
               DesignIconButton(
                 icon: Icons.close_rounded,
                 semanticLabel: 'Schließen',
+                tooltip: 'Schließen',
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -176,6 +201,7 @@ class _TicketFormSheetState extends State<_TicketFormSheet> {
                 icon: Icons.qr_code_scanner_rounded,
                 tinted: true,
                 semanticLabel: 'QR-Code scannen',
+                tooltip: 'QR-Code scannen',
                 onPressed: _scanQr,
               ),
             ],
@@ -217,7 +243,7 @@ class _TicketFormSheetState extends State<_TicketFormSheet> {
                   label: 'Speichern',
                   icon: Icons.check_rounded,
                   loading: _saving,
-                  onPressed: _saving ? null : _save,
+                  onPressed: (_saving || !_hasContent) ? null : _save,
                 ),
               ),
             ],

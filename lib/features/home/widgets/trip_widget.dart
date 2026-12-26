@@ -6,7 +6,6 @@ import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
 import '../../travel/models/travel_models.dart';
-import '../../travel/screens/event_detail_screen.dart';
 import '../../travel/services/travel_service.dart';
 import '../dashboard_widget.dart';
 import '../dashboard_widget_spec.dart';
@@ -179,6 +178,7 @@ class TripWidgetSpec extends DashboardWidgetSpec {
                   color: tokens.textHigh,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  linkify: false,
                 ),
                 SizedBox(height: tokens.spaceXs),
                 DesignText(
@@ -202,12 +202,7 @@ class TripWidgetSpec extends DashboardWidgetSpec {
     if (trip.isTrip) {
       context.go('/reisen/${trip.id}');
     } else {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => TravelEventDetailScreen(id: trip.id),
-        ),
-      );
+      context.go('/reisen/einzelevent/${trip.id}');
     }
   }
 }

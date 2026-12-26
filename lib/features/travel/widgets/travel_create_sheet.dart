@@ -51,7 +51,7 @@ class _TravelCreateSheetState extends State<_TravelCreateSheet> {
           style: DesignTextStyle.subtitle,
           color: tokens.textHigh,
         ),
-        SizedBox(height: tokens.spaceMd),
+        SizedBox(height: tokens.spaceLg),
         _Option(
           icon: Icons.flight_takeoff_rounded,
           title: 'Neue Reise',
@@ -137,6 +137,7 @@ class _Option extends StatelessWidget {
         title: title,
         subtitle: subtitle,
         trailing: trailing,
+        padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
         onTap: onTap,
       ),
     );

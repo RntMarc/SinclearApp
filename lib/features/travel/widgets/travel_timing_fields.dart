@@ -43,11 +43,15 @@ class TravelTimingFields extends StatefulWidget {
   const TravelTimingFields({
     required this.initial,
     required this.onChanged,
+    this.errorText,
     super.key,
   });
 
   final TravelTimingInput initial;
   final ValueChanged<TravelTimingInput> onChanged;
+
+  /// Optionaler Inline-Fehlertext (z. B. wenn Beginn oder Ende fehlt).
+  final String? errorText;
 
   @override
   State<TravelTimingFields> createState() => _TravelTimingFieldsState();
@@ -64,7 +68,26 @@ class _TravelTimingFieldsState extends State<TravelTimingFields> {
   @override
   void initState() {
     super.initState();
-    final i = widget.initial;
+    _syncFrom(widget.initial);
+  }
+
+  @override
+  void didUpdateWidget(TravelTimingFields oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_differs(oldWidget.initial, widget.initial)) {
+      _syncFrom(widget.initial);
+    }
+  }
+
+  bool _differs(TravelTimingInput a, TravelTimingInput b) =>
+      a.allDay != b.allDay ||
+      a.timezone != b.timezone ||
+      a.startDate != b.startDate ||
+      a.endDate != b.endDate ||
+      a.startAt != b.startAt ||
+      a.endAt != b.endAt;
+
+  void _syncFrom(TravelTimingInput i) {
     _allDay = i.allDay;
     _timezone = i.timezone;
     _startDate = i.startDate;
@@ -137,14 +160,15 @@ class _TravelTimingFieldsState extends State<TravelTimingFields> {
       children: [
         _label(tokens, 'Zeitraum'),
         SizedBox(height: tokens.spaceSm),
-        Row(
+        Wrap(
+          spacing: tokens.spaceSm,
+          runSpacing: tokens.spaceXs,
           children: [
             DesignChip(
               label: 'Ganztägig',
               selected: _allDay,
               onTap: () => _setAllDay(true),
             ),
-            SizedBox(width: tokens.spaceSm),
             DesignChip(
               label: 'Mit Uhrzeit',
               selected: !_allDay,
@@ -163,21 +187,20 @@ class _TravelTimingFieldsState extends State<TravelTimingFields> {
           },
         ),
         SizedBox(height: tokens.spaceMd),
-        _label(tokens, 'Beginn'),
-        SizedBox(height: tokens.spaceSm),
         DesignDateTimeField(
+          label: 'Beginn',
           hint: 'Beginn',
           showTime: !_allDay,
           value: _allDay ? _startDate : _startAt,
           onChanged: _onStartChanged,
         ),
         SizedBox(height: tokens.spaceMd),
-        _label(tokens, 'Ende'),
-        SizedBox(height: tokens.spaceSm),
         DesignDateTimeField(
+          label: 'Ende',
           hint: 'Ende',
           showTime: !_allDay,
           value: _allDay ? _endDate : _endAt,
+          errorText: widget.errorText,
           onChanged: _onEndChanged,
         ),
       ],

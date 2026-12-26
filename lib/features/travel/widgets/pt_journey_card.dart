@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/di/app_scope.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../models/pt_models.dart';
 
+/// Kompakte Übersichtskarte für eine gespeicherte ÖPNV-Verbindung.
 class PtJourneyCard extends StatelessWidget {
   const PtJourneyCard({required this.journey, this.onTap, super.key});
 
@@ -15,13 +17,21 @@ class PtJourneyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final mode = journey.legs.isNotEmpty ? journey.legs.first.mode : 'RAIL';
+    final tzName = AppScope.maybeOf(context)?.timeZones.effective;
+    final departureLabel = tzName != null
+        ? formatDateTimeInZone(journey.departureTime, tzName)
+        : formatDateTime(journey.departureTime);
+    final transfersLabel = journey.transfers > 0
+        ? ' \u2022 ${journey.transfers} Umstieg'
+              '${journey.transfers == 1 ? '' : 'e'}'
+        : '';
 
     return DesignCard(
       margin: EdgeInsets.fromLTRB(
         tokens.spaceLg,
         0,
         tokens.spaceLg,
-        tokens.spaceXs,
+        tokens.spaceMd,
       ),
       padding: EdgeInsets.all(tokens.spaceMd),
       onTap: onTap,
@@ -45,10 +55,12 @@ class PtJourneyCard extends StatelessWidget {
                   '${journey.fromStationName} \u2192 ${journey.toStationName}',
                   style: DesignTextStyle.body,
                   color: tokens.textHigh,
+                  linkify: false,
                 ),
                 SizedBox(height: tokens.spaceXs),
                 DesignText(
-                  '${formatDateTime(journey.departureTime)} \u2022 ${_formatDuration(journey.duration)}${journey.transfers > 0 ? ' \u2022 ${journey.transfers} Umstieg${journey.transfers == 1 ? '' : 'e'}' : ''}',
+                  '$departureLabel \u2022 '
+                  '${formatPtDuration(journey.duration)}$transfersLabel',
                   style: DesignTextStyle.label,
                   color: tokens.textLow,
                 ),
@@ -62,12 +74,5 @@ class PtJourneyCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  String _formatDuration(int seconds) {
-    final h = seconds ~/ 3600;
-    final m = (seconds % 3600) ~/ 60;
-    if (h > 0) return '${h}h ${m}min';
-    return '${m}min';
   }
 }

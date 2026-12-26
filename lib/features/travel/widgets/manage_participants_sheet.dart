@@ -1,19 +1,21 @@
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
-import '../../../design/widgets/composite/design_toast.dart';
-import '../../../design/widgets/primitives/design_spinner.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_dialog.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/design_text_field.dart';
 import '../models/travel_models.dart';
 import '../travel_error_messages.dart';
 import 'accommodation_picker_sheet.dart';
@@ -107,6 +109,7 @@ class _ManageParticipantsSheet extends StatefulWidget {
 class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
   List<TravelParticipantEntry> _entries = [];
   bool _loading = true;
+  bool _loadingCandidates = false;
   String? _error;
 
   @override
@@ -150,20 +153,35 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
   }
 
   Future<void> _add() async {
+    if (_loadingCandidates) return;
+    setState(() => _loadingCandidates = true);
     List<TravelParticipantEntry> candidates;
-    if (widget.loadCandidates != null) {
-      candidates = await widget.loadCandidates!();
-    } else {
-      final users = await AppScope.of(context).user.listAll();
-      candidates = users
-          .map(
-            (u) => TravelParticipantEntry(
-              id: u.id,
-              displayName: u.displayName,
-              image: u.image,
-            ),
-          )
-          .toList();
+    try {
+      if (widget.loadCandidates != null) {
+        candidates = await widget.loadCandidates!();
+      } else {
+        final users = await AppScope.of(context).user.listAll();
+        candidates = users
+            .map(
+              (u) => TravelParticipantEntry(
+                id: u.id,
+                displayName: u.displayName,
+                image: u.image,
+              ),
+            )
+            .toList();
+      }
+    } on ApiException catch (e) {
+      if (mounted) showDesignToast(context, travelErrorMessage(e));
+      return;
+    } catch (e, st) {
+      developer.log('Failed to load candidates', error: e, stackTrace: st);
+      if (mounted) {
+        showDesignToast(context, 'Nutzer konnten nicht geladen werden.');
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _loadingCandidates = false);
     }
     if (!mounted) return;
 
@@ -221,19 +239,22 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
     final self = entry.id == AppScope.of(context).auth.userId;
     final canAssignAccommodation = widget.assignAccommodation != null;
     final canSetRole = widget.setRole != null;
-    showDesignSheet(
+    final tilePadding = EdgeInsets.symmetric(vertical: tokens.spaceSm);
+    showDesignSheet<void>(
       context: context,
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DesignText(
             entry.displayName,
             style: DesignTextStyle.subtitle,
             color: tokens.textHigh,
           ),
-          SizedBox(height: tokens.spaceMd),
+          SizedBox(height: tokens.spaceLg),
           if (canAssignAccommodation)
             DesignListTile(
+              padding: tilePadding,
               leading: Icon(
                 Icons.hotel_rounded,
                 color: tokens.primary,
@@ -247,6 +268,7 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
             ),
           if (!self && !entry.isLeader && canSetRole)
             DesignListTile(
+              padding: tilePadding,
               leading: Icon(
                 Icons.workspace_premium_rounded,
                 color: tokens.primary,
@@ -260,6 +282,7 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
             ),
           if (!self && entry.isLeader && canSetRole)
             DesignListTile(
+              padding: tilePadding,
               leading: Icon(
                 Icons.workspace_premium_outlined,
                 color: tokens.textLow,
@@ -273,6 +296,7 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
             ),
           if (!self)
             DesignListTile(
+              padding: tilePadding,
               leading: Icon(
                 Icons.person_remove_rounded,
                 color: tokens.danger,
@@ -286,6 +310,7 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
             ),
           if (self)
             DesignListTile(
+              padding: tilePadding,
               title: 'Das bist du',
               leading: Icon(
                 Icons.person_rounded,
@@ -300,38 +325,12 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
   }
 
   Future<void> _confirmRemove(TravelParticipantEntry entry) async {
-    final tokens = DesignTheme.of(context);
-    final confirmed = await showDesignSheet<bool>(
+    final confirmed = await showDesignDialog<bool>(
       context: context,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DesignText(
-            '${entry.displayName} entfernen?',
-            style: DesignTextStyle.subtitle,
-            color: tokens.textHigh,
-          ),
-          SizedBox(height: tokens.spaceMd),
-          Row(
-            children: [
-              Expanded(
-                child: DesignButton(
-                  label: 'Abbrechen',
-                  variant: DesignButtonVariant.outlined,
-                  onPressed: () => Navigator.pop(context, false),
-                ),
-              ),
-              SizedBox(width: tokens.spaceMd),
-              Expanded(
-                child: DesignButton(
-                  label: 'Entfernen',
-                  onPressed: () => Navigator.pop(context, true),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      title: '${entry.displayName} entfernen?',
+      message: 'Die Person wird aus der Teilnehmerliste entfernt.',
+      cancelLabel: 'Abbrechen',
+      confirmLabel: 'Entfernen',
     );
     if (confirmed == true) await _run(() => widget.remove(entry.id));
   }
@@ -348,22 +347,28 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
           style: DesignTextStyle.subtitle,
           color: tokens.textHigh,
         ),
-        SizedBox(height: tokens.spaceMd),
+        SizedBox(height: tokens.spaceLg),
         if (_loading)
           Center(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: EdgeInsets.all(tokens.spaceLg),
               child: DesignSpinner(color: tokens.primary),
             ),
           )
         else if (_error != null)
-          DesignText(_error!, style: DesignTextStyle.body, color: tokens.danger)
+          DesignText(
+            _error!,
+            style: DesignTextStyle.body,
+            color: tokens.danger,
+            linkify: false,
+          )
         else ...[
           if (_entries.isEmpty)
             DesignText(
               'Noch keine Teilnehmer.',
               style: DesignTextStyle.body,
               color: tokens.textLow,
+              linkify: false,
             )
           else
             ConstrainedBox(
@@ -383,6 +388,8 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
                     subtitle: entry.isLeader ? widget.roleLabel : null,
                     trailing: DesignIconButton(
                       icon: Icons.more_vert_rounded,
+                      semanticLabel: 'Aktionen für ${entry.displayName}',
+                      tooltip: 'Aktionen',
                       onPressed: () => _openActions(entry),
                     ),
                     padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
@@ -390,13 +397,14 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
                 },
               ),
             ),
-          SizedBox(height: tokens.spaceMd),
+          SizedBox(height: tokens.spaceLg),
           DesignButton(
             label: 'Teilnehmer hinzufügen',
             variant: DesignButtonVariant.outlined,
             icon: Icons.person_add_rounded,
             fullWidth: true,
-            onPressed: _add,
+            loading: _loadingCandidates,
+            onPressed: _loadingCandidates ? null : _add,
           ),
         ],
       ],
@@ -404,57 +412,94 @@ class _ManageParticipantsSheetState extends State<_ManageParticipantsSheet> {
   }
 }
 
-/// Einfache Einzelauswahl-Liste zum Hinzufügen eines Nutzers.
-class _CandidatePicker extends StatelessWidget {
+/// Durchsuchbare Einzelauswahl-Liste zum Hinzufügen eines Nutzers.
+class _CandidatePicker extends StatefulWidget {
   final List<TravelParticipantEntry> candidates;
 
   const _CandidatePicker({required this.candidates});
 
   @override
+  State<_CandidatePicker> createState() => _CandidatePickerState();
+}
+
+class _CandidatePickerState extends State<_CandidatePicker> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  List<TravelParticipantEntry> get _visible {
+    final query = _search.text.trim().toLowerCase();
+    if (query.isEmpty) return widget.candidates;
+    return widget.candidates
+        .where((c) => c.displayName.toLowerCase().contains(query))
+        .toList();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DesignText(
-          'Nutzer hinzufügen',
-          style: DesignTextStyle.subtitle,
-          color: tokens.textHigh,
-        ),
-        SizedBox(height: tokens.spaceMd),
-        if (candidates.isEmpty)
+    final visible = _visible;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           DesignText(
-            'Keine Nutzer verfügbar.',
-            style: DesignTextStyle.body,
-            color: tokens.textLow,
-          )
-        else
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 320),
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: candidates.length,
-              itemBuilder: (context, index) {
-                final candidate = candidates[index];
-                return DesignListTile(
-                  leading: DesignAvatar(
-                    imageUrl: candidate.image,
-                    name: candidate.displayName,
-                    size: 32,
-                  ),
-                  title: candidate.displayName,
-                  trailing: DesignBadge(
-                    label: 'Hinzufügen',
-                    color: tokens.primary,
-                  ),
-                  padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
-                  onTap: () => Navigator.pop(context, candidate.id),
-                );
-              },
-            ),
+            'Nutzer hinzufügen',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
           ),
-      ],
+          SizedBox(height: tokens.spaceLg),
+          if (widget.candidates.isNotEmpty) ...[
+            DesignTextField(
+              hint: 'Person suchen',
+              controller: _search,
+              prefixIcon: Icons.search_rounded,
+              onChanged: (_) => setState(() {}),
+            ),
+            SizedBox(height: tokens.spaceMd),
+          ],
+          if (visible.isEmpty)
+            DesignText(
+              widget.candidates.isEmpty
+                  ? 'Keine Nutzer verfügbar.'
+                  : 'Keine passenden Nutzer gefunden.',
+              style: DesignTextStyle.body,
+              color: tokens.textLow,
+              linkify: false,
+            )
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 320),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: visible.length,
+                itemBuilder: (context, index) {
+                  final candidate = visible[index];
+                  return DesignListTile(
+                    leading: DesignAvatar(
+                      imageUrl: candidate.image,
+                      name: candidate.displayName,
+                      size: 32,
+                    ),
+                    title: candidate.displayName,
+                    trailing: DesignBadge(
+                      label: 'Hinzufügen',
+                      color: tokens.primary,
+                    ),
+                    padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+                    onTap: () => Navigator.pop(context, candidate.id),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

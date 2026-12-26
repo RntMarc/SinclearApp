@@ -1,27 +1,33 @@
 import 'dart:async';
-import '../../../design/widgets/composite/design_refresh_indicator.dart';
-import '../../../design/widgets/composite/design_toast.dart';
-import '../../../design/widgets/primitives/design_spinner.dart';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_dialog.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_plan_phase_progress.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
+import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_fab.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_progress_bar.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
+import '../../moderation/models/moderation_models.dart';
+import '../../moderation/widgets/moderation_request_sheet.dart';
 import '../models/travel_planning_models.dart';
 import '../services/travel_planning_service.dart';
 import '../travel_planning_error_messages.dart';
@@ -77,6 +83,13 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
         _loading = false;
       });
       unawaited(_markRead());
+    } on ApiException catch (e) {
+      _log.warning('Failed to load planning detail', e);
+      if (!mounted) return;
+      setState(() {
+        _error = planningErrorMessage(e);
+        _loading = false;
+      });
     } catch (e, st) {
       _log.severe('Failed to load planning detail', e, st);
       if (!mounted) return;
@@ -132,6 +145,14 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
     }
   }
 
+  void _navigateBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/reisen');
+    }
+  }
+
   // ──────────────────────────── Aktionen ────────────────────────────
 
   Future<void> _respond(String response) =>
@@ -151,19 +172,22 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
 
   void _manageMember(PlanMember member) {
     final tokens = DesignTheme.of(context);
-    showDesignSheet(
+    final tilePadding = EdgeInsets.symmetric(vertical: tokens.spaceSm);
+    showDesignSheet<void>(
       context: context,
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DesignText(
             member.displayName ?? 'Mitglied',
             style: DesignTextStyle.subtitle,
             color: tokens.textHigh,
           ),
-          SizedBox(height: tokens.spaceMd),
-          if (member.status != 'accepted' && !member.isInactive)
+          SizedBox(height: tokens.spaceLg),
+          if (member.status != 'accepted')
             DesignListTile(
+              padding: tilePadding,
               leading: Icon(
                 Icons.check_rounded,
                 color: tokens.primary,
@@ -183,6 +207,7 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
             ),
           if (!member.isInactive)
             DesignListTile(
+              padding: tilePadding,
               leading: Icon(
                 Icons.pause_circle_outline_rounded,
                 color: tokens.warning,
@@ -201,6 +226,7 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
               },
             ),
           DesignListTile(
+            padding: tilePadding,
             leading: Icon(
               Icons.person_remove_rounded,
               color: tokens.danger,
@@ -222,7 +248,8 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
     if (uid == null) return;
     final confirmed = await _confirm(
       'Teilnahme zurückziehen?',
-      'Du verlierst den Zugriff auf Planung und Chat. Deine Beiträge bleiben erhalten.',
+      'Du verlierst den Zugriff auf Planung und Chat. Deine Beiträge bleiben '
+          'erhalten.',
       'Zurückziehen',
     );
     if (confirmed != true || !mounted) return;
@@ -230,6 +257,18 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
       await _service.removeMember(widget.id, uid);
       if (mounted) context.go('/reisen');
     });
+  }
+
+  Future<void> _report() async {
+    final detail = _detail;
+    if (detail == null) return;
+    await showModerationRequestSheet(
+      context,
+      objectType: ModerationObjectType.travelTrip,
+      objectId: detail.id,
+      objectName: detail.name,
+      isOwn: detail.canManage,
+    );
   }
 
   Future<void> _createDate() async {
@@ -291,17 +330,18 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
 
   Future<void> _editTransport(String direction) async {
     final uid = _currentUserId;
-    PlanTransport? existing;
+    PlanTransport? outbound;
+    PlanTransport? ret;
     for (final t in _detail?.transport ?? const <PlanTransport>[]) {
-      if (t.userId == uid && t.direction == direction) {
-        existing = t;
-        break;
-      }
+      if (t.userId != uid) continue;
+      if (t.direction == 'outbound') outbound = t;
+      if (t.direction == 'return') ret = t;
     }
     final draft = await showPlanningTransportSheet(
       context: context,
       initialDirection: direction,
-      initial: existing,
+      outboundInitial: outbound,
+      returnInitial: ret,
     );
     if (draft == null || !mounted) return;
     await _run(() => _saveTransport(draft));
@@ -520,6 +560,7 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
             'Status dieser Phase festlegen.',
             style: DesignTextStyle.body,
             color: tokens.textLow,
+            linkify: false,
           ),
           SizedBox(height: tokens.spaceLg),
           Wrap(
@@ -553,7 +594,7 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
             style: DesignTextStyle.subtitle,
             color: tokens.textHigh,
           ),
-          SizedBox(height: tokens.spaceMd),
+          SizedBox(height: tokens.spaceLg),
           DesignText(
             PlanningPhase.explanation(topic),
             style: DesignTextStyle.body,
@@ -565,40 +606,12 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
   }
 
   Future<bool?> _confirm(String title, String body, String action) {
-    final tokens = DesignTheme.of(context);
-    return showDesignSheet<bool>(
+    return showDesignDialog<bool>(
       context: context,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DesignText(
-            title,
-            style: DesignTextStyle.subtitle,
-            color: tokens.textHigh,
-          ),
-          SizedBox(height: tokens.spaceSm),
-          DesignText(body, style: DesignTextStyle.body, color: tokens.textLow),
-          SizedBox(height: tokens.spaceMd),
-          Row(
-            children: [
-              Expanded(
-                child: DesignButton(
-                  label: 'Abbrechen',
-                  variant: DesignButtonVariant.outlined,
-                  onPressed: () => Navigator.pop(context, false),
-                ),
-              ),
-              SizedBox(width: tokens.spaceMd),
-              Expanded(
-                child: DesignButton(
-                  label: action,
-                  onPressed: () => Navigator.pop(context, true),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      title: title,
+      message: body,
+      cancelLabel: 'Abbrechen',
+      confirmLabel: action,
     );
   }
 
@@ -606,18 +619,20 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
     final detail = _detail;
     if (detail == null) return;
     final tokens = DesignTheme.of(context);
-    showDesignSheet(
+    showDesignSheet<void>(
       context: context,
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DesignText(
             detail.name,
             style: DesignTextStyle.subtitle,
             color: tokens.textHigh,
           ),
-          SizedBox(height: tokens.spaceMd),
+          SizedBox(height: tokens.spaceLg),
           DesignListTile(
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
             leading: Icon(Icons.logout_rounded, color: tokens.danger, size: 20),
             title: 'Teilnahme zurückziehen',
             onTap: () {
@@ -644,22 +659,41 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
               DesignSubpageHeader(
                 leading: DesignIconButton(
                   icon: Icons.arrow_back_rounded,
-                  onPressed: () => context.pop(),
+                  semanticLabel: 'Zurück',
+                  tooltip: 'Zurück',
+                  onPressed: _navigateBack,
                 ),
                 title: _detail?.name ?? 'Planung',
                 actions: [
                   if (_detail != null && _detail!.canManage)
                     DesignIconButton(
                       icon: Icons.edit_rounded,
+                      semanticLabel: 'Planung bearbeiten',
+                      tooltip: 'Planung bearbeiten',
                       onPressed: _editTrip,
                     )
                   else if (_detail != null)
                     DesignIconButton(
                       icon: Icons.more_vert_rounded,
+                      semanticLabel: 'Weitere Optionen',
+                      tooltip: 'Weitere Optionen',
                       onPressed: _openMenu,
+                    ),
+                  if (_detail != null)
+                    DesignIconButton(
+                      icon: Icons.flag_rounded,
+                      semanticLabel: 'Planung melden',
+                      tooltip: 'Planung melden',
+                      onPressed: _report,
                     ),
                 ],
               ),
+              if (_busy)
+                const DesignProgressBar(
+                  value: null,
+                  height: 3,
+                  semanticLabel: 'Änderung wird gespeichert',
+                ),
               Expanded(child: _buildBody()),
             ],
           ),
@@ -670,6 +704,7 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
               child: DesignFab(
                 icon: Icons.forum_rounded,
                 tooltip: 'Reisechat öffnen',
+                semanticLabel: 'Reisechat öffnen',
                 onPressed: () => context.push('/chat/$conversationId'),
               ),
             ),
@@ -684,22 +719,30 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
       return Center(child: DesignSpinner(color: tokens.primary));
     }
     if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DesignText(
-              _error!,
-              style: DesignTextStyle.body,
-              color: tokens.textHigh,
+      return DesignRefreshIndicator(
+        onRefresh: _load,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.all(tokens.spaceXl),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DesignText(
+                  _error!,
+                  style: DesignTextStyle.body,
+                  color: tokens.textHigh,
+                  linkify: false,
+                ),
+                SizedBox(height: tokens.spaceMd),
+                DesignButton(
+                  variant: DesignButtonVariant.outlined,
+                  label: 'Erneut versuchen',
+                  onPressed: _load,
+                ),
+              ],
             ),
-            SizedBox(height: tokens.spaceMd),
-            DesignButton(
-              variant: DesignButtonVariant.outlined,
-              label: 'Erneut versuchen',
-              onPressed: _load,
-            ),
-          ],
+          ),
         ),
       );
     }
@@ -710,103 +753,197 @@ class _PlanningDetailScreenState extends State<PlanningDetailScreen> {
           'Planung nicht gefunden',
           style: DesignTextStyle.body,
           color: tokens.textLow,
+          linkify: false,
         ),
       );
     }
 
+    final hasIntro =
+        (detail.description != null && detail.description!.isNotEmpty) ||
+        detail.hasDate;
+
     return DesignRefreshIndicator(
       onRefresh: _reload,
-      child: ListView(
+      child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          if (detail.memberStatus == 'invited')
-            Padding(
-              padding: EdgeInsets.only(bottom: tokens.spaceMd),
-              child: PlanningInviteBanner(
-                busy: _busy,
-                onAccept: () => _respond('accepted'),
-                onDecline: () => _respond('declined'),
-              ),
-            ),
-          if (detail.canManage)
-            Padding(
-              padding: EdgeInsets.only(bottom: tokens.spaceMd),
-              child: DesignPlanPhaseProgress(
-                phases: planningPhases(
-                  detail,
-                  onPhaseTap: detail.state == 'planning' ? _editPhase : null,
-                ),
-              ),
-            ),
-          PlanningPhaseSection(
-            label: PlanningPhase.label(PlanningPhase.participants),
-            status: detail.topicStatusFor(PlanningPhase.participants),
-            onHelp: () => _showPhaseHelp(PlanningPhase.participants),
+        padding: EdgeInsets.only(
+          top: tokens.spaceSm,
+          bottom: detail.conversationId != null
+              ? tokens.spaceXxl * 3
+              : tokens.spaceXl,
+        ),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (detail.memberStatus == 'invited')
+                  Padding(
+                    padding: EdgeInsets.only(bottom: tokens.spaceMd),
+                    child: PlanningInviteBanner(
+                      busy: _busy,
+                      onAccept: () => _respond('accepted'),
+                      onDecline: () => _respond('declined'),
+                    ),
+                  ),
+                if (hasIntro)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: tokens.spaceMd),
+                    child: _PlanningIntroCard(detail: detail),
+                  ),
                 Padding(
                   padding: EdgeInsets.only(bottom: tokens.spaceMd),
-                  child: PlanningMembersSection(
+                  child: DesignPlanPhaseProgress(
+                    phases: planningPhases(
+                      detail,
+                      onPhaseTap: detail.canManage && detail.state == 'planning'
+                          ? _editPhase
+                          : null,
+                    ),
+                  ),
+                ),
+                PlanningPhaseSection(
+                  label: PlanningPhase.label(PlanningPhase.participants),
+                  status: detail.topicStatusFor(PlanningPhase.participants),
+                  onHelp: () => _showPhaseHelp(PlanningPhase.participants),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.only(bottom: tokens.spaceMd),
+                        child: PlanningMembersSection(
+                          members: detail.members,
+                          canManage: detail.canManage,
+                          onInvite: _invite,
+                          onManageMember: _manageMember,
+                        ),
+                      ),
+                      PlanningDateOptionsSection(
+                        options: detail.dateOptions,
+                        members: detail.members,
+                        canManage: detail.canManage,
+                        currentUserId: _currentUserId,
+                        onRespond: _respondDate,
+                        onCreate: _createDate,
+                        onEdit: _editDate,
+                        onDelete: _deleteDate,
+                        onFinalize: _finalizeDate,
+                      ),
+                    ],
+                  ),
+                ),
+                PlanningPhaseSection(
+                  label: PlanningPhase.label(PlanningPhase.travel),
+                  status: detail.topicStatusFor(PlanningPhase.travel),
+                  onHelp: () => _showPhaseHelp(PlanningPhase.travel),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.only(bottom: tokens.spaceMd),
+                        child: PlanningTransportSection(
+                          transports: detail.transport,
+                          onEdit: _editTransport,
+                        ),
+                      ),
+                      PlanningAccommodationSection(
+                        options: detail.accommodationOptions,
+                        canManage: detail.canManage,
+                        currentUserId: _currentUserId,
+                        onCreate: _createAccommodation,
+                        onEdit: _editAccommodation,
+                        onDelete: _deleteAccommodation,
+                        onSelect: _selectAccommodation,
+                      ),
+                    ],
+                  ),
+                ),
+                PlanningPhaseSection(
+                  label: PlanningPhase.label(PlanningPhase.program),
+                  status: detail.topicStatusFor(PlanningPhase.program),
+                  onHelp: () => _showPhaseHelp(PlanningPhase.program),
+                  child: PlanningEventsSection(
+                    suggestions: detail.eventSuggestions,
                     members: detail.members,
                     canManage: detail.canManage,
-                    onInvite: _invite,
-                    onManageMember: _manageMember,
+                    currentUserId: _currentUserId,
+                    onCreate: _createEvent,
+                    onEdit: _editEvent,
+                    onDelete: _deleteEvent,
+                    onConfirm: _confirmEvent,
+                    onInterest: _setEventInterest,
                   ),
-                ),
-                PlanningDateOptionsSection(
-                  options: detail.dateOptions,
-                  canManage: detail.canManage,
-                  currentUserId: _currentUserId,
-                  onRespond: _respondDate,
-                  onCreate: _createDate,
-                  onEdit: _editDate,
-                  onDelete: _deleteDate,
-                  onFinalize: _finalizeDate,
                 ),
               ],
             ),
           ),
-          PlanningPhaseSection(
-            label: PlanningPhase.label(PlanningPhase.travel),
-            status: detail.topicStatusFor(PlanningPhase.travel),
-            onHelp: () => _showPhaseHelp(PlanningPhase.travel),
-            child: Column(
+        ),
+      ),
+    );
+  }
+}
+
+class _PlanningIntroCard extends StatelessWidget {
+  const _PlanningIntroCard({required this.detail});
+
+  final PlanningTripDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final hasDescription =
+        detail.description != null && detail.description!.isNotEmpty;
+    final dateText = detail.allDay
+        ? formatDayRange(detail.startDate, detail.endDate)
+        : formatInstantRangeInZone(
+            detail.startAt,
+            detail.endAt,
+            detail.timezone,
+          );
+
+    return DesignCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hasDescription)
+            DesignText(
+              detail.description!,
+              style: DesignTextStyle.body,
+              color: tokens.textHigh,
+            ),
+          if (hasDescription && detail.hasDate)
+            SizedBox(height: tokens.spaceMd),
+          if (detail.hasDate) ...[
+            Row(
               children: [
-                Padding(
-                  padding: EdgeInsets.only(bottom: tokens.spaceMd),
-                  child: PlanningTransportSection(
-                    transports: detail.transport,
-                    onEdit: _editTransport,
+                Icon(Icons.schedule_rounded, size: 16, color: tokens.primary),
+                SizedBox(width: tokens.spaceXs),
+                Expanded(
+                  child: DesignText(
+                    dateText,
+                    style: DesignTextStyle.label,
+                    color: tokens.textHigh,
                   ),
-                ),
-                PlanningAccommodationSection(
-                  options: detail.accommodationOptions,
-                  canManage: detail.canManage,
-                  currentUserId: _currentUserId,
-                  onCreate: _createAccommodation,
-                  onEdit: _editAccommodation,
-                  onDelete: _deleteAccommodation,
-                  onSelect: _selectAccommodation,
                 ),
               ],
             ),
-          ),
-          PlanningPhaseSection(
-            label: PlanningPhase.label(PlanningPhase.program),
-            status: detail.topicStatusFor(PlanningPhase.program),
-            onHelp: () => _showPhaseHelp(PlanningPhase.program),
-            child: PlanningEventsSection(
-              suggestions: detail.eventSuggestions,
-              canManage: detail.canManage,
-              currentUserId: _currentUserId,
-              onCreate: _createEvent,
-              onEdit: _editEvent,
-              onDelete: _deleteEvent,
-              onConfirm: _confirmEvent,
-              onInterest: _setEventInterest,
-            ),
-          ),
-          SizedBox(height: tokens.spaceXxl + 80),
+            if (!detail.allDay) ...[
+              SizedBox(height: tokens.spaceXs),
+              Row(
+                children: [
+                  Icon(Icons.public_rounded, size: 16, color: tokens.textLow),
+                  SizedBox(width: tokens.spaceXs),
+                  Expanded(
+                    child: DesignText(
+                      detail.timezone,
+                      style: DesignTextStyle.label,
+                      color: tokens.textLow,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ],
       ),
     );
@@ -834,7 +971,7 @@ class _PlanningEditDraft {
 /// Der Phasenstatus wird nicht mehr hier, sondern direkt über die
 /// antippbaren Phasen in der Fortschrittsanzeige geändert. „Reise
 /// aktivieren" ist erst freigeschaltet, wenn alle Phasen abgeschlossen oder
-/// übersprungen sind.
+/// übersprungen sind und ein Name angegeben ist.
 class _PlanningEditSheet extends StatefulWidget {
   const _PlanningEditSheet({required this.detail, required this.onActivate});
 
@@ -880,67 +1017,73 @@ class _PlanningEditSheetState extends State<_PlanningEditSheet> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final canActivate = widget.detail.allPhasesResolved;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DesignText(
-          'Planung bearbeiten',
-          style: DesignTextStyle.subtitle,
-          color: tokens.textHigh,
-        ),
-        SizedBox(height: tokens.spaceXs),
-        DesignText(
-          'Details der Reise',
-          style: DesignTextStyle.body,
-          color: tokens.textLow,
-        ),
-        SizedBox(height: tokens.spaceLg),
-        DesignTextField(
-          hint: 'Name',
-          controller: _name,
-          onChanged: (_) => setState(() {}),
-        ),
-        SizedBox(height: tokens.spaceMd),
-        DesignTextField(
-          hint: 'Beschreibung (optional)',
-          controller: _description,
-          maxLines: 3,
-        ),
-        SizedBox(height: tokens.spaceXl),
-        DesignButton(
-          label: 'Speichern',
-          fullWidth: true,
-          onPressed: _name.text.trim().isEmpty
-              ? null
-              : () => Navigator.pop(context, _draft()),
-        ),
-        if (_showPlanning) ...[
-          SizedBox(height: tokens.spaceXl),
-          const DesignDivider(),
-          SizedBox(height: tokens.spaceLg),
-          DesignButton(
-            label: 'Reise aktivieren',
-            fullWidth: true,
-            onPressed: canActivate
-                ? () {
-                    final draft = _draft();
-                    Navigator.pop(context);
-                    widget.onActivate(draft);
-                  }
-                : null,
+    final hasName = _name.text.trim().isNotEmpty;
+    final canActivate = widget.detail.allPhasesResolved && hasName;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            'Planung bearbeiten',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
           ),
-          if (!canActivate) ...[
-            SizedBox(height: tokens.spaceSm),
-            DesignText(
-              'Erst alle Phasen abschließen oder überspringen.',
-              style: DesignTextStyle.label,
-              color: tokens.textLow,
+          SizedBox(height: tokens.spaceXs),
+          DesignText(
+            'Details der Reise',
+            style: DesignTextStyle.body,
+            color: tokens.textLow,
+            linkify: false,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          DesignTextField(
+            label: 'Name',
+            hint: 'Name der Reise',
+            controller: _name,
+            errorText: hasName ? null : 'Bitte gib einen Namen an.',
+            onChanged: (_) => setState(() {}),
+          ),
+          SizedBox(height: tokens.spaceMd),
+          DesignTextField(
+            label: 'Beschreibung (optional)',
+            hint: 'Beschreibung',
+            controller: _description,
+            maxLines: 3,
+          ),
+          SizedBox(height: tokens.spaceXl),
+          DesignButton(
+            label: 'Speichern',
+            fullWidth: true,
+            onPressed: hasName ? () => Navigator.pop(context, _draft()) : null,
+          ),
+          if (_showPlanning) ...[
+            SizedBox(height: tokens.spaceXl),
+            const DesignDivider(),
+            SizedBox(height: tokens.spaceLg),
+            DesignButton(
+              label: 'Reise aktivieren',
+              fullWidth: true,
+              onPressed: canActivate
+                  ? () {
+                      final draft = _draft();
+                      Navigator.pop(context);
+                      widget.onActivate(draft);
+                    }
+                  : null,
             ),
+            if (!widget.detail.allPhasesResolved) ...[
+              SizedBox(height: tokens.spaceSm),
+              DesignText(
+                'Erst alle Phasen abschließen oder überspringen.',
+                style: DesignTextStyle.label,
+                color: tokens.textLow,
+              ),
+            ],
           ],
         ],
-      ],
+      ),
     );
   }
 }

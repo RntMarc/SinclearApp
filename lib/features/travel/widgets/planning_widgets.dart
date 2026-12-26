@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
-import '../../../design/widgets/primitives/press_scale.dart';
 import '../../../design/widgets/composite/design_availability_matrix.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
@@ -14,11 +13,12 @@ import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/travel_planning_models.dart';
 
 // ──────────────────────────── Adapter / Formatierung ────────────────────────────
 
-/// Fortschrittsphasen für den Katalog-Widget.
+/// Fortschrittsphasen für das Katalog-Widget.
 ///
 /// Ist [onPhaseTap] gesetzt, wird jede Phase antippbar (z. B. für den
 /// Statuswechsel durch die Leitung).
@@ -110,6 +110,83 @@ String planningAvailabilityValue(DesignAvailability value) => switch (value) {
 
 DesignAvailability? planningAvailabilityFromApi(String? value) =>
     value == null ? null : _availabilityFromApi(value);
+
+/// Zeigt in einem Bottom-Sheet, welche Mitglieder mit Ja/Vielleicht/Nein
+/// abgestimmt haben.
+void showPlanningVotesSheet({
+  required BuildContext context,
+  required String title,
+  required List<({String userId, String vote})> votes,
+  required List<PlanMember> members,
+}) {
+  final tokens = DesignTheme.of(context);
+  final memberById = {for (final m in members) m.userId: m};
+  final grouped = <DesignAvailability, List<({String name, String? image})>>{
+    for (final a in DesignAvailability.values) a: [],
+  };
+  for (final entry in votes) {
+    final availability = _availabilityFromApi(entry.vote);
+    if (availability == null) continue;
+    final member = memberById[entry.userId];
+    final name = member?.displayName ?? member?.email ?? 'Ehemaliges Mitglied';
+    grouped[availability]!.add((name: name, image: member?.image));
+  }
+
+  showDesignSheet<void>(
+    context: context,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DesignText(
+          title,
+          style: DesignTextStyle.subtitle,
+          color: tokens.textHigh,
+        ),
+        SizedBox(height: tokens.spaceXs),
+        DesignText(
+          'Rückmeldungen im Detail',
+          style: DesignTextStyle.body,
+          color: tokens.textLow,
+          linkify: false,
+        ),
+        SizedBox(height: tokens.spaceLg),
+        for (final availability in DesignAvailability.values)
+          if (grouped[availability]!.isNotEmpty) ...[
+            DesignText(
+              '${availability.label} (${grouped[availability]!.length})',
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
+            ),
+            SizedBox(height: tokens.spaceSm),
+            for (final voter in grouped[availability]!)
+              Padding(
+                padding: EdgeInsets.only(bottom: tokens.spaceSm),
+                child: Row(
+                  children: [
+                    DesignAvatar(
+                      imageUrl: voter.image,
+                      name: voter.name,
+                      size: 28,
+                    ),
+                    SizedBox(width: tokens.spaceSm),
+                    Expanded(
+                      child: DesignText(
+                        voter.name,
+                        style: DesignTextStyle.body,
+                        color: tokens.textHigh,
+                        linkify: false,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            SizedBox(height: tokens.spaceSm),
+          ],
+      ],
+    ),
+  );
+}
 
 // ──────────────────────────── Abschnitts-Karte ────────────────────────────
 
@@ -205,40 +282,33 @@ class _PlanningPhaseSectionState extends State<PlanningPhaseSection> {
     final tokens = DesignTheme.of(context);
     final status = _phaseStatus(widget.status);
     final color = _statusColor(tokens, status);
-    final header = Row(
-      children: [
-        Icon(status.icon, color: color, size: 20),
-        SizedBox(width: tokens.spaceSm),
-        Expanded(
-          child: DesignText(
-            widget.label,
-            style: DesignTextStyle.subtitle,
-            color: _expandable ? tokens.textHigh : tokens.textLow,
+    final titleGroup = Padding(
+      padding: EdgeInsets.symmetric(vertical: tokens.spaceXs),
+      child: Row(
+        children: [
+          Icon(status.icon, color: color, size: 20),
+          SizedBox(width: tokens.spaceSm),
+          Expanded(
+            child: DesignText(
+              widget.label,
+              style: DesignTextStyle.subtitle,
+              color: _expandable ? tokens.textHigh : tokens.textLow,
+            ),
           ),
-        ),
-        SizedBox(width: tokens.spaceSm),
-        DesignBadge(label: status.label, color: color),
-        if (widget.onHelp != null)
-          PressScale(
-            onTap: widget.onHelp,
-            child: Padding(
-              padding: EdgeInsets.all(tokens.spaceXs),
+          SizedBox(width: tokens.spaceSm),
+          DesignBadge(label: status.label, color: color),
+          if (_expandable)
+            Padding(
+              padding: EdgeInsets.only(left: tokens.spaceXs),
               child: Icon(
-                Icons.info_outline_rounded,
-                size: 20,
+                _expanded
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
                 color: tokens.textLow,
               ),
             ),
-          ),
-        if (_expandable)
-          Padding(
-            padding: EdgeInsets.only(left: tokens.spaceSm),
-            child: Icon(
-              _expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-              color: tokens.textLow,
-            ),
-          ),
-      ],
+        ],
+      ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,12 +320,29 @@ class _PlanningPhaseSectionState extends State<PlanningPhaseSection> {
             tokens.spaceLg,
             0,
           ),
-          child: _expandable
-              ? PressScale(
-                  onTap: () => setState(() => _expanded = !_expanded),
-                  child: header,
-                )
-              : header,
+          child: Row(
+            children: [
+              Expanded(
+                child: _expandable
+                    ? PressScale(
+                        onTap: () => setState(() => _expanded = !_expanded),
+                        borderRadius: BorderRadius.circular(tokens.radiusMd),
+                        semanticLabel: '${widget.label}, ${status.label}',
+                        child: titleGroup,
+                      )
+                    : titleGroup,
+              ),
+              if (widget.onHelp != null) ...[
+                SizedBox(width: tokens.spaceXs),
+                DesignIconButton(
+                  icon: Icons.info_outline_rounded,
+                  semanticLabel: 'Info zu ${widget.label}',
+                  tooltip: 'Info',
+                  onPressed: widget.onHelp,
+                ),
+              ],
+            ],
+          ),
         ),
         if (_expandable && _expanded)
           Padding(
@@ -306,6 +393,7 @@ class PlanningInviteBanner extends StatelessWidget {
             'Sag zu, um Termine, Unterkunft und Programm mitzuplanen.',
             style: DesignTextStyle.body,
             color: tokens.textLow,
+            linkify: false,
           ),
           SizedBox(height: tokens.spaceMd),
           Row(
@@ -318,7 +406,7 @@ class PlanningInviteBanner extends StatelessWidget {
                   onPressed: onDecline,
                 ),
               ),
-              SizedBox(width: tokens.spaceMd),
+              SizedBox(width: tokens.spaceSm),
               Expanded(
                 child: DesignButton(
                   label: 'Zusagen',
@@ -368,6 +456,7 @@ class PlanningMembersSection extends StatelessWidget {
               'Noch keine Teilnehmenden.',
               style: DesignTextStyle.body,
               color: tokens.textLow,
+              linkify: false,
             )
           : Column(
               children: [
@@ -403,36 +492,40 @@ class _MemberRow extends StatelessWidget {
     return PressScale(
       onTap: canManage ? onTap : null,
       borderRadius: BorderRadius.circular(tokens.radiusMd),
-      semanticLabel: name,
-      child: Row(
-        children: [
-          DesignAvatar(imageUrl: member.image, name: name, size: 32),
-          SizedBox(width: tokens.spaceMd),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DesignText(
-                  name,
-                  style: DesignTextStyle.body,
-                  color: member.isInactive ? tokens.textLow : tokens.textHigh,
-                ),
-                SizedBox(height: tokens.spaceXs),
-                Wrap(
-                  spacing: tokens.spaceXs,
-                  runSpacing: tokens.spaceXs,
-                  children: [
-                    if (member.isLeader)
-                      DesignBadge(label: 'Leitung', color: tokens.accentA),
-                    DesignBadge(label: memberStatusLabel(member.status)),
-                  ],
-                ),
-              ],
+      semanticLabel: canManage ? '$name verwalten' : name,
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: tokens.spaceXs),
+        child: Row(
+          children: [
+            DesignAvatar(imageUrl: member.image, name: name, size: 32),
+            SizedBox(width: tokens.spaceMd),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DesignText(
+                    name,
+                    style: DesignTextStyle.body,
+                    color: member.isInactive ? tokens.textLow : tokens.textHigh,
+                    linkify: false,
+                  ),
+                  SizedBox(height: tokens.spaceXs),
+                  Wrap(
+                    spacing: tokens.spaceXs,
+                    runSpacing: tokens.spaceXs,
+                    children: [
+                      if (member.isLeader)
+                        DesignBadge(label: 'Leitung', color: tokens.accentA),
+                      DesignBadge(label: memberStatusLabel(member.status)),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          if (canManage)
-            Icon(Icons.more_vert_rounded, color: tokens.textLow, size: 20),
-        ],
+            if (canManage)
+              Icon(Icons.more_vert_rounded, color: tokens.textLow, size: 20),
+          ],
+        ),
       ),
     );
   }
@@ -450,12 +543,14 @@ class PlanningDateOptionsSection extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onFinalize,
+    this.members = const [],
     super.key,
   });
 
   final List<PlanDateOption> options;
   final bool canManage;
   final String? currentUserId;
+  final List<PlanMember> members;
   final void Function(String optionId, String availability) onRespond;
   final VoidCallback onCreate;
   final void Function(PlanDateOption option) onEdit;
@@ -478,6 +573,7 @@ class PlanningDateOptionsSection extends StatelessWidget {
               'Noch keine Terminvorschläge.',
               style: DesignTextStyle.body,
               color: tokens.textLow,
+              linkify: false,
             )
           : Column(
               children: [
@@ -485,6 +581,7 @@ class PlanningDateOptionsSection extends StatelessWidget {
                   if (i > 0) SizedBox(height: tokens.spaceMd),
                   _DateOptionCard(
                     option: options[i],
+                    members: members,
                     canEdit: _canManageOption(options[i]),
                     canFinalize: canManage && !options[i].isFinal,
                     ownAvailability: _ownAvailability(options[i]),
@@ -533,6 +630,7 @@ class PlanningDateOptionsSection extends StatelessWidget {
 class _DateOptionCard extends StatelessWidget {
   const _DateOptionCard({
     required this.option,
+    required this.members,
     required this.canEdit,
     required this.canFinalize,
     required this.ownAvailability,
@@ -544,6 +642,7 @@ class _DateOptionCard extends StatelessWidget {
   });
 
   final PlanDateOption option;
+  final List<PlanMember> members;
   final bool canEdit;
   final bool canFinalize;
   final DesignAvailability? ownAvailability;
@@ -577,7 +676,16 @@ class _DateOptionCard extends StatelessWidget {
                       planningDateRange(option),
                       style: DesignTextStyle.body,
                       color: tokens.textHigh,
+                      linkify: false,
                     ),
+                    if (!option.allDay) ...[
+                      SizedBox(height: tokens.spaceXs),
+                      DesignText(
+                        option.timezone,
+                        style: DesignTextStyle.label,
+                        color: tokens.textLow,
+                      ),
+                    ],
                     if (label != null && label.isNotEmpty) ...[
                       SizedBox(height: tokens.spaceXs),
                       DesignText(
@@ -596,6 +704,8 @@ class _DateOptionCard extends StatelessWidget {
                   padding: EdgeInsets.only(left: tokens.spaceSm),
                   child: DesignIconButton(
                     icon: Icons.more_vert_rounded,
+                    semanticLabel: 'Optionen für ${planningDateLabel(option)}',
+                    tooltip: 'Optionen',
                     onPressed: () => _openMenu(context),
                   ),
                 ),
@@ -617,10 +727,17 @@ class _DateOptionCard extends StatelessWidget {
           ),
           if (counts.isNotEmpty) ...[
             SizedBox(height: tokens.spaceXs),
-            DesignText(
-              _countsText(),
-              style: DesignTextStyle.label,
-              color: tokens.textLow,
+            _VoteSummaryRow(
+              summary: _countsText(),
+              onTap: () => showPlanningVotesSheet(
+                context: context,
+                title: planningDateLabel(option),
+                votes: [
+                  for (final r in option.responses)
+                    (userId: r.userId, vote: r.availability),
+                ],
+                members: members,
+              ),
             ),
           ],
         ],
@@ -639,13 +756,22 @@ class _DateOptionCard extends StatelessWidget {
 
   void _openMenu(BuildContext context) {
     final tokens = DesignTheme.of(context);
+    final tilePadding = EdgeInsets.symmetric(vertical: tokens.spaceSm);
     showDesignSheet<void>(
       context: context,
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          DesignText(
+            planningDateLabel(option),
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
           if (canEdit)
             DesignListTile(
+              padding: tilePadding,
               leading: Icon(
                 Icons.edit_rounded,
                 color: tokens.primary,
@@ -659,6 +785,7 @@ class _DateOptionCard extends StatelessWidget {
             ),
           if (canFinalize)
             DesignListTile(
+              padding: tilePadding,
               leading: Icon(
                 Icons.check_circle_rounded,
                 color: tokens.success,
@@ -672,6 +799,7 @@ class _DateOptionCard extends StatelessWidget {
             ),
           if (canEdit)
             DesignListTile(
+              padding: tilePadding,
               leading: Icon(
                 Icons.delete_rounded,
                 color: tokens.danger,
@@ -684,6 +812,42 @@ class _DateOptionCard extends StatelessWidget {
               },
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _VoteSummaryRow extends StatelessWidget {
+  const _VoteSummaryRow({required this.summary, required this.onTap});
+
+  final String summary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return PressScale(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(tokens.radiusSm),
+      semanticLabel: 'Rückmeldungen anzeigen: $summary',
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: tokens.spaceXs),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.people_outline_rounded, size: 15, color: tokens.textLow),
+            SizedBox(width: tokens.spaceXs),
+            Flexible(
+              child: DesignText(
+                summary,
+                style: DesignTextStyle.label,
+                color: tokens.textLow,
+              ),
+            ),
+            SizedBox(width: tokens.spaceXs),
+            Icon(Icons.chevron_right_rounded, size: 15, color: tokens.textLow),
+          ],
+        ),
       ),
     );
   }
@@ -717,6 +881,7 @@ class PlanningTransportSection extends StatelessWidget {
               'Noch keine Angaben zur An- und Abreise.',
               style: DesignTextStyle.body,
               color: tokens.textLow,
+              linkify: false,
             )
           : Column(
               children: [
@@ -766,6 +931,7 @@ class _TransportRow extends StatelessWidget {
                 transport.displayName ?? 'Unbekannt',
                 style: DesignTextStyle.body,
                 color: tokens.textHigh,
+                linkify: false,
               ),
               SizedBox(height: tokens.spaceXs),
               DesignText(
@@ -827,12 +993,13 @@ class PlanningAccommodationSection extends StatelessWidget {
               'Noch keine Unterkunftsoptionen.',
               style: DesignTextStyle.body,
               color: tokens.textLow,
+              linkify: false,
             )
           : Column(
               children: [
                 for (var i = 0; i < options.length; i++) ...[
                   if (i > 0) SizedBox(height: tokens.spaceMd),
-                  _AccommodationRow(
+                  _AccommodationCard(
                     option: options[i],
                     canManage:
                         canManage ||
@@ -850,8 +1017,8 @@ class PlanningAccommodationSection extends StatelessWidget {
   }
 }
 
-class _AccommodationRow extends StatelessWidget {
-  const _AccommodationRow({
+class _AccommodationCard extends StatelessWidget {
+  const _AccommodationCard({
     required this.option,
     required this.canManage,
     required this.isLeader,
@@ -871,63 +1038,138 @@ class _AccommodationRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final price = _priceLine(option);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: DesignText(
-                option.name ?? 'Unterkunft',
-                style: DesignTextStyle.body,
-                color: tokens.textHigh,
+    final canSelect = isLeader && !option.isSelected;
+    final hasActions = canSelect || canManage;
+    final name = option.name ?? 'Unterkunft';
+
+    return Container(
+      padding: EdgeInsets.all(tokens.spaceMd),
+      decoration: BoxDecoration(
+        color: tokens.surfaceVariant,
+        borderRadius: BorderRadius.circular(tokens.radiusMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DesignText(
+                      name,
+                      style: DesignTextStyle.body,
+                      color: tokens.textHigh,
+                      linkify: false,
+                    ),
+                    if (option.address != null &&
+                        option.address!.isNotEmpty) ...[
+                      SizedBox(height: tokens.spaceXs),
+                      DesignText(
+                        option.address!,
+                        style: DesignTextStyle.label,
+                        color: tokens.textLow,
+                      ),
+                    ],
+                    if (price != null) ...[
+                      SizedBox(height: tokens.spaceXs),
+                      DesignText(
+                        price,
+                        style: DesignTextStyle.label,
+                        color: tokens.textLow,
+                      ),
+                    ],
+                  ],
+                ),
               ),
+              if (option.isSelected)
+                DesignBadge(label: 'Gewählt', color: tokens.success),
+              if (hasActions)
+                Padding(
+                  padding: EdgeInsets.only(left: tokens.spaceSm),
+                  child: DesignIconButton(
+                    icon: Icons.more_vert_rounded,
+                    semanticLabel: 'Optionen für $name',
+                    tooltip: 'Optionen',
+                    onPressed: () => _openMenu(context, name, canSelect),
+                  ),
+                ),
+            ],
+          ),
+          if (option.description != null && option.description!.isNotEmpty) ...[
+            SizedBox(height: tokens.spaceXs),
+            DesignText(
+              option.description!,
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
             ),
-            if (option.isSelected)
-              DesignBadge(label: 'Gewählt', color: tokens.success),
           ],
-        ),
-        if (option.address != null && option.address!.isNotEmpty) ...[
-          SizedBox(height: tokens.spaceXs),
-          DesignText(
-            option.address!,
-            style: DesignTextStyle.label,
-            color: tokens.textLow,
-          ),
         ],
-        if (price != null) ...[
-          SizedBox(height: tokens.spaceXs),
+      ),
+    );
+  }
+
+  void _openMenu(BuildContext context, String title, bool canSelect) {
+    final tokens = DesignTheme.of(context);
+    final tilePadding = EdgeInsets.symmetric(vertical: tokens.spaceSm);
+    showDesignSheet<void>(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           DesignText(
-            price,
-            style: DesignTextStyle.label,
-            color: tokens.textLow,
+            title,
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
           ),
+          SizedBox(height: tokens.spaceLg),
+          if (canSelect)
+            DesignListTile(
+              padding: tilePadding,
+              leading: Icon(
+                Icons.check_circle_rounded,
+                color: tokens.success,
+                size: 20,
+              ),
+              title: 'Auswählen',
+              onTap: () {
+                Navigator.pop(context);
+                onSelect();
+              },
+            ),
+          if (canManage)
+            DesignListTile(
+              padding: tilePadding,
+              leading: Icon(
+                Icons.edit_rounded,
+                color: tokens.primary,
+                size: 20,
+              ),
+              title: 'Bearbeiten',
+              onTap: () {
+                Navigator.pop(context);
+                onEdit();
+              },
+            ),
+          if (canManage)
+            DesignListTile(
+              padding: tilePadding,
+              leading: Icon(
+                Icons.delete_rounded,
+                color: tokens.danger,
+                size: 20,
+              ),
+              title: 'Löschen',
+              onTap: () {
+                Navigator.pop(context);
+                onDelete();
+              },
+            ),
         ],
-        SizedBox(height: tokens.spaceSm),
-        Wrap(
-          spacing: tokens.spaceSm,
-          children: [
-            if (isLeader && !option.isSelected)
-              DesignButton(
-                label: 'Auswählen',
-                variant: DesignButtonVariant.text,
-                onPressed: onSelect,
-              ),
-            if (canManage)
-              DesignButton(
-                label: 'Bearbeiten',
-                variant: DesignButtonVariant.text,
-                onPressed: onEdit,
-              ),
-            if (canManage)
-              DesignButton(
-                label: 'Löschen',
-                variant: DesignButtonVariant.text,
-                onPressed: onDelete,
-              ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 
@@ -952,12 +1194,14 @@ class PlanningEventsSection extends StatelessWidget {
     required this.onDelete,
     required this.onConfirm,
     required this.onInterest,
+    this.members = const [],
     super.key,
   });
 
   final List<PlanEventSuggestion> suggestions;
   final bool canManage;
   final String? currentUserId;
+  final List<PlanMember> members;
   final VoidCallback onCreate;
   final void Function(PlanEventSuggestion suggestion) onEdit;
   final void Function(PlanEventSuggestion suggestion) onDelete;
@@ -981,13 +1225,15 @@ class PlanningEventsSection extends StatelessWidget {
               'Noch keine Vorschläge für das Tagesprogramm.',
               style: DesignTextStyle.body,
               color: tokens.textLow,
+              linkify: false,
             )
           : Column(
               children: [
                 for (var i = 0; i < suggestions.length; i++) ...[
                   if (i > 0) SizedBox(height: tokens.spaceMd),
-                  _EventRow(
+                  _EventCard(
                     suggestion: suggestions[i],
+                    members: members,
                     canManage:
                         canManage ||
                         (currentUserId != null &&
@@ -1039,9 +1285,10 @@ class PlanningEventsSection extends StatelessWidget {
   }
 }
 
-class _EventRow extends StatelessWidget {
-  const _EventRow({
+class _EventCard extends StatelessWidget {
+  const _EventCard({
     required this.suggestion,
+    required this.members,
     required this.canManage,
     required this.isLeader,
     required this.ownInterest,
@@ -1053,6 +1300,7 @@ class _EventRow extends StatelessWidget {
   });
 
   final PlanEventSuggestion suggestion;
+  final List<PlanMember> members;
   final bool canManage;
   final bool isLeader;
   final String? ownInterest;
@@ -1065,100 +1313,180 @@ class _EventRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: DesignText(
-                suggestion.name,
-                style: DesignTextStyle.body,
-                color: tokens.textHigh,
+    final hasActions = isLeader || canManage;
+    return Container(
+      padding: EdgeInsets.all(tokens.spaceMd),
+      decoration: BoxDecoration(
+        color: tokens.surfaceVariant,
+        borderRadius: BorderRadius.circular(tokens.radiusMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DesignText(
+                      suggestion.name,
+                      style: DesignTextStyle.body,
+                      color: tokens.textHigh,
+                      linkify: false,
+                    ),
+                    SizedBox(height: tokens.spaceXs),
+                    DesignText(
+                      planningEventWhen(suggestion),
+                      style: DesignTextStyle.label,
+                      color: tokens.textLow,
+                    ),
+                    if (!suggestion.allDay && suggestion.startAt != null) ...[
+                      SizedBox(height: tokens.spaceXs),
+                      DesignText(
+                        suggestion.timezone,
+                        style: DesignTextStyle.label,
+                        color: tokens.textLow,
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            ),
-            if (suggestion.isConfirmed)
-              DesignBadge(label: 'Bestätigt', color: tokens.success),
-          ],
-        ),
-        SizedBox(height: tokens.spaceXs),
-        DesignText(
-          planningEventWhen(suggestion),
-          style: DesignTextStyle.label,
-          color: tokens.textLow,
-        ),
-        if (suggestion.address != null && suggestion.address!.isNotEmpty) ...[
-          SizedBox(height: tokens.spaceXs),
-          DesignText(
-            suggestion.address!,
-            style: DesignTextStyle.label,
-            color: tokens.textLow,
+              if (suggestion.isConfirmed)
+                DesignBadge(label: 'Bestätigt', color: tokens.success),
+              if (hasActions)
+                Padding(
+                  padding: EdgeInsets.only(left: tokens.spaceSm),
+                  child: DesignIconButton(
+                    icon: Icons.more_vert_rounded,
+                    semanticLabel: 'Optionen für ${suggestion.name}',
+                    tooltip: 'Optionen',
+                    onPressed: () => _openMenu(context),
+                  ),
+                ),
+            ],
           ),
-        ],
-        if (suggestion.description != null &&
-            suggestion.description!.isNotEmpty) ...[
-          SizedBox(height: tokens.spaceXs),
-          DesignText(
-            suggestion.description!,
-            style: DesignTextStyle.label,
-            color: tokens.textLow,
-          ),
-        ],
-        SizedBox(height: tokens.spaceSm),
-        Wrap(
-          spacing: tokens.spaceSm,
-          runSpacing: tokens.spaceSm,
-          children: [
-            DesignChip(
-              label: 'Ja',
-              selected: ownInterest == 'yes',
-              onTap: () => onInterest('yes'),
-            ),
-            DesignChip(
-              label: 'Vielleicht',
-              selected: ownInterest == 'maybe',
-              onTap: () => onInterest('maybe'),
-            ),
-            DesignChip(
-              label: 'Nein',
-              selected: ownInterest == 'no',
-              onTap: () => onInterest('no'),
+          if (suggestion.address != null && suggestion.address!.isNotEmpty) ...[
+            SizedBox(height: tokens.spaceXs),
+            DesignText(
+              suggestion.address!,
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
             ),
           ],
-        ),
-        if (interestSummary != null) ...[
-          SizedBox(height: tokens.spaceXs),
-          DesignText(
-            interestSummary!,
-            style: DesignTextStyle.label,
-            color: tokens.textLow,
-          ),
-        ],
-        SizedBox(height: tokens.spaceSm),
-        Wrap(
-          spacing: tokens.spaceSm,
-          children: [
-            if (isLeader)
-              DesignButton(
-                label: suggestion.isConfirmed ? 'Zurücknehmen' : 'Bestätigen',
-                variant: DesignButtonVariant.text,
-                onPressed: () => onConfirm(!suggestion.isConfirmed),
-              ),
-            if (canManage)
-              DesignButton(
-                label: 'Bearbeiten',
-                variant: DesignButtonVariant.text,
-                onPressed: onEdit,
-              ),
-            if (canManage)
-              DesignButton(
-                label: 'Löschen',
-                variant: DesignButtonVariant.text,
-                onPressed: onDelete,
-              ),
+          if (suggestion.description != null &&
+              suggestion.description!.isNotEmpty) ...[
+            SizedBox(height: tokens.spaceXs),
+            DesignText(
+              suggestion.description!,
+              style: DesignTextStyle.body,
+              color: tokens.textLow,
+            ),
           ],
-        ),
-      ],
+          SizedBox(height: tokens.spaceSm),
+          Wrap(
+            spacing: tokens.spaceSm,
+            runSpacing: tokens.spaceSm,
+            children: [
+              DesignChip(
+                label: 'Ja',
+                selected: ownInterest == 'yes',
+                onTap: () => onInterest('yes'),
+              ),
+              DesignChip(
+                label: 'Vielleicht',
+                selected: ownInterest == 'maybe',
+                onTap: () => onInterest('maybe'),
+              ),
+              DesignChip(
+                label: 'Nein',
+                selected: ownInterest == 'no',
+                onTap: () => onInterest('no'),
+              ),
+            ],
+          ),
+          if (interestSummary != null) ...[
+            SizedBox(height: tokens.spaceXs),
+            _VoteSummaryRow(
+              summary: interestSummary!,
+              onTap: () => showPlanningVotesSheet(
+                context: context,
+                title: suggestion.name,
+                votes: [
+                  for (final i in suggestion.interests)
+                    (userId: i.userId, vote: i.interest),
+                ],
+                members: members,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _openMenu(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final tilePadding = EdgeInsets.symmetric(vertical: tokens.spaceSm);
+    showDesignSheet<void>(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            suggestion.name,
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          if (isLeader)
+            DesignListTile(
+              padding: tilePadding,
+              leading: Icon(
+                suggestion.isConfirmed
+                    ? Icons.undo_rounded
+                    : Icons.check_circle_rounded,
+                color: suggestion.isConfirmed ? tokens.warning : tokens.success,
+                size: 20,
+              ),
+              title: suggestion.isConfirmed ? 'Zurücknehmen' : 'Bestätigen',
+              onTap: () {
+                Navigator.pop(context);
+                onConfirm(!suggestion.isConfirmed);
+              },
+            ),
+          if (canManage)
+            DesignListTile(
+              padding: tilePadding,
+              leading: Icon(
+                Icons.edit_rounded,
+                color: tokens.primary,
+                size: 20,
+              ),
+              title: 'Bearbeiten',
+              onTap: () {
+                Navigator.pop(context);
+                onEdit();
+              },
+            ),
+          if (canManage)
+            DesignListTile(
+              padding: tilePadding,
+              leading: Icon(
+                Icons.delete_rounded,
+                color: tokens.danger,
+                size: 20,
+              ),
+              title: 'Löschen',
+              onTap: () {
+                Navigator.pop(context);
+                onDelete();
+              },
+            ),
+        ],
+      ),
     );
   }
 }

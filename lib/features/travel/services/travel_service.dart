@@ -326,6 +326,7 @@ class TravelService {
     String? ticketUrl,
     String? url,
     String? image,
+    bool clearImage = false,
     String? organizer,
     String? address,
     double? latitude,
@@ -349,6 +350,7 @@ class TravelService {
         ticketUrl: ticketUrl,
         url: url,
         image: image,
+        clearImage: clearImage,
         organizer: organizer,
         address: address,
         latitude: latitude,
@@ -439,6 +441,7 @@ class TravelService {
     String? ticketUrl,
     String? url,
     String? image,
+    bool clearImage = false,
     String? organizer,
     String? address,
     double? latitude,
@@ -462,6 +465,7 @@ class TravelService {
         ticketUrl: ticketUrl,
         url: url,
         image: image,
+        clearImage: clearImage,
         organizer: organizer,
         address: address,
         latitude: latitude,
@@ -758,6 +762,7 @@ class TravelService {
     String? ticketUrl,
     String? url,
     String? image,
+    bool clearImage = false,
     String? organizer,
     String? address,
     double? latitude,
@@ -779,7 +784,11 @@ class TravelService {
       ticketUrl: ticketUrl,
     );
     if (url != null) body['url'] = url;
-    if (image != null) body['image'] = image;
+    if (clearImage) {
+      body['image'] = null;
+    } else if (image != null) {
+      body['image'] = image;
+    }
     if (organizer != null) body['organizer'] = organizer;
     if (address != null) body['address'] = address;
     if (latitude != null) body['latitude'] = latitude;

@@ -9,11 +9,10 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/base64_helper.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
-import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_dialog.dart';
 import '../../../design/widgets/composite/design_media_viewer.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_text.dart';
-import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
 import '../../moderation/models/moderation_models.dart';
@@ -118,9 +117,9 @@ class _TripMemoryViewerState extends State<TripMemoryViewer> {
       );
       if (!mounted) return;
       showDesignToast(context, 'Bild gespeichert.');
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      showDesignToast(context, 'Speichern fehlgeschlagen: $e');
+      showDesignToast(context, 'Bild konnte nicht gespeichert werden.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -143,47 +142,14 @@ class _TripMemoryViewerState extends State<TripMemoryViewer> {
   Future<void> _confirmDetach() async {
     final memory = _items[_currentIndex];
     if (!memory.canDetach || _detaching) return;
-    final tokens = DesignTheme.of(context);
-    final confirmed = await showDesignSheet<bool>(
+    final confirmed = await showDesignDialog<bool>(
       context: context,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          DesignText(
-            'Aus Erinnerungen entfernen?',
-            style: DesignTextStyle.subtitle,
-            color: tokens.textHigh,
-          ),
-          SizedBox(height: tokens.spaceSm),
-          DesignText(
-            'Die Verknüpfung zur Reise wird gelöst. Die Story selbst wird '
-            'dadurch nicht sofort gelöscht.',
-            style: DesignTextStyle.body,
-            color: tokens.textLow,
-          ),
-          SizedBox(height: tokens.spaceLg),
-          Row(
-            children: [
-              Expanded(
-                child: DesignButton(
-                  variant: DesignButtonVariant.outlined,
-                  label: 'Abbrechen',
-                  onPressed: () => Navigator.pop(context, false),
-                ),
-              ),
-              SizedBox(width: tokens.spaceMd),
-              Expanded(
-                child: DesignButton(
-                  variant: DesignButtonVariant.filled,
-                  label: 'Entfernen',
-                  onPressed: () => Navigator.pop(context, true),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      title: 'Aus Erinnerungen entfernen?',
+      message:
+          'Die Verknüpfung zur Reise wird gelöst. Die Story selbst wird '
+          'dadurch nicht sofort gelöscht.',
+      cancelLabel: 'Abbrechen',
+      confirmLabel: 'Entfernen',
     );
     if (confirmed != true || !mounted) return;
 
@@ -222,38 +188,47 @@ class _TripMemoryViewerState extends State<TripMemoryViewer> {
           PressScale(
             onTap: _saving ? null : _saveCurrent,
             semanticLabel: 'Bild speichern',
-            child: Padding(
-              padding: EdgeInsets.all(tokens.spaceXs),
-              child: _saving
-                  ? SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: DesignSpinner(
-                        strokeWidth: 2,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              child: Center(
+                child: _saving
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: DesignSpinner(
+                          strokeWidth: 2,
+                          color: tokens.mediaForeground,
+                        ),
+                      )
+                    : Icon(
+                        Icons.download_rounded,
                         color: tokens.mediaForeground,
                       ),
-                    )
-                  : Icon(Icons.download_rounded, color: tokens.mediaForeground),
+              ),
             ),
           ),
           if (current.canDetach)
             PressScale(
               onTap: _detaching ? null : _confirmDetach,
               semanticLabel: 'Aus Erinnerungen entfernen',
-              child: Padding(
-                padding: EdgeInsets.all(tokens.spaceXs),
-                child: Icon(
-                  Icons.link_off_rounded,
-                  color: tokens.mediaForeground,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                child: Center(
+                  child: Icon(
+                    Icons.link_off_rounded,
+                    color: tokens.mediaForeground,
+                  ),
                 ),
               ),
             ),
           PressScale(
             onTap: _reportCurrent,
             semanticLabel: 'Erinnerung melden',
-            child: Padding(
-              padding: EdgeInsets.all(tokens.spaceXs),
-              child: Icon(Icons.flag_rounded, color: tokens.mediaForeground),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              child: Center(
+                child: Icon(Icons.flag_rounded, color: tokens.mediaForeground),
+              ),
             ),
           ),
         ],

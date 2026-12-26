@@ -1,13 +1,13 @@
 import 'dart:developer' as developer;
 
-import 'package:material_ui/material_ui.dart';
-import '../../../design/widgets/composite/design_toast.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
@@ -33,6 +33,7 @@ class _PlanningCreateScreenState extends State<PlanningCreateScreen> {
   final _description = TextEditingController();
   final Set<String> _skipped = {};
   bool _saving = false;
+  String? _nameError;
 
   @override
   void dispose() {
@@ -44,7 +45,7 @@ class _PlanningCreateScreenState extends State<PlanningCreateScreen> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      showDesignToast(context, 'Bitte gib einen Namen an.');
+      setState(() => _nameError = 'Bitte gib einen Namen an.');
       return;
     }
 
@@ -72,6 +73,14 @@ class _PlanningCreateScreenState extends State<PlanningCreateScreen> {
     }
   }
 
+  void _navigateBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/reisen');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
@@ -81,72 +90,89 @@ class _PlanningCreateScreenState extends State<PlanningCreateScreen> {
           DesignSubpageHeader(
             leading: DesignIconButton(
               icon: Icons.arrow_back_rounded,
-              onPressed: () => context.pop(),
+              semanticLabel: 'Zurück',
+              tooltip: 'Zurück',
+              onPressed: _navigateBack,
             ),
             title: 'Reise gemeinsam planen',
           ),
           Expanded(
             child: SingleChildScrollView(
-              padding: EdgeInsets.all(tokens.spaceLg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _label(tokens, 'Name'),
-                  SizedBox(height: tokens.spaceSm),
-                  DesignTextField(hint: 'Name der Reise', controller: _name),
-                  SizedBox(height: tokens.spaceMd),
-                  _label(tokens, 'Beschreibung'),
-                  SizedBox(height: tokens.spaceSm),
-                  DesignTextField(
-                    hint: 'Beschreibung (optional)',
-                    controller: _description,
-                    maxLines: 3,
-                  ),
-                  SizedBox(height: tokens.spaceXl),
-                  _label(tokens, 'Phasen überspringen'),
-                  SizedBox(height: tokens.spaceXs),
-                  DesignText(
-                    'Übersprungene Phasen werden als solches gekennzeichnet.',
-                    style: DesignTextStyle.label,
-                    color: tokens.textLow,
-                  ),
-                  SizedBox(height: tokens.spaceSm),
-                  Wrap(
-                    spacing: tokens.spaceSm,
-                    runSpacing: tokens.spaceSm,
+              padding: EdgeInsets.fromLTRB(
+                tokens.spaceLg,
+                tokens.spaceSm,
+                tokens.spaceLg,
+                tokens.spaceXl,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final topic in PlanningPhase.order)
-                        DesignChip(
-                          label: PlanningPhase.label(topic),
-                          selected: _skipped.contains(topic),
-                          onTap: () => setState(() {
-                            if (!_skipped.remove(topic)) _skipped.add(topic);
-                          }),
-                        ),
+                      DesignTextField(
+                        label: 'Name',
+                        hint: 'Name der Reise',
+                        controller: _name,
+                        errorText: _nameError,
+                        onChanged: (_) {
+                          if (_nameError != null) {
+                            setState(() => _nameError = null);
+                          }
+                        },
+                      ),
+                      SizedBox(height: tokens.spaceMd),
+                      DesignTextField(
+                        label: 'Beschreibung',
+                        hint: 'Beschreibung (optional)',
+                        controller: _description,
+                        maxLines: 3,
+                      ),
+                      SizedBox(height: tokens.spaceXl),
+                      DesignText(
+                        'Phasen überspringen',
+                        style: DesignTextStyle.label,
+                        color: tokens.textLow,
+                      ),
+                      SizedBox(height: tokens.spaceXs),
+                      DesignText(
+                        'Übersprungene Phasen werden als solches gekennzeichnet.',
+                        style: DesignTextStyle.label,
+                        color: tokens.textLow,
+                      ),
+                      SizedBox(height: tokens.spaceSm),
+                      Wrap(
+                        spacing: tokens.spaceSm,
+                        runSpacing: tokens.spaceSm,
+                        children: [
+                          for (final topic in PlanningPhase.order)
+                            DesignChip(
+                              label: PlanningPhase.label(topic),
+                              selected: _skipped.contains(topic),
+                              onTap: () => setState(() {
+                                if (!_skipped.remove(topic)) {
+                                  _skipped.add(topic);
+                                }
+                              }),
+                            ),
+                        ],
+                      ),
+                      SizedBox(height: tokens.spaceXxl),
+                      DesignButton(
+                        label: 'Planung erstellen',
+                        fullWidth: true,
+                        loading: _saving,
+                        onPressed: _saving ? null : _save,
+                      ),
                     ],
                   ),
-                  SizedBox(height: tokens.spaceXxl),
-                  DesignButton(
-                    label: 'Planung erstellen',
-                    fullWidth: true,
-                    loading: _saving,
-                    onPressed: _save,
-                  ),
-                  SizedBox(height: tokens.spaceXl),
-                ],
+                ),
               ),
             ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _label(DesignTokens tokens, String text) {
-    return DesignText(
-      text,
-      style: DesignTextStyle.label,
-      color: tokens.textLow,
     );
   }
 }

@@ -347,7 +347,10 @@ void main() {
       expect(find.text('Gewählt'), findsOneWidget);
       expect(find.text('42.50 EUR pro Person/Nacht'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(DesignButton, 'Auswählen'));
+      await tester.tap(find.byIcon(Icons.more_vert_rounded).at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Auswählen'));
+      await tester.pumpAndSettle();
       expect(selected, 'a2');
     });
   });
@@ -393,7 +396,10 @@ void main() {
       await tester.tap(find.widgetWithText(DesignChip, 'Ja'));
       expect(interest, 'yes');
 
-      await tester.tap(find.widgetWithText(DesignButton, 'Bestätigen'));
+      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bestätigen'));
+      await tester.pumpAndSettle();
       expect(confirmed, isTrue);
     });
   });

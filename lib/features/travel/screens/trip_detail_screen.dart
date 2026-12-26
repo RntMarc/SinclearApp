@@ -1,34 +1,43 @@
 import 'dart:async';
-import '../../../design/widgets/composite/design_toast.dart';
-import '../../../design/widgets/primitives/design_spinner.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:logging/logging.dart';
+
 import 'package:go_router/go_router.dart';
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
-import '../../../design/widgets/composite/design_refresh_indicator.dart';
-import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_dialog.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_fab.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../chat/widgets/conversation_body.dart';
 import '../../moderation/models/moderation_models.dart';
 import '../../moderation/widgets/moderation_request_sheet.dart';
 import '../models/travel_models.dart';
 import '../services/travel_service.dart';
 import '../services/trip_data_controller.dart';
 import '../travel_error_messages.dart';
+import '../widgets/embedded_forum_view.dart';
 import '../widgets/manage_participants_sheet.dart';
 import '../widgets/ticket_form_sheet.dart';
 import '../widgets/trip_detail_widgets.dart';
 import '../widgets/trip_memories_section.dart';
-import '../widgets/embedded_forum_view.dart';
-import '../../chat/widgets/conversation_body.dart';
 
+/// Detailansicht einer aktiven Reise (`/reisen/:id`).
+///
+/// Lädt die Reise-Metadaten und delegiert alle Tab-Sektionen an
+/// [TripDataController], sodass einzelne Bereiche unabhängig voneinander
+/// laden und aktualisiert werden können.
 class TripDetailScreen extends StatefulWidget {
   final String id;
 
@@ -73,17 +82,26 @@ class _TripDetailScreenState extends State<TripDetailScreen>
     try {
       final trip = await _service.getTrip(widget.id);
       if (!mounted) return;
+      _syncTabController(_getTabTitles(trip).length);
       setState(() {
         _trip = trip;
+        _controller?.dispose();
         _controller = _createController();
         _loading = false;
       });
       unawaited(_markRead(trip));
+    } on ApiException catch (e) {
+      _log.warning('Failed to load trip detail', e);
+      if (!mounted) return;
+      setState(() {
+        _error = travelErrorMessage(e);
+        _loading = false;
+      });
     } catch (e, st) {
       _log.severe('Failed to load trip detail', e, st);
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = describeApiError(e);
         _loading = false;
       });
     }
@@ -97,6 +115,7 @@ class _TripDetailScreenState extends State<TripDetailScreen>
     try {
       final trip = await _service.getTrip(widget.id);
       if (!mounted) return;
+      _syncTabController(_getTabTitles(trip).length);
       setState(() => _trip = trip);
     } catch (e, st) {
       _log.warning('Trip refresh failed; keeping current data', e, st);
@@ -133,13 +152,21 @@ class _TripDetailScreenState extends State<TripDetailScreen>
     super.dispose();
   }
 
-  void _ensureTabController(int length) {
+  void _syncTabController(int length) {
     if (_tabController != null && _tabController!.length == length) return;
+    final previousIndex = _currentTabIndex.clamp(0, length - 1);
     _tabController?.dispose();
-    _tabController = TabController(length: length, vsync: this);
+    _tabController = TabController(
+      length: length,
+      initialIndex: previousIndex,
+      vsync: this,
+    );
+    _currentTabIndex = previousIndex;
     _tabController!.addListener(() {
       if (!mounted) return;
-      setState(() => _currentTabIndex = _tabController!.index);
+      if (_currentTabIndex != _tabController!.index) {
+        setState(() => _currentTabIndex = _tabController!.index);
+      }
     });
   }
 
@@ -164,25 +191,35 @@ class _TripDetailScreenState extends State<TripDetailScreen>
     );
   }
 
+  void _navigateBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/reisen');
+    }
+  }
+
   void _openMenu() {
     final trip = _trip;
     if (trip == null) return;
     final tokens = DesignTheme.of(context);
-    showDesignSheet(
+    final tilePadding = EdgeInsets.symmetric(vertical: tokens.spaceSm);
+    showDesignSheet<void>(
       context: context,
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DesignText(
             trip.name,
             style: DesignTextStyle.subtitle,
             color: tokens.textHigh,
           ),
-          SizedBox(height: tokens.spaceMd),
-          _menuTile(
-            context,
-            icon: Icons.edit_rounded,
-            label: 'Bearbeiten',
+          SizedBox(height: tokens.spaceLg),
+          DesignListTile(
+            padding: tilePadding,
+            leading: Icon(Icons.edit_rounded, color: tokens.primary, size: 20),
+            title: 'Bearbeiten',
             onTap: () async {
               Navigator.of(context).pop();
               final changed = await context.push<bool>(
@@ -191,19 +228,19 @@ class _TripDetailScreenState extends State<TripDetailScreen>
               if (changed == true && mounted) _refresh();
             },
           ),
-          _menuTile(
-            context,
-            icon: Icons.group_rounded,
-            label: 'Teilnehmer verwalten',
+          DesignListTile(
+            padding: tilePadding,
+            leading: Icon(Icons.group_rounded, color: tokens.primary, size: 20),
+            title: 'Teilnehmer verwalten',
             onTap: () {
               Navigator.of(context).pop();
               _manageParticipants();
             },
           ),
-          _menuTile(
-            context,
-            icon: Icons.event_rounded,
-            label: 'Event hinzufügen',
+          DesignListTile(
+            padding: tilePadding,
+            leading: Icon(Icons.event_rounded, color: tokens.primary, size: 20),
+            title: 'Event hinzufügen',
             onTap: () async {
               Navigator.of(context).pop();
               final changed = await context.push<bool>(
@@ -212,10 +249,10 @@ class _TripDetailScreenState extends State<TripDetailScreen>
               if (changed == true && mounted) _refresh();
             },
           ),
-          _menuTile(
-            context,
-            icon: Icons.hotel_rounded,
-            label: 'Unterkunft hinzufügen',
+          DesignListTile(
+            padding: tilePadding,
+            leading: Icon(Icons.hotel_rounded, color: tokens.primary, size: 20),
+            title: 'Unterkunft hinzufügen',
             onTap: () async {
               Navigator.of(context).pop();
               final changed = await context.push<bool>(
@@ -224,37 +261,20 @@ class _TripDetailScreenState extends State<TripDetailScreen>
               if (changed == true && mounted) _refresh();
             },
           ),
-          _menuTile(
-            context,
-            icon: Icons.delete_outline_rounded,
-            label: 'Löschen',
-            danger: true,
+          DesignListTile(
+            padding: tilePadding,
+            leading: Icon(
+              Icons.delete_outline_rounded,
+              color: tokens.danger,
+              size: 20,
+            ),
+            title: 'Löschen',
             onTap: () {
               Navigator.of(context).pop();
               _confirmDelete();
             },
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _menuTile(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    bool danger = false,
-  }) {
-    final tokens = DesignTheme.of(context);
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: tokens.spaceXs),
-      child: DesignButton(
-        label: label,
-        variant: danger ? DesignButtonVariant.ghost : DesignButtonVariant.text,
-        icon: icon,
-        fullWidth: true,
-        onPressed: onTap,
       ),
     );
   }
@@ -297,45 +317,14 @@ class _TripDetailScreenState extends State<TripDetailScreen>
   }
 
   Future<void> _confirmDelete() async {
-    final tokens = DesignTheme.of(context);
-    final confirmed = await showDesignSheet<bool>(
+    final confirmed = await showDesignDialog<bool>(
       context: context,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DesignText(
-            'Reise löschen?',
-            style: DesignTextStyle.subtitle,
-            color: tokens.textHigh,
-          ),
-          SizedBox(height: tokens.spaceSm),
-          DesignText(
-            'Die Reise, zugehörige Erinnerungen (Stories) und alle weiteren '
-            'Daten werden dauerhaft gelöscht.',
-            style: DesignTextStyle.body,
-            color: tokens.textLow,
-          ),
-          SizedBox(height: tokens.spaceMd),
-          Row(
-            children: [
-              Expanded(
-                child: DesignButton(
-                  label: 'Abbrechen',
-                  variant: DesignButtonVariant.outlined,
-                  onPressed: () => Navigator.pop(context, false),
-                ),
-              ),
-              SizedBox(width: tokens.spaceMd),
-              Expanded(
-                child: DesignButton(
-                  label: 'Löschen',
-                  onPressed: () => Navigator.pop(context, true),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      title: 'Reise löschen?',
+      message:
+          'Die Reise, zugehörige Erinnerungen (Stories) und alle weiteren '
+          'Daten werden dauerhaft gelöscht.',
+      cancelLabel: 'Abbrechen',
+      confirmLabel: 'Löschen',
     );
     if (confirmed != true || !mounted) return;
     try {
@@ -347,7 +336,7 @@ class _TripDetailScreenState extends State<TripDetailScreen>
     } catch (e, st) {
       _log.warning('Failed to delete trip', e, st);
       if (!mounted) return;
-      showDesignToast(context, 'Fehler beim Löschen.');
+      showDesignToast(context, describeApiError(e));
     }
   }
 
@@ -359,17 +348,26 @@ class _TripDetailScreenState extends State<TripDetailScreen>
           DesignSubpageHeader(
             leading: DesignIconButton(
               icon: Icons.arrow_back_rounded,
-              onPressed: () => context.pop(),
+              semanticLabel: 'Zurück',
+              tooltip: 'Zurück',
+              onPressed: _navigateBack,
             ),
             title: _trip?.name ?? 'Reise',
             actions: [
               if (_trip != null && _trip!.canEdit)
                 DesignIconButton(
                   icon: Icons.more_vert_rounded,
+                  semanticLabel: 'Weitere Optionen',
+                  tooltip: 'Weitere Optionen',
                   onPressed: _openMenu,
                 ),
               if (_trip != null)
-                DesignIconButton(icon: Icons.flag_rounded, onPressed: _report),
+                DesignIconButton(
+                  icon: Icons.flag_rounded,
+                  semanticLabel: 'Reise melden',
+                  tooltip: 'Reise melden',
+                  onPressed: _report,
+                ),
             ],
           ),
           Expanded(child: _buildBodyWithFab()),
@@ -388,6 +386,8 @@ class _TripDetailScreenState extends State<TripDetailScreen>
       return DesignRefreshIndicator(
         onRefresh: _load,
         child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.all(tokens.spaceXl),
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -396,6 +396,13 @@ class _TripDetailScreenState extends State<TripDetailScreen>
                   'Fehler beim Laden der Reisedetails',
                   style: DesignTextStyle.body,
                   color: tokens.textHigh,
+                  linkify: false,
+                ),
+                SizedBox(height: tokens.spaceSm),
+                DesignText(
+                  _error!,
+                  style: DesignTextStyle.label,
+                  color: tokens.textLow,
                 ),
                 SizedBox(height: tokens.spaceMd),
                 DesignButton(
@@ -412,18 +419,19 @@ class _TripDetailScreenState extends State<TripDetailScreen>
 
     final trip = _trip;
     final controller = _controller;
-    if (trip == null || controller == null) {
+    final tabController = _tabController;
+    if (trip == null || controller == null || tabController == null) {
       return Center(
         child: DesignText(
           'Reise nicht gefunden',
           style: DesignTextStyle.body,
           color: tokens.textLow,
+          linkify: false,
         ),
       );
     }
 
-    final auth = AppScope.of(context).auth;
-    final currentUserId = auth.userId;
+    final currentUserId = AppScope.of(context).auth.userId;
 
     final tabTitles = _getTabTitles(trip);
     final mapTabIndex = tabTitles.indexOf('Karte');
@@ -441,8 +449,9 @@ class _TripDetailScreenState extends State<TripDetailScreen>
               trip: trip,
               controller: controller,
               currentUserId: currentUserId,
+              onRefresh: _refresh,
               onSelectMapTab: mapTabIndex != -1
-                  ? () => _tabController?.animateTo(mapTabIndex)
+                  ? () => tabController.animateTo(mapTabIndex)
                   : null,
             ),
           );
@@ -458,6 +467,7 @@ class _TripDetailScreenState extends State<TripDetailScreen>
             TripEventsSection(
               controller: controller,
               currentUserId: currentUserId,
+              onRefresh: _refresh,
               onChanged: controller.refresh,
             ),
           );
@@ -468,11 +478,15 @@ class _TripDetailScreenState extends State<TripDetailScreen>
               controller: controller,
               ticket: trip.ticket,
               ticketUrl: trip.ticketUrl,
+              hasFab: trip.hastickets == '1',
+              onRefresh: _refresh,
             ),
           );
           break;
         case 'Zahlungen':
-          tabViews.add(TripPaymentsSection(controller: controller));
+          tabViews.add(
+            TripPaymentsSection(controller: controller, onRefresh: _refresh),
+          );
           break;
         case 'Erinnerungen':
           tabViews.add(
@@ -484,29 +498,26 @@ class _TripDetailScreenState extends State<TripDetailScreen>
             TripMapSection(
               controller: controller,
               currentUserId: currentUserId,
+              canEdit: trip.canEdit,
+              onChanged: _refresh,
             ),
           );
           break;
       }
     }
 
-    _ensureTabController(tabItems.length);
-
-    return DesignRefreshIndicator(
-      onRefresh: _refresh,
-      child: Column(
-        children: [
-          DesignTabBar(
-            index: _currentTabIndex.clamp(0, tabItems.length - 1),
-            scrollable: tabItems.length > 3,
-            onChanged: (i) => _tabController?.animateTo(i),
-            items: tabItems,
-          ),
-          Expanded(
-            child: TabBarView(controller: _tabController, children: tabViews),
-          ),
-        ],
-      ),
+    return Column(
+      children: [
+        DesignTabBar(
+          index: _currentTabIndex.clamp(0, tabItems.length - 1),
+          scrollable: tabItems.length > 3,
+          onChanged: (i) => tabController.animateTo(i),
+          items: tabItems,
+        ),
+        Expanded(
+          child: TabBarView(controller: tabController, children: tabViews),
+        ),
+      ],
     );
   }
 
@@ -539,6 +550,7 @@ class _TripDetailScreenState extends State<TripDetailScreen>
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
+        final tokens = DesignTheme.of(context);
         final tabTitles = _getTabTitles(_trip!);
         final ticketsTabIndex = tabTitles.indexOf('Tickets');
         final showFab =
@@ -551,12 +563,13 @@ class _TripDetailScreenState extends State<TripDetailScreen>
             _buildBody(),
             if (showFab)
               Positioned(
-                right: DesignTheme.of(context).spaceLg,
-                bottom: DesignTheme.of(context).spaceLg,
+                right: tokens.spaceLg,
+                bottom: tokens.spaceLg,
                 child: DesignFab(
                   icon: Icons.qr_code_scanner_rounded,
                   onPressed: _addTicket,
                   tooltip: 'Ticket hinzufügen',
+                  semanticLabel: 'Ticket hinzufügen',
                 ),
               ),
           ],

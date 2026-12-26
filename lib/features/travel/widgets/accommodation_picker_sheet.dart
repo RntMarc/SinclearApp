@@ -86,84 +86,92 @@ class _AccommodationPickerState extends State<_AccommodationPicker> {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final visible = _visible;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DesignText(
-          widget.title,
-          style: DesignTextStyle.subtitle,
-          color: tokens.textHigh,
-        ),
-        if (widget.description != null) ...[
-          SizedBox(height: tokens.spaceXs),
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           DesignText(
-            widget.description!,
-            style: DesignTextStyle.body,
-            color: tokens.textLow,
+            widget.title,
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
           ),
-        ],
-        SizedBox(height: tokens.spaceMd),
-        if (widget.searchable) ...[
-          DesignTextField(
-            hint: 'Unterkunft suchen',
-            controller: _search,
-            prefixIcon: Icons.search_rounded,
-            onChanged: (_) => setState(() {}),
-          ),
-          SizedBox(height: tokens.spaceMd),
-        ],
-        if (widget.allowNone)
-          DesignListTile(
-            leading: Icon(Icons.block_rounded, color: tokens.textLow, size: 20),
-            title: 'Keine Unterkunft',
-            trailing: widget.selectedId == null
-                ? Icon(Icons.check_rounded, color: tokens.primary, size: 18)
-                : null,
-            padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
-            onTap: () => Navigator.pop(context, ''),
-          ),
-        if (visible.isEmpty)
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
-            child: DesignText(
-              'Keine Unterkünfte verfügbar.',
+          if (widget.description != null) ...[
+            SizedBox(height: tokens.spaceXs),
+            DesignText(
+              widget.description!,
               style: DesignTextStyle.body,
               color: tokens.textLow,
             ),
-          )
-        else
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 360),
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: visible.length,
-              itemBuilder: (context, index) {
-                final accommodation = visible[index];
-                return DesignListTile(
-                  leading: Icon(
-                    accommodation.ishotel == 1
-                        ? Icons.hotel_rounded
-                        : Icons.home_rounded,
-                    color: tokens.textHigh,
-                    size: 20,
-                  ),
-                  title: accommodation.name,
-                  subtitle: accommodation.address,
-                  trailing: accommodation.id == widget.selectedId
-                      ? Icon(
-                          Icons.check_rounded,
-                          color: tokens.primary,
-                          size: 18,
-                        )
-                      : null,
-                  padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
-                  onTap: () => Navigator.pop(context, accommodation.id),
-                );
-              },
+          ],
+          SizedBox(height: tokens.spaceLg),
+          if (widget.searchable) ...[
+            DesignTextField(
+              hint: 'Unterkunft suchen',
+              controller: _search,
+              prefixIcon: Icons.search_rounded,
+              onChanged: (_) => setState(() {}),
             ),
-          ),
-      ],
+            SizedBox(height: tokens.spaceMd),
+          ],
+          if (widget.allowNone)
+            DesignListTile(
+              leading: Icon(
+                Icons.block_rounded,
+                color: tokens.textLow,
+                size: 20,
+              ),
+              title: 'Keine Unterkunft',
+              trailing: widget.selectedId == null
+                  ? Icon(Icons.check_rounded, color: tokens.primary, size: 18)
+                  : null,
+              padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+              onTap: () => Navigator.pop(context, ''),
+            ),
+          if (visible.isEmpty)
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+              child: DesignText(
+                'Keine Unterkünfte verfügbar.',
+                style: DesignTextStyle.body,
+                color: tokens.textLow,
+                linkify: false,
+              ),
+            )
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 360),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: visible.length,
+                itemBuilder: (context, index) {
+                  final accommodation = visible[index];
+                  return DesignListTile(
+                    leading: Icon(
+                      accommodation.ishotel == 1
+                          ? Icons.hotel_rounded
+                          : Icons.home_rounded,
+                      color: tokens.textHigh,
+                      size: 20,
+                    ),
+                    title: accommodation.name,
+                    subtitle: accommodation.address,
+                    trailing: accommodation.id == widget.selectedId
+                        ? Icon(
+                            Icons.check_rounded,
+                            color: tokens.primary,
+                            size: 18,
+                          )
+                        : null,
+                    padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+                    onTap: () => Navigator.pop(context, accommodation.id),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

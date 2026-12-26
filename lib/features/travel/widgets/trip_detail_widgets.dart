@@ -1,19 +1,20 @@
 import 'dart:developer' as developer;
 
-import 'package:material_ui/material_ui.dart';
-import '../../../design/widgets/composite/design_toast.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../../../core/di/app_scope.dart';
-import '../../../core/image/image_provider_helper.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/date_utils.dart';
-import '../../../core/utils/url_helper.dart';
 import '../../../core/widgets/async_section.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_map_card.dart';
 import '../../../design/widgets/composite/design_map_marker.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_toast.dart';
+import '../../../design/widgets/composite/design_user_card.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
@@ -24,15 +25,13 @@ import '../../subscription/screens/subscription_detail_screen.dart';
 import '../../subscription/widgets/subscription_card.dart';
 import '../../weather/widgets/weather_card.dart';
 import '../models/travel_models.dart';
-import '../screens/accommodation_detail_screen.dart';
-import '../screens/accommodation_form_screen.dart';
-import '../screens/event_detail_screen.dart';
 import '../services/trip_data_controller.dart';
 import '../travel_error_messages.dart';
-import '../widgets/accommodation_picker_sheet.dart';
-import '../widgets/ticket_delete_flow.dart';
-import '../widgets/ticket_preview_page.dart';
-import '../../../design/widgets/composite/design_user_card.dart';
+import 'accommodation_picker_sheet.dart';
+import 'ticket_delete_flow.dart';
+import 'travel_ticket_widgets.dart';
+
+const double _travelContentMaxWidth = 960;
 
 /// Overview tab: loads accommodations and participants independently, so a
 /// failure in one only replaces that part with an inline error.
@@ -40,6 +39,7 @@ class TripOverviewSection extends StatelessWidget {
   final TravelTrip trip;
   final TripDataController controller;
   final String? currentUserId;
+  final Future<void> Function()? onRefresh;
   final VoidCallback? onSelectMapTab;
 
   const TripOverviewSection({
@@ -47,157 +47,195 @@ class TripOverviewSection extends StatelessWidget {
     required this.trip,
     required this.controller,
     this.currentUserId,
+    this.onRefresh,
     this.onSelectMapTab,
   });
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(tokens.spaceLg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (trip.description != null) ...[
-            DesignText(
-              trip.description!,
-              style: DesignTextStyle.body,
-              color: tokens.textHigh,
-            ),
-          ],
-          SizedBox(height: tokens.spaceSm),
-          DesignText(
-            trip.allDay
-                ? formatDayRange(trip.startDate, trip.endDate)
-                : formatInstantRangeInZone(
-                    trip.startAt,
-                    trip.endAt,
-                    trip.timezone,
-                  ),
-            style: DesignTextStyle.label,
-            color: tokens.textLow,
-          ),
-          SizedBox(height: tokens.spaceLg),
-          AsyncSection<List<TravelAccommodation>>(
-            future: controller.accommodations,
-            keepAlive: true,
-            skeleton: const _AccommodationsSkeleton(),
-            builder: (context, accommodations) {
-              if (accommodations.isEmpty) return const SizedBox.shrink();
-              final myAccommodation = currentUserId != null
-                  ? accommodations.firstWhere(
-                      (a) => a.users.any((u) => u.id == currentUserId),
-                      orElse: () => accommodations.first,
-                    )
-                  : null;
-              final hasWeatherLocation =
-                  myAccommodation != null &&
-                  ((myAccommodation.citySlug != null &&
-                          myAccommodation.citySlug!.isNotEmpty) ||
-                      (myAccommodation.latitude != null &&
-                          myAccommodation.longitude != null));
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TripAccommodationMap(
-                    accommodations: accommodations,
-                    currentUserId: currentUserId,
-                    onTap: onSelectMapTab,
-                  ),
-                  if (hasWeatherLocation) ...[
-                    SizedBox(height: tokens.spaceLg),
-                    WeatherSummaryCard(
-                      citySlug: myAccommodation.citySlug,
-                      lat: myAccommodation.latitude,
-                      lon: myAccommodation.longitude,
-                      locationName: myAccommodation.name,
+    final scroll = SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        tokens.spaceSm,
+        tokens.spaceLg,
+        tokens.spaceXl,
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _travelContentMaxWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (trip.description != null && trip.description!.isNotEmpty) ...[
+                DesignText(
+                  trip.description!,
+                  style: DesignTextStyle.body,
+                  color: tokens.textHigh,
+                ),
+                SizedBox(height: tokens.spaceSm),
+              ],
+              DesignText(
+                trip.allDay
+                    ? formatDayRange(trip.startDate, trip.endDate)
+                    : formatInstantRangeInZone(
+                        trip.startAt,
+                        trip.endAt,
+                        trip.timezone,
+                      ),
+                style: DesignTextStyle.label,
+                color: tokens.textLow,
+              ),
+              if (!trip.allDay) ...[
+                SizedBox(height: tokens.spaceXs),
+                Row(
+                  children: [
+                    Icon(Icons.public_rounded, size: 16, color: tokens.textLow),
+                    SizedBox(width: tokens.spaceXs),
+                    Expanded(
+                      child: DesignText(
+                        trip.timezone,
+                        style: DesignTextStyle.label,
+                        color: tokens.textLow,
+                      ),
                     ),
                   ],
-                  SizedBox(height: tokens.spaceLg),
-                  Row(
+                ),
+              ],
+              SizedBox(height: tokens.spaceLg),
+              AsyncSection<List<TravelAccommodation>>(
+                future: controller.accommodations,
+                keepAlive: true,
+                skeleton: const _AccommodationsSkeleton(),
+                builder: (context, accommodations) {
+                  final myAccommodation =
+                      accommodations.isNotEmpty && currentUserId != null
+                      ? accommodations.firstWhere(
+                          (a) => a.users.any((u) => u.id == currentUserId),
+                          orElse: () => accommodations.first,
+                        )
+                      : null;
+                  final hasWeatherLocation =
+                      myAccommodation != null &&
+                      ((myAccommodation.citySlug != null &&
+                              myAccommodation.citySlug!.isNotEmpty) ||
+                          (myAccommodation.latitude != null &&
+                              myAccommodation.longitude != null));
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: DesignText(
-                          'Unterkünfte',
-                          style: DesignTextStyle.subtitle,
-                          color: tokens.textHigh,
+                      if (accommodations.isNotEmpty) ...[
+                        TripAccommodationMap(
+                          accommodations: accommodations,
+                          currentUserId: currentUserId,
+                          onTap: onSelectMapTab,
                         ),
+                        if (hasWeatherLocation) ...[
+                          SizedBox(height: tokens.spaceLg),
+                          WeatherSummaryCard(
+                            citySlug: myAccommodation.citySlug,
+                            lat: myAccommodation.latitude,
+                            lon: myAccommodation.longitude,
+                            locationName: myAccommodation.name,
+                          ),
+                        ],
+                        SizedBox(height: tokens.spaceLg),
+                      ],
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DesignText(
+                              'Unterkünfte',
+                              style: DesignTextStyle.subtitle,
+                              color: tokens.textHigh,
+                            ),
+                          ),
+                          DesignIconButton(
+                            icon: Icons.add_rounded,
+                            tooltip: 'Unterkunft hinzufügen',
+                            semanticLabel: 'Unterkunft hinzufügen',
+                            onPressed: () => _addAccommodation(context),
+                          ),
+                        ],
                       ),
-                      Tooltip(
-                        message: 'Unterkunft hinzufügen',
-                        child: DesignIconButton(
-                          icon: Icons.add_rounded,
-                          onPressed: () => _addAccommodation(context),
+                      if (accommodations.isEmpty) ...[
+                        SizedBox(height: tokens.spaceSm),
+                        DesignText(
+                          'Noch keine Unterkünfte hinterlegt.',
+                          style: DesignTextStyle.body,
+                          color: tokens.textLow,
+                          linkify: false,
                         ),
-                      ),
+                      ] else ...[
+                        if (currentUserId != null) ...[
+                          SizedBox(height: tokens.spaceMd),
+                          _MyAccommodationTile(
+                            accommodations: accommodations,
+                            currentUserId: currentUserId!,
+                            tripId: trip.id,
+                            onChanged: controller.refresh,
+                          ),
+                        ],
+                        SizedBox(height: tokens.spaceMd),
+                        for (final (index, a) in accommodations.indexed) ...[
+                          if (index > 0) SizedBox(height: tokens.spaceMd),
+                          TripAccommodationCard(
+                            accommodation: a,
+                            isMine:
+                                currentUserId != null &&
+                                a.users.any((u) => u.id == currentUserId),
+                            tripId: trip.id,
+                            canEdit: trip.canEdit,
+                            onChanged: controller.refresh,
+                          ),
+                        ],
+                      ],
                     ],
-                  ),
-                  if (currentUserId != null) ...[
-                    SizedBox(height: tokens.spaceSm),
-                    _MyAccommodationTile(
-                      accommodations: accommodations,
-                      currentUserId: currentUserId!,
-                      tripId: trip.id,
-                      onChanged: controller.refresh,
-                    ),
-                  ],
-                  SizedBox(height: tokens.spaceSm),
-                  ...accommodations.map(
-                    (a) => TripAccommodationCard(
-                      accommodation: a,
-                      isMine:
-                          currentUserId != null &&
-                          a.users.any((u) => u.id == currentUserId),
-                      tripId: trip.id,
-                      canEdit: trip.canEdit,
-                      onChanged: controller.refresh,
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          AsyncSection<List<TravelParticipant>>(
-            future: controller.participants,
-            keepAlive: true,
-            skeleton: const _ParticipantsSkeleton(),
-            builder: (context, participants) {
-              if (participants.isEmpty) return const SizedBox.shrink();
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(height: tokens.spaceXl),
-                  DesignText(
-                    'Teilnehmer',
-                    style: DesignTextStyle.subtitle,
-                    color: tokens.textHigh,
-                  ),
-                  SizedBox(height: tokens.spaceSm),
-                  ...participants.map(
-                    (p) => Padding(
-                      padding: EdgeInsets.only(bottom: tokens.spaceSm),
-                      child: DesignUserCard(
-                        name: p.displayName,
-                        imageUrl: p.image,
-                        compact: true,
+                  );
+                },
+              ),
+              AsyncSection<List<TravelParticipant>>(
+                future: controller.participants,
+                keepAlive: true,
+                skeleton: const _ParticipantsSkeleton(),
+                builder: (context, participants) {
+                  if (participants.isEmpty) return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(height: tokens.spaceXl),
+                      DesignText(
+                        'Teilnehmer',
+                        style: DesignTextStyle.subtitle,
+                        color: tokens.textHigh,
                       ),
-                    ),
-                  ),
-                ],
-              );
-            },
+                      SizedBox(height: tokens.spaceSm),
+                      for (final (index, p) in participants.indexed) ...[
+                        if (index > 0) SizedBox(height: tokens.spaceSm),
+                        DesignUserCard(
+                          name: p.displayName,
+                          imageUrl: p.image,
+                          compact: true,
+                        ),
+                      ],
+                    ],
+                  );
+                },
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
+    if (onRefresh == null) return scroll;
+    return DesignRefreshIndicator(onRefresh: onRefresh!, child: scroll);
   }
 
   Future<void> _addAccommodation(BuildContext context) async {
-    final changed = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AccommodationFormScreen(tripId: trip.id),
-      ),
+    final changed = await context.push<bool>(
+      '/reisen/${trip.id}/unterkunft/neu',
     );
     if (changed == true) controller.refresh();
   }
@@ -257,8 +295,12 @@ class _MyAccommodationTile extends StatelessWidget {
     final tokens = DesignTheme.of(context);
     final mine = _mine;
     return DesignCard(
+      margin: EdgeInsets.zero,
       onTap: () => _pick(context),
       padding: EdgeInsets.all(tokens.spaceMd),
+      semanticLabel: mine != null
+          ? 'Meine Unterkunft: ${mine.name} ändern'
+          : 'Mir eine Unterkunft zuweisen',
       child: Row(
         children: [
           Icon(
@@ -274,6 +316,7 @@ class _MyAccommodationTile extends StatelessWidget {
                   : 'Mir eine Unterkunft zuweisen',
               style: DesignTextStyle.body,
               color: mine != null ? tokens.textHigh : tokens.textLow,
+              linkify: false,
             ),
           ),
           Icon(Icons.chevron_right_rounded, color: tokens.textLow, size: 20),
@@ -283,6 +326,7 @@ class _MyAccommodationTile extends StatelessWidget {
   }
 }
 
+/// Statische Karten-Vorschau der Reise-Unterkünfte im Übersichts-Tab.
 class TripAccommodationMap extends StatelessWidget {
   final List<TravelAccommodation> accommodations;
   final String? currentUserId;
@@ -333,6 +377,7 @@ class TripAccommodationMap extends StatelessWidget {
   }
 }
 
+/// Einzelne Unterkunfts-Karte in der Reise-Übersicht.
 class TripAccommodationCard extends StatelessWidget {
   final TravelAccommodation accommodation;
   final bool isMine;
@@ -355,20 +400,14 @@ class TripAccommodationCard extends StatelessWidget {
     return DesignCard(
       onTap: tripId != null
           ? () async {
-              final changed = await Navigator.push<bool>(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => AccommodationDetailScreen(
-                    tripId: tripId!,
-                    accommodationId: accommodation.id,
-                    canEdit: canEdit,
-                  ),
-                ),
+              final changed = await context.push<bool>(
+                '/reisen/$tripId/unterkunft/${accommodation.id}',
+                extra: canEdit,
               );
               if (changed == true) onChanged?.call();
             }
           : null,
-      margin: EdgeInsets.only(bottom: tokens.spaceSm),
+      margin: EdgeInsets.zero,
       padding: EdgeInsets.all(tokens.spaceMd),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -387,12 +426,17 @@ class TripAccommodationCard extends StatelessWidget {
                   accommodation.name,
                   style: DesignTextStyle.body,
                   color: isMine ? tokens.primary : tokens.textHigh,
+                  linkify: false,
                 ),
               ),
-              if (isMine) const DesignBadge(label: 'Meine Unterkunft'),
+              if (isMine) ...[
+                SizedBox(width: tokens.spaceXs),
+                const DesignBadge(label: 'Meine'),
+              ],
             ],
           ),
-          if (accommodation.address != null) ...[
+          if (accommodation.address != null &&
+              accommodation.address!.isNotEmpty) ...[
             SizedBox(height: tokens.spaceXs),
             DesignText(
               accommodation.address!,
@@ -420,15 +464,18 @@ class TripAccommodationCard extends StatelessWidget {
   }
 }
 
+/// Events-Tab einer Reise, gruppiert nach Aktuell / Kommend / Vergangen.
 class TripEventsTab extends StatelessWidget {
   final List<TravelEvent> events;
   final String? currentUserId;
+  final Future<void> Function()? onRefresh;
   final VoidCallback? onChanged;
 
   const TripEventsTab({
     super.key,
     required this.events,
     this.currentUserId,
+    this.onRefresh,
     this.onChanged,
   });
 
@@ -436,13 +483,21 @@ class TripEventsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     if (events.isEmpty) {
-      return Center(
-        child: DesignText(
-          'Keine Events für diese Reise',
-          style: DesignTextStyle.body,
-          color: tokens.textLow,
+      final empty = SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.all(tokens.spaceXl),
+        child: Center(
+          child: DesignText(
+            'Keine Events für diese Reise',
+            style: DesignTextStyle.body,
+            color: tokens.textLow,
+            linkify: false,
+          ),
         ),
       );
+      return onRefresh == null
+          ? empty
+          : DesignRefreshIndicator(onRefresh: onRefresh!, child: empty);
     }
 
     final now = DateTime.now();
@@ -451,7 +506,7 @@ class TripEventsTab extends StatelessWidget {
     final past = <TravelEvent>[];
 
     for (final e in events) {
-      if (e.startInstant.isBefore(now) && e.endInstant.isAfter(now)) {
+      if (!e.startInstant.isAfter(now) && !e.endInstant.isBefore(now)) {
         current.add(e);
       } else if (e.startInstant.isAfter(now)) {
         future.add(e);
@@ -464,47 +519,93 @@ class TripEventsTab extends StatelessWidget {
     future.sort((a, b) => a.startInstant.compareTo(b.startInstant));
     past.sort((a, b) => b.endInstant.compareTo(a.endInstant));
 
-    Widget section(String title, List<TravelEvent> items) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              tokens.spaceLg,
-              tokens.spaceLg,
-              tokens.spaceLg,
-              tokens.spaceSm,
-            ),
-            child: DesignText(
-              title,
-              style: DesignTextStyle.subtitle,
-              color: tokens.textHigh,
-            ),
-          ),
-          ...items.map(
-            (e) => TripEventCard(
-              event: e,
-              currentUserId: currentUserId,
-              onChanged: onChanged,
-            ),
-          ),
-        ],
-      );
-    }
-
-    return SingleChildScrollView(
-      padding: EdgeInsets.only(bottom: tokens.spaceXl),
-      child: Column(
-        children: [
-          if (current.isNotEmpty) section('Aktuelle Events', current),
-          if (future.isNotEmpty) section('Kommende Events', future),
-          if (past.isNotEmpty) section('Vergangene Events', past),
-        ],
+    final scroll = SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        tokens.spaceSm,
+        tokens.spaceLg,
+        tokens.spaceXl,
       ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _travelContentMaxWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (current.isNotEmpty)
+                _EventGroup(
+                  title: 'Aktuelle Events',
+                  items: current,
+                  currentUserId: currentUserId,
+                  onChanged: onChanged,
+                ),
+              if (future.isNotEmpty)
+                _EventGroup(
+                  title: 'Kommende Events',
+                  items: future,
+                  currentUserId: currentUserId,
+                  onChanged: onChanged,
+                ),
+              if (past.isNotEmpty)
+                _EventGroup(
+                  title: 'Vergangene Events',
+                  items: past,
+                  currentUserId: currentUserId,
+                  onChanged: onChanged,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (onRefresh == null) return scroll;
+    return DesignRefreshIndicator(onRefresh: onRefresh!, child: scroll);
+  }
+}
+
+class _EventGroup extends StatelessWidget {
+  const _EventGroup({
+    required this.title,
+    required this.items,
+    required this.currentUserId,
+    required this.onChanged,
+  });
+
+  final String title;
+  final List<TravelEvent> items;
+  final String? currentUserId;
+  final VoidCallback? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: tokens.spaceLg, bottom: tokens.spaceSm),
+          child: DesignText(
+            title,
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+        ),
+        for (final (index, e) in items.indexed) ...[
+          if (index > 0) SizedBox(height: tokens.spaceMd),
+          TripEventCard(
+            event: e,
+            currentUserId: currentUserId,
+            onChanged: onChanged,
+          ),
+        ],
+      ],
     );
   }
 }
 
+/// Einzelne Event-Karte im Events-Tab einer Reise.
 class TripEventCard extends StatelessWidget {
   final TravelEvent event;
   final String? currentUserId;
@@ -525,110 +626,111 @@ class TripEventCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final participating = _isParticipating;
+    final route = event.trip != null
+        ? '/reisen/${event.trip}/events/${event.id}'
+        : '/reisen/einzelevent/${event.id}';
 
-    return Opacity(
-      opacity: participating ? 1.0 : 0.5,
-      child: DesignCard(
-        onTap: () async {
-          final changed = await Navigator.push<bool>(
-            context,
-            MaterialPageRoute(
-              builder: (context) => TravelEventDetailScreen(id: event.id),
-            ),
-          );
-          if (changed == true) onChanged?.call();
-        },
-        margin: EdgeInsets.fromLTRB(
-          tokens.spaceLg,
-          0,
-          tokens.spaceLg,
-          tokens.spaceSm,
-        ),
-        padding: EdgeInsets.all(tokens.spaceMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.event_rounded, color: tokens.primary, size: 20),
-                SizedBox(width: tokens.spaceSm),
-                Expanded(
-                  child: DesignText(
-                    event.name,
-                    style: DesignTextStyle.body,
-                    color: tokens.textHigh,
+    return DesignCard(
+      onTap: () async {
+        final changed = await context.push<bool>(route);
+        if (changed == true) onChanged?.call();
+      },
+      margin: EdgeInsets.zero,
+      padding: EdgeInsets.all(tokens.spaceMd),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.event_rounded,
+                color: participating ? tokens.primary : tokens.textLow,
+                size: 20,
+              ),
+              SizedBox(width: tokens.spaceSm),
+              Expanded(
+                child: DesignText(
+                  event.name,
+                  style: DesignTextStyle.body,
+                  color: participating ? tokens.textHigh : tokens.textLow,
+                  linkify: false,
+                ),
+              ),
+              if (!participating) ...[
+                SizedBox(width: tokens.spaceXs),
+                const DesignBadge(label: 'Nicht dabei'),
+              ],
+              if (event.hastickets == '1')
+                Padding(
+                  padding: EdgeInsets.only(left: tokens.spaceXs),
+                  child: Icon(
+                    Icons.confirmation_number_rounded,
+                    size: 16,
+                    color: tokens.warning,
                   ),
                 ),
-                if (!participating) const DesignBadge(label: 'Nicht dabei'),
-                if (event.hastickets == '1')
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4),
-                    child: Icon(
-                      Icons.confirmation_number_rounded,
-                      size: 16,
-                      color: tokens.warning,
-                    ),
+            ],
+          ),
+          SizedBox(height: tokens.spaceXs),
+          DesignText(
+            event.allDay
+                ? formatDayRange(event.startDate, event.endDate)
+                : formatInstantRangeInZone(
+                    event.startAt,
+                    event.endAt,
+                    event.timezone,
                   ),
-              ],
-            ),
+            style: DesignTextStyle.label,
+            color: tokens.textLow,
+          ),
+          if (event.address != null && event.address!.isNotEmpty) ...[
             SizedBox(height: tokens.spaceXs),
-            DesignText(
-              event.allDay
-                  ? formatDayRange(event.startDate, event.endDate)
-                  : formatInstantRangeInZone(
-                      event.startAt,
-                      event.endAt,
-                      event.timezone,
-                    ),
-              style: DesignTextStyle.label,
-              color: tokens.textLow,
-            ),
-            if (event.address != null) ...[
-              SizedBox(height: tokens.spaceXs),
-              Row(
-                children: [
-                  Icon(
-                    Icons.location_on_rounded,
-                    size: 16,
+            Row(
+              children: [
+                Icon(
+                  Icons.location_on_rounded,
+                  size: 16,
+                  color: tokens.textLow,
+                ),
+                SizedBox(width: tokens.spaceXs),
+                Expanded(
+                  child: DesignText(
+                    event.address!,
+                    style: DesignTextStyle.label,
                     color: tokens.textLow,
                   ),
-                  SizedBox(width: tokens.spaceXs),
-                  Expanded(
-                    child: DesignText(
-                      event.address!,
-                      style: DesignTextStyle.label,
-                      color: tokens.textLow,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            if (event.participants.isNotEmpty) ...[
-              SizedBox(height: tokens.spaceSm),
-              Wrap(
-                spacing: tokens.spaceXs,
-                runSpacing: tokens.spaceXs,
-                children: event.participants.map((p) {
-                  return DesignAvatar(
-                    imageUrl: p.image,
-                    name: p.displayName,
-                    size: 24,
-                  );
-                }).toList(),
-              ),
-            ],
+                ),
+              ],
+            ),
           ],
-        ),
+          if (event.participants.isNotEmpty) ...[
+            SizedBox(height: tokens.spaceSm),
+            Wrap(
+              spacing: tokens.spaceXs,
+              runSpacing: tokens.spaceXs,
+              children: event.participants.map((p) {
+                return DesignAvatar(
+                  imageUrl: p.image,
+                  name: p.displayName,
+                  size: 24,
+                );
+              }).toList(),
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
+/// Tickets-Tab einer Reise mit Gruppen-, Event- und persönlichen Tickets.
 class TripTicketsTab extends StatelessWidget {
   final List<TravelEventTicket> tickets;
   final List<TravelEvent> events;
   final String? ticket;
   final String? ticketUrl;
+  final bool hasFab;
+  final Future<void> Function()? onRefresh;
   final Future<void> Function(TravelEventTicket ticket)? onDelete;
 
   const TripTicketsTab({
@@ -637,6 +739,8 @@ class TripTicketsTab extends StatelessWidget {
     required this.events,
     this.ticket,
     this.ticketUrl,
+    this.hasFab = false,
+    this.onRefresh,
     this.onDelete,
   });
 
@@ -654,232 +758,114 @@ class TripTicketsTab extends StatelessWidget {
         (ticketUrl != null && ticketUrl!.isNotEmpty);
 
     if (tickets.isEmpty && !hasTicketInfo) {
-      return Center(
-        child: DesignText(
-          'Keine Tickets verfügbar',
-          style: DesignTextStyle.body,
-          color: tokens.textLow,
+      final empty = SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.all(tokens.spaceXl),
+        child: Center(
+          child: DesignText(
+            'Keine Tickets verfügbar',
+            style: DesignTextStyle.body,
+            color: tokens.textLow,
+            linkify: false,
+          ),
         ),
       );
+      return onRefresh == null
+          ? empty
+          : DesignRefreshIndicator(onRefresh: onRefresh!, child: empty);
     }
 
     final tripTickets = tickets.where((t) => t.type == 'trip').toList();
     final eventTickets = tickets.where((t) => t.type == 'event').toList();
     final userTickets = tickets.where((t) => t.type == 'user').toList();
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(tokens.spaceLg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (tripTickets.isNotEmpty) ...[
-            DesignText(
-              'Reise-Tickets',
-              style: DesignTextStyle.subtitle,
-              color: tokens.textHigh,
-            ),
-            SizedBox(height: tokens.spaceSm),
-            ...tripTickets.map(
-              (t) => _ticketCard(context, tokens, t, 'Reise-Ticket'),
-            ),
-            SizedBox(height: tokens.spaceLg),
-          ],
-          if (eventTickets.isNotEmpty) ...[
-            DesignText(
-              'Event-Tickets',
-              style: DesignTextStyle.subtitle,
-              color: tokens.textHigh,
-            ),
-            SizedBox(height: tokens.spaceSm),
-            ...eventTickets.map(
-              (t) => _ticketCard(
-                context,
-                tokens,
-                t,
-                'Event: ${_eventName(t.event ?? '')}',
-              ),
-            ),
-            SizedBox(height: tokens.spaceLg),
-          ],
-          if (hasTicketInfo) ...[
-            _ticketInfoCard(tokens, ticket, ticketUrl),
-            SizedBox(height: tokens.spaceLg),
-          ],
-          if (userTickets.isNotEmpty) ...[
-            DesignText(
-              'Meine Tickets',
-              style: DesignTextStyle.subtitle,
-              color: tokens.textHigh,
-            ),
-            SizedBox(height: tokens.spaceSm),
-            ...userTickets.map(
-              (t) => _ticketCard(context, tokens, t, 'Mein Ticket'),
-            ),
-          ],
-        ],
+    final scroll = SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        tokens.spaceSm,
+        tokens.spaceLg,
+        hasFab ? tokens.spaceXxl * 3 : tokens.spaceXl,
       ),
-    );
-  }
-
-  Widget _ticketInfoCard(
-    DesignTokens tokens,
-    String? ticket,
-    String? ticketUrl,
-  ) {
-    final hasUrl = ticketUrl != null && ticketUrl.isNotEmpty;
-    return DesignCard(
-      onTap: hasUrl ? () => launchExternalUrl(ticketUrl) : null,
-      margin: EdgeInsets.only(bottom: tokens.spaceSm),
-      padding: EdgeInsets.all(tokens.spaceMd),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _travelContentMaxWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.confirmation_number_rounded,
-                color: tokens.primary,
-                size: 20,
-              ),
-              SizedBox(width: tokens.spaceSm),
-              Expanded(
-                child: DesignText(
-                  'Ticket-Info',
-                  style: DesignTextStyle.body,
+              if (tripTickets.isNotEmpty) ...[
+                DesignText(
+                  'Reise-Tickets',
+                  style: DesignTextStyle.subtitle,
                   color: tokens.textHigh,
                 ),
-              ),
-              if (hasUrl)
-                Icon(
-                  Icons.open_in_new_rounded,
-                  size: 16,
-                  color: tokens.primary,
-                ),
-            ],
-          ),
-          if (ticket != null && ticket.isNotEmpty) ...[
-            SizedBox(height: tokens.spaceXs),
-            DesignText(
-              ticket,
-              style: DesignTextStyle.label,
-              color: tokens.textLow,
-            ),
-          ],
-          if (hasUrl) ...[
-            SizedBox(height: tokens.spaceXs),
-            DesignText(
-              ticketUrl,
-              style: DesignTextStyle.label,
-              color: tokens.primary,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _ticketCard(
-    BuildContext context,
-    DesignTokens tokens,
-    TravelEventTicket t, [
-    String label = 'Ticket',
-  ]) {
-    final hasQr = t.qrcode != null && t.qrcode!.isNotEmpty;
-    final hasImg = t.image != null && resolveImageProvider(t.image) != null;
-
-    return DesignCard(
-      margin: EdgeInsets.only(bottom: tokens.spaceSm),
-      padding: EdgeInsets.all(tokens.spaceMd),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.confirmation_number_rounded,
-                color: tokens.primary,
-                size: 20,
-              ),
-              SizedBox(width: tokens.spaceSm),
-              Expanded(
-                child: DesignText(
-                  t.title ?? label,
-                  style: DesignTextStyle.body,
-                  color: tokens.textHigh,
-                ),
-              ),
-              if (t.type == 'user' && onDelete != null)
-                DesignIconButton(
-                  icon: Icons.delete_outline_rounded,
-                  onPressed: () => onDelete!(t),
-                ),
-            ],
-          ),
-          if (hasQr || hasImg) ...[
-            SizedBox(height: tokens.spaceSm),
-            SizedBox(
-              height: 120,
-              child: Row(
-                children: [
-                  if (hasQr)
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => TicketPreviewPage(
-                              qrcode: t.qrcode,
-                              title: t.title ?? label,
-                            ),
-                          ),
-                        ),
-                        child: QrImageView(
-                          data: t.qrcode!,
-                          size: 120,
-                          backgroundColor: Colors.white,
-                        ),
-                      ),
-                    ),
-                  if (hasQr && hasImg) SizedBox(width: tokens.spaceSm),
-                  if (hasImg)
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => TicketPreviewPage(
-                              image: t.image,
-                              title: t.title ?? label,
-                            ),
-                          ),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(tokens.radiusSm),
-                          child: Image(
-                            image: resolveImageProvider(t.image)!,
-                            height: 120,
-                            width: double.infinity,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                          ),
-                        ),
-                      ),
-                    ),
+                SizedBox(height: tokens.spaceSm),
+                for (final (index, t) in tripTickets.indexed) ...[
+                  if (index > 0) SizedBox(height: tokens.spaceMd),
+                  TravelTicketCard(
+                    ticket: t,
+                    fallbackLabel: 'Reise-Ticket',
+                    onDelete: onDelete,
+                  ),
                 ],
-              ),
-            ),
-          ],
-        ],
+                SizedBox(height: tokens.spaceLg),
+              ],
+              if (eventTickets.isNotEmpty) ...[
+                DesignText(
+                  'Event-Tickets',
+                  style: DesignTextStyle.subtitle,
+                  color: tokens.textHigh,
+                ),
+                SizedBox(height: tokens.spaceSm),
+                for (final (index, t) in eventTickets.indexed) ...[
+                  if (index > 0) SizedBox(height: tokens.spaceMd),
+                  TravelTicketCard(
+                    ticket: t,
+                    fallbackLabel: 'Event: ${_eventName(t.event ?? '')}',
+                    onDelete: onDelete,
+                  ),
+                ],
+                SizedBox(height: tokens.spaceLg),
+              ],
+              if (hasTicketInfo) ...[
+                TravelTicketInfoCard(ticket: ticket, ticketUrl: ticketUrl),
+                SizedBox(height: tokens.spaceLg),
+              ],
+              if (userTickets.isNotEmpty) ...[
+                DesignText(
+                  'Meine Tickets',
+                  style: DesignTextStyle.subtitle,
+                  color: tokens.textHigh,
+                ),
+                SizedBox(height: tokens.spaceSm),
+                for (final (index, t) in userTickets.indexed) ...[
+                  if (index > 0) SizedBox(height: tokens.spaceMd),
+                  TravelTicketCard(
+                    ticket: t,
+                    fallbackLabel: 'Mein Ticket',
+                    onDelete: onDelete,
+                  ),
+                ],
+              ],
+            ],
+          ),
+        ),
       ),
     );
+    if (onRefresh == null) return scroll;
+    return DesignRefreshIndicator(onRefresh: onRefresh!, child: scroll);
   }
 }
 
+/// Interaktive Kartenansicht aller Unterkünfte und Events einer Reise.
 class TripMapTab extends StatelessWidget {
   final List<TravelAccommodation> accommodations;
   final List<TravelEvent> events;
   final String? currentUserId;
   final String tripId;
+  final bool canEdit;
+  final VoidCallback? onChanged;
 
   const TripMapTab({
     super.key,
@@ -887,6 +873,8 @@ class TripMapTab extends StatelessWidget {
     required this.events,
     this.currentUserId,
     required this.tripId,
+    this.canEdit = false,
+    this.onChanged,
   });
 
   @override
@@ -903,15 +891,13 @@ class TripMapTab extends StatelessWidget {
           point: LatLng(a.latitude!, a.longitude!),
           icon: Icons.hotel_rounded,
           color: isMine ? tokens.primary : tokens.success,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => AccommodationDetailScreen(
-                tripId: tripId,
-                accommodationId: a.id,
-              ),
-            ),
-          ),
+          onTap: () async {
+            final changed = await context.push<bool>(
+              '/reisen/$tripId/unterkunft/${a.id}',
+              extra: canEdit,
+            );
+            if (changed == true) onChanged?.call();
+          },
         ),
       );
     }
@@ -923,12 +909,12 @@ class TripMapTab extends StatelessWidget {
           point: LatLng(e.latitude!, e.longitude!),
           icon: Icons.event_rounded,
           color: tokens.warning,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => TravelEventDetailScreen(id: e.id),
-            ),
-          ),
+          onTap: () async {
+            final changed = await context.push<bool>(
+              '/reisen/$tripId/events/${e.id}',
+            );
+            if (changed == true) onChanged?.call();
+          },
         ),
       );
     }
@@ -939,6 +925,7 @@ class TripMapTab extends StatelessWidget {
           'Keine Orte mit Koordinaten verfügbar',
           style: DesignTextStyle.body,
           color: tokens.textLow,
+          linkify: false,
         ),
       );
     }
@@ -960,12 +947,14 @@ class TripMapTab extends StatelessWidget {
 class TripEventsSection extends StatelessWidget {
   final TripDataController controller;
   final String? currentUserId;
+  final Future<void> Function()? onRefresh;
   final VoidCallback? onChanged;
 
   const TripEventsSection({
     super.key,
     required this.controller,
     this.currentUserId,
+    this.onRefresh,
     this.onChanged,
   });
 
@@ -978,6 +967,7 @@ class TripEventsSection extends StatelessWidget {
       builder: (context, events) => TripEventsTab(
         events: events,
         currentUserId: currentUserId,
+        onRefresh: onRefresh,
         onChanged: onChanged,
       ),
     );
@@ -989,12 +979,16 @@ class TripTicketsSection extends StatelessWidget {
   final TripDataController controller;
   final String? ticket;
   final String? ticketUrl;
+  final bool hasFab;
+  final Future<void> Function()? onRefresh;
 
   const TripTicketsSection({
     super.key,
     required this.controller,
     this.ticket,
     this.ticketUrl,
+    this.hasFab = false,
+    this.onRefresh,
   });
 
   Future<void> _deleteTicket(
@@ -1022,6 +1016,8 @@ class TripTicketsSection extends StatelessWidget {
         events: section.events,
         ticket: ticket,
         ticketUrl: ticketUrl,
+        hasFab: hasFab,
+        onRefresh: onRefresh,
         onDelete: (ticket) => _deleteTicket(context, ticket),
       ),
     );
@@ -1032,8 +1028,13 @@ class TripTicketsSection extends StatelessWidget {
 /// subscription only surfaces here, never in the rest of the screen.
 class TripPaymentsSection extends StatelessWidget {
   final TripDataController controller;
+  final Future<void> Function()? onRefresh;
 
-  const TripPaymentsSection({super.key, required this.controller});
+  const TripPaymentsSection({
+    super.key,
+    required this.controller,
+    this.onRefresh,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1044,37 +1045,61 @@ class TripPaymentsSection extends StatelessWidget {
       builder: (context, subscriptions) {
         final tokens = DesignTheme.of(context);
         if (subscriptions.isEmpty) {
-          return Center(
-            child: DesignText(
-              'Keine Zahlungen verfügbar',
-              style: DesignTextStyle.body,
-              color: tokens.textLow,
+          final empty = SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.all(tokens.spaceXl),
+            child: Center(
+              child: DesignText(
+                'Keine Zahlungen verfügbar',
+                style: DesignTextStyle.body,
+                color: tokens.textLow,
+                linkify: false,
+              ),
             ),
           );
+          return onRefresh == null
+              ? empty
+              : DesignRefreshIndicator(onRefresh: onRefresh!, child: empty);
         }
 
-        return SingleChildScrollView(
-          padding: EdgeInsets.all(tokens.spaceLg),
-          child: Column(
-            children: subscriptions.map((sub) {
-              return Padding(
-                padding: EdgeInsets.only(bottom: tokens.spaceSm),
-                child: SubscriptionCard(
-                  subscription: sub,
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            SubscriptionDetailScreen(subscription: sub),
-                      ),
-                    );
-                  },
-                ),
-              );
-            }).toList(),
+        final scroll = SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            tokens.spaceLg,
+            tokens.spaceSm,
+            tokens.spaceLg,
+            tokens.spaceXl,
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: _travelContentMaxWidth,
+              ),
+              child: Column(
+                children: [
+                  for (final (index, sub) in subscriptions.indexed) ...[
+                    if (index > 0) SizedBox(height: tokens.spaceMd),
+                    SubscriptionCard(
+                      subscription: sub,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                SubscriptionDetailScreen(subscription: sub),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         );
+        if (onRefresh == null) return scroll;
+        return DesignRefreshIndicator(onRefresh: onRefresh!, child: scroll);
       },
     );
   }
@@ -1085,11 +1110,15 @@ class TripPaymentsSection extends StatelessWidget {
 class TripMapSection extends StatelessWidget {
   final TripDataController controller;
   final String? currentUserId;
+  final bool canEdit;
+  final VoidCallback? onChanged;
 
   const TripMapSection({
     super.key,
     required this.controller,
     this.currentUserId,
+    this.canEdit = false,
+    this.onChanged,
   });
 
   @override
@@ -1105,6 +1134,8 @@ class TripMapSection extends StatelessWidget {
         events: section.events,
         currentUserId: currentUserId,
         tripId: controller.tripId,
+        canEdit: canEdit,
+        onChanged: onChanged,
       ),
     );
   }
@@ -1171,26 +1202,30 @@ class _PaymentsSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     return SingleChildScrollView(
-      padding: EdgeInsets.all(tokens.spaceLg),
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        tokens.spaceSm,
+        tokens.spaceLg,
+        tokens.spaceXl,
+      ),
       child: Column(
-        children: List.generate(
-          3,
-          (index) => Padding(
-            padding: EdgeInsets.only(bottom: tokens.spaceSm),
-            child: const DesignCard(
+        children: [
+          for (var i = 0; i < 3; i++) ...[
+            if (i > 0) SizedBox(height: tokens.spaceMd),
+            DesignCard(
               margin: EdgeInsets.zero,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _SkeletonBar(widthFactor: 0.5),
-                  SizedBox(height: 8),
-                  _SkeletonBar(widthFactor: 0.8),
+                  const _SkeletonBar(widthFactor: 0.5),
+                  SizedBox(height: tokens.spaceSm),
+                  const _SkeletonBar(widthFactor: 0.8),
                 ],
               ),
             ),
-          ),
-        ),
+          ],
+        ],
       ),
     );
   }
@@ -1242,41 +1277,50 @@ class _EventsSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     Widget card() => DesignCard(
-      margin: EdgeInsets.fromLTRB(
-        tokens.spaceLg,
-        0,
-        tokens.spaceLg,
-        tokens.spaceSm,
-      ),
+      margin: EdgeInsets.zero,
       padding: EdgeInsets.all(tokens.spaceMd),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              _SkeletonCircle(size: 20),
-              SizedBox(width: 8),
-              Expanded(child: _SkeletonBar(widthFactor: 0.6)),
+              const _SkeletonCircle(size: 20),
+              SizedBox(width: tokens.spaceSm),
+              const Expanded(child: _SkeletonBar(widthFactor: 0.6)),
             ],
           ),
-          SizedBox(height: 4),
-          _SkeletonBar(widthFactor: 0.5),
-          SizedBox(height: 4),
-          _SkeletonBar(widthFactor: 0.35),
-          SizedBox(height: 8),
+          SizedBox(height: tokens.spaceXs),
+          const _SkeletonBar(widthFactor: 0.5),
+          SizedBox(height: tokens.spaceXs),
+          const _SkeletonBar(widthFactor: 0.35),
+          SizedBox(height: tokens.spaceSm),
           Row(
             children: [
-              _SkeletonCircle(size: 24),
-              SizedBox(width: 6),
-              _SkeletonCircle(size: 24),
+              const _SkeletonCircle(size: 24),
+              SizedBox(width: tokens.spaceXs),
+              const _SkeletonCircle(size: 24),
             ],
           ),
         ],
       ),
     );
 
-    return Column(children: [card(), card()]);
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        tokens.spaceSm,
+        tokens.spaceLg,
+        tokens.spaceXl,
+      ),
+      child: Column(
+        children: [
+          card(),
+          SizedBox(height: tokens.spaceMd),
+          card(),
+        ],
+      ),
+    );
   }
 }
 
@@ -1289,28 +1333,39 @@ class _TicketsSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     Widget card() => DesignCard(
-      margin: EdgeInsets.only(bottom: tokens.spaceSm),
+      margin: EdgeInsets.zero,
       padding: EdgeInsets.all(tokens.spaceMd),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              _SkeletonCircle(size: 20),
-              SizedBox(width: 8),
-              Expanded(child: _SkeletonBar(widthFactor: 0.5)),
+              const _SkeletonCircle(size: 20),
+              SizedBox(width: tokens.spaceSm),
+              const Expanded(child: _SkeletonBar(widthFactor: 0.5)),
             ],
           ),
-          SizedBox(height: 8),
-          _SkeletonBar(height: 120),
+          SizedBox(height: tokens.spaceSm),
+          const _SkeletonBar(height: 120),
         ],
       ),
     );
 
     return SingleChildScrollView(
-      padding: EdgeInsets.all(tokens.spaceLg),
-      child: Column(children: [card(), card()]),
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        tokens.spaceSm,
+        tokens.spaceLg,
+        tokens.spaceXl,
+      ),
+      child: Column(
+        children: [
+          card(),
+          SizedBox(height: tokens.spaceMd),
+          card(),
+        ],
+      ),
     );
   }
 }

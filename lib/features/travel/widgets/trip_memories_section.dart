@@ -109,9 +109,9 @@ class _TripMemoriesSectionState extends State<TripMemoriesSection> {
     } on ApiException catch (e) {
       if (!mounted) return;
       showDesignToast(context, travelErrorMessage(e));
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      showDesignToast(context, 'ZIP-Download fehlgeschlagen: $e');
+      showDesignToast(context, 'ZIP-Download fehlgeschlagen.');
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
@@ -145,16 +145,17 @@ class _TripMemoriesSectionState extends State<TripMemoriesSection> {
   Future<void> _openViewer(TripMemory memory) async {
     final index = _memories.indexWhere((m) => m.id == memory.id);
     if (index < 0) return;
-    final detached = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => TripMemoryViewer(
-          memories: _memories,
-          initialIndex: index,
-          timezone: _timezone,
-          onDetached: widget.onChanged,
-        ),
-      ),
-    );
+    final detached = await Navigator.of(context, rootNavigator: true)
+        .push<bool>(
+          MaterialPageRoute(
+            builder: (_) => TripMemoryViewer(
+              memories: _memories,
+              initialIndex: index,
+              timezone: _timezone,
+              onDetached: widget.onChanged,
+            ),
+          ),
+        );
     if (detached == true && mounted) {
       unawaited(_load());
     }
@@ -191,6 +192,8 @@ class _TripMemoriesSectionState extends State<TripMemoriesSection> {
                 _error!,
                 style: DesignTextStyle.body,
                 color: tokens.textHigh,
+                textAlign: TextAlign.center,
+                linkify: false,
               ),
               SizedBox(height: tokens.spaceMd),
               DesignButton(
@@ -212,6 +215,8 @@ class _TripMemoriesSectionState extends State<TripMemoriesSection> {
             'Für diese Reise wurden noch keine Erinnerungen gespeichert.',
             style: DesignTextStyle.body,
             color: tokens.textLow,
+            textAlign: TextAlign.center,
+            linkify: false,
           ),
         ),
       );
@@ -221,79 +226,93 @@ class _TripMemoriesSectionState extends State<TripMemoriesSection> {
 
     return DesignRefreshIndicator(
       onRefresh: _load,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = _columnsFor(constraints.maxWidth);
-          return ListView(
-            padding: EdgeInsets.all(tokens.spaceMd),
-            children: [
-              _ActionBar(
-                totalCount: _memories.length,
-                selectionMode: _selectionMode,
-                selectedCount: _selectedIds.length,
-                downloading: _downloading,
-                onDownloadAll: () => unawaited(_downloadZip()),
-                onStartSelection: () => setState(() => _selectionMode = true),
-                onCancelSelection: () => setState(() {
-                  _selectionMode = false;
-                  _selectedIds.clear();
-                }),
-                onToggleAll: _toggleSelectAll,
-                onDownloadSelected: _selectedIds.isEmpty
-                    ? null
-                    : () => unawaited(
-                        _downloadZip(storyIds: _selectedIds.toList()),
-                      ),
-              ),
-              SizedBox(height: tokens.spaceMd),
-              for (final group in groups) ...[
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: DesignText(
-                          _formatDayHeading(group.day),
-                          style: DesignTextStyle.subtitle,
-                          color: tokens.textHigh,
-                        ),
-                      ),
-                      DesignText(
-                        '${group.items.length}',
-                        style: DesignTextStyle.label,
-                        color: tokens.textLow,
-                      ),
-                    ],
-                  ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = _columnsFor(constraints.maxWidth);
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  tokens.spaceLg,
+                  tokens.spaceSm,
+                  tokens.spaceLg,
+                  tokens.spaceXl,
                 ),
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: group.items.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    crossAxisSpacing: tokens.spaceSm,
-                    mainAxisSpacing: tokens.spaceSm,
-                    childAspectRatio: 3 / 4,
+                children: [
+                  _ActionBar(
+                    totalCount: _memories.length,
+                    selectionMode: _selectionMode,
+                    selectedCount: _selectedIds.length,
+                    downloading: _downloading,
+                    onDownloadAll: () => unawaited(_downloadZip()),
+                    onStartSelection: () =>
+                        setState(() => _selectionMode = true),
+                    onCancelSelection: () => setState(() {
+                      _selectionMode = false;
+                      _selectedIds.clear();
+                    }),
+                    onToggleAll: _toggleSelectAll,
+                    onDownloadSelected: _selectedIds.isEmpty
+                        ? null
+                        : () => unawaited(
+                            _downloadZip(storyIds: _selectedIds.toList()),
+                          ),
                   ),
-                  itemBuilder: (context, idx) {
-                    final memory = group.items[idx];
-                    return _MemoryTile(
-                      memory: memory,
-                      selectionMode: _selectionMode,
-                      selected: _selectedIds.contains(memory.id),
-                      onTap: () => _selectionMode
-                          ? _toggleSelection(memory.id)
-                          : unawaited(_openViewer(memory)),
-                      onLongPress: () => _toggleSelection(memory.id),
-                    );
-                  },
-                ),
-                SizedBox(height: tokens.spaceMd),
-              ],
-            ],
-          );
-        },
+                  SizedBox(height: tokens.spaceMd),
+                  for (final group in groups) ...[
+                    Padding(
+                      padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: DesignText(
+                              _formatDayHeading(group.day),
+                              style: DesignTextStyle.subtitle,
+                              color: tokens.textHigh,
+                            ),
+                          ),
+                          DesignText(
+                            '${group.items.length}',
+                            style: DesignTextStyle.label,
+                            color: tokens.textLow,
+                          ),
+                        ],
+                      ),
+                    ),
+                    GridView.builder(
+                      shrinkWrap: true,
+                      clipBehavior: Clip.none,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: group.items.length,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        crossAxisSpacing: tokens.spaceSm,
+                        mainAxisSpacing: tokens.spaceSm,
+                        childAspectRatio: 3 / 4,
+                      ),
+                      itemBuilder: (context, idx) {
+                        final memory = group.items[idx];
+                        return _MemoryTile(
+                          memory: memory,
+                          selectionMode: _selectionMode,
+                          selected: _selectedIds.contains(memory.id),
+                          onTap: () => _selectionMode
+                              ? _toggleSelection(memory.id)
+                              : unawaited(_openViewer(memory)),
+                          onLongPress: () => _toggleSelection(memory.id),
+                        );
+                      },
+                    ),
+                    SizedBox(height: tokens.spaceMd),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -398,6 +417,9 @@ class _MemoryTile extends StatelessWidget {
       onLongPress: onLongPress,
       child: PressScale(
         onTap: onTap,
+        semanticLabel: memory.displayName.isNotEmpty
+            ? 'Erinnerung von ${memory.displayName}'
+            : 'Reise-Erinnerung',
         child: ClipRRect(
           borderRadius: BorderRadius.circular(tokens.radiusMd),
           child: Stack(
@@ -434,8 +456,8 @@ class _MemoryTile extends StatelessWidget {
                         begin: Alignment.bottomCenter,
                         end: Alignment.topCenter,
                         colors: [
-                          Colors.black.withValues(alpha: 0.65),
-                          Colors.transparent,
+                          tokens.mediaScrim,
+                          tokens.mediaScrim.withValues(alpha: 0),
                         ],
                       ),
                     ),
@@ -444,7 +466,7 @@ class _MemoryTile extends StatelessWidget {
                       child: DesignText(
                         memory.displayName,
                         style: DesignTextStyle.label,
-                        color: Colors.white,
+                        color: tokens.mediaForeground,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         linkify: false,
@@ -459,10 +481,11 @@ class _MemoryTile extends StatelessWidget {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: selected
-                          ? tokens.primary
-                          : Colors.black.withValues(alpha: 0.5),
-                      border: Border.all(color: Colors.white, width: 1.5),
+                      color: selected ? tokens.primary : tokens.mediaScrim,
+                      border: Border.all(
+                        color: tokens.mediaForeground,
+                        width: 1.5,
+                      ),
                     ),
                     child: SizedBox(
                       width: 24,
