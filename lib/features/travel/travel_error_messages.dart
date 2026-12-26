@@ -7,6 +7,11 @@ import '../../core/network/api_client.dart';
 String travelErrorMessage(ApiException error) {
   return switch (error.errorCode) {
     'forbidden' => 'Dafür fehlt dir die Berechtigung.',
+    'not_participant' => 'Du bist kein Teilnehmer dieser Verbindung.',
+    'not_trip_participant' => 'Du bist kein Teilnehmer dieser Reise.',
+    'not_creator' => 'Nur der Ersteller darf diese Aktion ausführen.',
+    'cannot_remove_creator' => 'Der Ersteller kann nicht entfernt werden.',
+    'journey_not_found' => 'Die Verbindung wurde nicht gefunden.',
     'conversion_not_allowed' => 'Die Konvertierung ist nicht erlaubt.',
     'trip_not_found' => 'Die Reise wurde nicht gefunden.',
     'event_not_found' => 'Das Event wurde nicht gefunden.',

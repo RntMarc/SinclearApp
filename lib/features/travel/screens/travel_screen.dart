@@ -14,6 +14,7 @@ import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_fab.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/pt_models.dart';
 import '../models/travel_models.dart';
 import '../models/travel_planning_models.dart';
@@ -35,7 +36,9 @@ class _TravelScreenState extends State<TravelScreen> {
   List<TimelineEntry> _current = [];
   List<TimelineEntry> _future = [];
   List<TimelineEntry> _past = [];
-  List<PtSavedJourney> _ptJourneys = [];
+  List<PtSavedJourney> _upcomingPtJourneys = [];
+  List<PtSavedJourney> _pastPtJourneys = [];
+  bool _showPastPt = false;
   List<PlanningTrip> _planning = [];
   bool _hasLoaded = false;
 
@@ -159,11 +162,24 @@ class _TravelScreenState extends State<TravelScreen> {
       future.sort((a, b) => a.startInstant.compareTo(b.startInstant));
       past.sort((a, b) => b.endInstant.compareTo(a.endInstant));
 
+      final upcomingPt = <PtSavedJourney>[];
+      final pastPt = <PtSavedJourney>[];
+      for (final j in ptResponse?.data ?? const <PtSavedJourney>[]) {
+        if (j.arrivalTime.isBefore(now)) {
+          pastPt.add(j);
+        } else {
+          upcomingPt.add(j);
+        }
+      }
+      upcomingPt.sort((a, b) => a.departureTime.compareTo(b.departureTime));
+      pastPt.sort((a, b) => b.departureTime.compareTo(a.departureTime));
+
       setState(() {
         _current = current;
         _future = future;
         _past = past;
-        _ptJourneys = ptResponse?.data ?? <PtSavedJourney>[];
+        _upcomingPtJourneys = upcomingPt;
+        _pastPtJourneys = pastPt;
         _planning = planning?.data ?? <PlanningTrip>[];
         _loading = false;
       });
@@ -291,7 +307,8 @@ class _TravelScreenState extends State<TravelScreen> {
         _current.isNotEmpty ||
         _future.isNotEmpty ||
         _past.isNotEmpty ||
-        _ptJourneys.isNotEmpty;
+        _upcomingPtJourneys.isNotEmpty ||
+        _pastPtJourneys.isNotEmpty;
 
     if (!hasEntries) {
       return DesignRefreshIndicator(
@@ -345,8 +362,9 @@ class _TravelScreenState extends State<TravelScreen> {
                   if (_current.isNotEmpty)
                     ..._buildSection('Aktuell', _current),
                   if (_future.isNotEmpty) ..._buildSection('Kommend', _future),
-                  if (_ptJourneys.isNotEmpty) ..._buildPtSection(),
+                  if (_upcomingPtJourneys.isNotEmpty) ..._buildPtSection(),
                   if (_past.isNotEmpty) ..._buildSection('Vergangen', _past),
+                  if (_pastPtJourneys.isNotEmpty) ..._buildPastPtSection(),
                 ],
               ),
             ),
@@ -584,7 +602,7 @@ class _TravelScreenState extends State<TravelScreen> {
           tokens.spaceLg,
           tokens.spaceXl,
           tokens.spaceLg,
-          tokens.spaceXs,
+          tokens.spaceSm,
         ),
         child: DesignText(
           'ÖPNV-Fahrten',
@@ -592,12 +610,74 @@ class _TravelScreenState extends State<TravelScreen> {
           color: tokens.textHigh,
         ),
       ),
-      ..._ptJourneys.map((journey) {
-        return PtJourneyCard(
-          journey: journey,
-          onTap: () => context.go('/reisen/pt/${journey.id}'),
-        );
-      }),
+      for (final journey in _upcomingPtJourneys)
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            tokens.spaceLg,
+            0,
+            tokens.spaceLg,
+            tokens.spaceMd,
+          ),
+          child: PtJourneyCard(
+            journey: journey,
+            onTap: () => _navigateToCreate('/reisen/pt/${journey.id}'),
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _buildPastPtSection() {
+    final tokens = DesignTheme.of(context);
+    return [
+      Padding(
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          tokens.spaceXl,
+          tokens.spaceLg,
+          tokens.spaceSm,
+        ),
+        child: PressScale(
+          onTap: () => setState(() => _showPastPt = !_showPastPt),
+          borderRadius: BorderRadius.circular(tokens.radiusMd),
+          semanticLabel: _showPastPt
+              ? 'Vergangene ÖPNV-Fahrten ausblenden'
+              : 'Vergangene ÖPNV-Fahrten anzeigen',
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceXs),
+            child: Row(
+              children: [
+                Expanded(
+                  child: DesignText(
+                    'Vergangene ÖPNV-Fahrten (${_pastPtJourneys.length})',
+                    style: DesignTextStyle.subtitle,
+                    color: tokens.textLow,
+                  ),
+                ),
+                Icon(
+                  _showPastPt
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  color: tokens.textLow,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      if (_showPastPt)
+        for (final journey in _pastPtJourneys)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              tokens.spaceLg,
+              0,
+              tokens.spaceLg,
+              tokens.spaceMd,
+            ),
+            child: PtJourneyCard(
+              journey: journey,
+              onTap: () => _navigateToCreate('/reisen/pt/${journey.id}'),
+            ),
+          ),
     ];
   }
 }

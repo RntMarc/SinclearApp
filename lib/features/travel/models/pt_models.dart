@@ -76,6 +76,7 @@ class PtSearchQuery {
     this.arriveBy = false,
     this.maxTransfers = 5,
     this.results = 5,
+    this.initialTripId,
   });
 
   final PtStation fromStation;
@@ -84,6 +85,7 @@ class PtSearchQuery {
   final bool arriveBy;
   final int maxTransfers;
   final int results;
+  final String? initialTripId;
 }
 
 class PtStation {
@@ -134,6 +136,8 @@ class PtLeg {
   final String? tripId;
   final DateTime? plannedDeparture;
   final DateTime? plannedArrival;
+  final DateTime? actualDeparture;
+  final DateTime? actualArrival;
   final int? departureDelay;
   final int? arrivalDelay;
   final String? departurePlatform;
@@ -152,6 +156,8 @@ class PtLeg {
     this.tripId,
     this.plannedDeparture,
     this.plannedArrival,
+    this.actualDeparture,
+    this.actualArrival,
     this.departureDelay,
     this.arrivalDelay,
     this.departurePlatform,
@@ -159,6 +165,26 @@ class PtLeg {
     this.cancelled = false,
     this.realTimeState,
   });
+
+  /// Ob dieser Abschnitt ein Fußweg/Umstieg zu Fuß ist.
+  bool get isWalk => mode.toUpperCase() == 'WALK';
+
+  /// Dauer des Abschnitts in Sekunden (falls Abfahrt & Ankunft vorhanden).
+  int? get durationSeconds {
+    if (plannedDeparture == null || plannedArrival == null) return null;
+    final diff = plannedArrival!.difference(plannedDeparture!).inSeconds;
+    return diff >= 0 ? diff : null;
+  }
+
+  /// Verspätung bei Abfahrt in vollen Minuten (`0`, wenn pünktlich).
+  int get departureDelayMinutes =>
+      departureDelay != null && departureDelay! >= 60
+      ? departureDelay! ~/ 60
+      : 0;
+
+  /// Verspätung bei Ankunft in vollen Minuten (`0`, wenn pünktlich).
+  int get arrivalDelayMinutes =>
+      arrivalDelay != null && arrivalDelay! >= 60 ? arrivalDelay! ~/ 60 : 0;
 
   factory PtLeg.fromJson(Map<String, dynamic> json) {
     return PtLeg(
@@ -176,11 +202,17 @@ class PtLeg {
       plannedArrival: json['plannedArrival'] != null
           ? parseApiDate(json['plannedArrival'] as String)
           : null,
-      departureDelay: json['departureDelay'] as int?,
-      arrivalDelay: json['arrivalDelay'] as int?,
+      actualDeparture: json['actualDeparture'] != null
+          ? parseApiDate(json['actualDeparture'] as String)
+          : null,
+      actualArrival: json['actualArrival'] != null
+          ? parseApiDate(json['actualArrival'] as String)
+          : null,
+      departureDelay: (json['departureDelay'] as num?)?.toInt(),
+      arrivalDelay: (json['arrivalDelay'] as num?)?.toInt(),
       departurePlatform: json['departurePlatform'] as String?,
       arrivalPlatform: json['arrivalPlatform'] as String?,
-      cancelled: json['cancelled'] as bool? ?? false,
+      cancelled: json['cancelled'] == true || json['cancelled'] == 1,
       realTimeState: json['realTimeState'] as String?,
     );
   }
@@ -198,6 +230,9 @@ class PtLeg {
       if (plannedDeparture != null)
         'plannedDeparture': toApiDate(plannedDeparture!),
       if (plannedArrival != null) 'plannedArrival': toApiDate(plannedArrival!),
+      if (actualDeparture != null)
+        'actualDeparture': toApiDate(actualDeparture!),
+      if (actualArrival != null) 'actualArrival': toApiDate(actualArrival!),
       if (departureDelay != null) 'departureDelay': departureDelay,
       if (arrivalDelay != null) 'arrivalDelay': arrivalDelay,
       if (departurePlatform != null) 'departurePlatform': departurePlatform,
@@ -222,6 +257,26 @@ class PtJourneySearchResult {
     this.arrivalTime,
     this.legs = const [],
   });
+
+  /// Alle Nicht-Fußweg-Abschnitte (für kompakte Linien-Badges).
+  List<PtLeg> get transitLegs => legs.where((l) => !l.isWalk).toList();
+
+  /// Ob mindestens ein Abschnitt ausgefallen ist.
+  bool get hasCancellation => legs.any((l) => l.cancelled);
+
+  /// Höchste Verspätung über alle Abschnitte in Minuten (`0` = pünktlich).
+  int get maxDelayMinutes {
+    var maxMin = 0;
+    for (final leg in legs) {
+      if (leg.departureDelayMinutes > maxMin) {
+        maxMin = leg.departureDelayMinutes;
+      }
+      if (leg.arrivalDelayMinutes > maxMin) {
+        maxMin = leg.arrivalDelayMinutes;
+      }
+    }
+    return maxMin;
+  }
 
   factory PtJourneySearchResult.fromJson(Map<String, dynamic> json) {
     return PtJourneySearchResult(
@@ -275,6 +330,7 @@ class UserBrief {
 class PtSavedJourney {
   final String id;
   final String? tripId;
+  final String? tripName;
   final String creatorId;
   final String fromStationId;
   final String fromStationName;
@@ -292,6 +348,7 @@ class PtSavedJourney {
   const PtSavedJourney({
     required this.id,
     this.tripId,
+    this.tripName,
     required this.creatorId,
     required this.fromStationId,
     required this.fromStationName,
@@ -307,10 +364,54 @@ class PtSavedJourney {
     this.participants = const [],
   });
 
+  /// Haupt-Verkehrsmittel (erster Nicht-Fußweg-Abschnitt, sonst `'RAIL'`).
+  String get primaryMode {
+    for (final leg in legs) {
+      if (!leg.isWalk) return leg.mode;
+    }
+    return legs.isNotEmpty ? legs.first.mode : 'RAIL';
+  }
+
+  /// Alle Nicht-Fußweg-Abschnitte (für kompakte Linien-Badges).
+  List<PtLeg> get transitLegs => legs.where((l) => !l.isWalk).toList();
+
+  /// Ob mindestens ein Abschnitt ausgefallen ist.
+  bool get hasCancellation => legs.any((l) => l.cancelled);
+
+  /// Höchste Verspätung über alle Abschnitte in Minuten (`0` = pünktlich).
+  int get maxDelayMinutes {
+    var maxMin = 0;
+    for (final leg in legs) {
+      if (leg.departureDelayMinutes > maxMin) {
+        maxMin = leg.departureDelayMinutes;
+      }
+      if (leg.arrivalDelayMinutes > maxMin) {
+        maxMin = leg.arrivalDelayMinutes;
+      }
+    }
+    return maxMin;
+  }
+
+  /// Ob für mindestens einen Abschnitt Echtzeitdaten vorliegen.
+  bool get hasRealtimeInfo => legs.any(
+    (l) =>
+        l.cancelled ||
+        l.realTimeState != null ||
+        l.departureDelay != null ||
+        l.arrivalDelay != null ||
+        l.actualDeparture != null ||
+        l.actualArrival != null,
+  );
+
+  /// Ob der angegebene Nutzer als Mitfahrer eingetragen ist.
+  bool hasParticipant(String? userId) =>
+      userId != null && participants.any((p) => p.id == userId);
+
   factory PtSavedJourney.fromJson(Map<String, dynamic> json) {
     return PtSavedJourney(
       id: json['id'] as String,
       tripId: json['tripId'] as String?,
+      tripName: json['tripName'] as String?,
       creatorId: json['creatorId'] as String,
       fromStationId: json['fromStationId'] as String,
       fromStationName: json['fromStationName'] as String,

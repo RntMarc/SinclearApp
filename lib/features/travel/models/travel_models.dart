@@ -42,6 +42,7 @@ class TravelTrip {
   final String? conversationId;
   final int subscriptionCount;
   final int memoryCount;
+  final int ptJourneyCount;
 
   /// Rolle des aktuellen Nutzers (`leader`/`participant`), sonst `null`.
   final String? role;
@@ -67,6 +68,7 @@ class TravelTrip {
     this.conversationId,
     this.subscriptionCount = 0,
     this.memoryCount = 0,
+    this.ptJourneyCount = 0,
     this.role,
     this.canEdit = false,
   });
@@ -122,6 +124,7 @@ class TravelTrip {
       conversationId: json['conversationId'] as String?,
       subscriptionCount: (json['subscriptionCount'] as num?)?.toInt() ?? 0,
       memoryCount: (json['memoryCount'] as num?)?.toInt() ?? 0,
+      ptJourneyCount: (json['ptJourneyCount'] as num?)?.toInt() ?? 0,
       role: json['role'] as String?,
       canEdit: json['canEdit'] == true || json['canEdit'] == 1,
     );

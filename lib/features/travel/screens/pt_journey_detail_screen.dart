@@ -1,4 +1,5 @@
 import 'dart:developer' as developer;
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
@@ -14,19 +15,21 @@ import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
+import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
-import 'package:go_router/go_router.dart';
 import '../../../features/user/models/user_public_models.dart';
 import '../models/pt_models.dart';
 import '../models/travel_models.dart';
+import '../travel_error_messages.dart';
 
 /// Detailansicht einer gespeicherten ÖPNV-Verbindung inklusive Echtzeitdaten,
-/// Mitfahrer-Verwaltung und optionaler Reise-Verknüpfung.
+/// Mitfahrer-Verwaltung (inkl. „Ich fahre mit“ bei Reise-Verknüpfung) und
+/// direktem Sprung zur verknüpften Reise.
 class PtJourneyDetailScreen extends StatefulWidget {
   final String journeyId;
 
@@ -41,6 +44,8 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
   bool _loading = true;
   String? _error;
   bool _refreshing = false;
+  bool _updatingParticipation = false;
+  bool _changed = false;
   bool _hasLoaded = false;
 
   @override
@@ -51,6 +56,9 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
       _load();
     }
   }
+
+  String _formatError(Object e) =>
+      e is ApiException ? travelErrorMessage(e) : describeApiError(e);
 
   Future<void> _load() async {
     setState(() {
@@ -69,7 +77,7 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
       developer.log('Failed to load PT journey', error: e, stackTrace: st);
       if (!mounted) return;
       setState(() {
-        _error = describeApiError(e);
+        _error = _formatError(e);
         _loading = false;
       });
     }
@@ -90,16 +98,64 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
       developer.log('Refresh journey failed', error: e, stackTrace: st);
       if (!mounted) return;
       setState(() => _refreshing = false);
-      showDesignToast(context, describeApiError(e));
+      showDesignToast(context, _formatError(e));
     }
   }
 
   void _navigateBack([bool? result]) {
+    final effectiveResult = result ?? (_changed ? true : null);
     if (context.canPop()) {
-      context.pop(result);
+      context.pop(effectiveResult);
     } else {
       context.go('/reisen');
     }
+  }
+
+  void _openMenu() {
+    final journey = _journey;
+    if (journey == null) return;
+    final tokens = DesignTheme.of(context);
+    final tilePadding = EdgeInsets.symmetric(vertical: tokens.spaceSm);
+
+    showDesignSheet<void>(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            '${journey.fromStationName} \u2192 ${journey.toStationName}',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          DesignListTile(
+            padding: tilePadding,
+            leading: Icon(Icons.link_rounded, color: tokens.primary, size: 20),
+            title: journey.tripId != null
+                ? 'Reise-Verknüpfung ändern'
+                : 'An Reise anheften',
+            onTap: () {
+              Navigator.of(context).pop();
+              _attachToTrip();
+            },
+          ),
+          DesignListTile(
+            padding: tilePadding,
+            leading: Icon(
+              Icons.delete_outline_rounded,
+              color: tokens.danger,
+              size: 20,
+            ),
+            title: 'Verbindung löschen',
+            onTap: () {
+              Navigator.of(context).pop();
+              _delete();
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _delete() async {
@@ -121,7 +177,7 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
     } catch (e, st) {
       developer.log('Delete journey failed', error: e, stackTrace: st);
       if (!mounted) return;
-      showDesignToast(context, describeApiError(e));
+      showDesignToast(context, _formatError(e));
     }
   }
 
@@ -154,6 +210,7 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
               ),
               SizedBox(height: tokens.spaceLg),
               DesignPickerField(
+                label: 'Reise',
                 hint: 'Keine Reise',
                 value: selectedTripId ?? '',
                 items: [
@@ -168,13 +225,26 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
                 }),
               ),
               SizedBox(height: tokens.spaceLg),
-              DesignButton(
-                label: 'Speichern',
-                fullWidth: true,
-                onPressed: () async {
-                  Navigator.pop(sheetContext);
-                  await _updateTripId(selectedTripId);
-                },
+              Row(
+                children: [
+                  Expanded(
+                    child: DesignButton(
+                      variant: DesignButtonVariant.outlined,
+                      label: 'Abbrechen',
+                      onPressed: () => Navigator.pop(sheetContext),
+                    ),
+                  ),
+                  SizedBox(width: tokens.spaceSm),
+                  Expanded(
+                    child: DesignButton(
+                      label: 'Speichern',
+                      onPressed: () async {
+                        Navigator.pop(sheetContext);
+                        await _updateTripId(selectedTripId);
+                      },
+                    ),
+                  ),
+                ],
               ),
             ],
           );
@@ -186,21 +256,139 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
   Future<void> _updateTripId(String? tripId) async {
     try {
       final service = AppScope.of(context).publicTransport;
-      await service.updateJourney(widget.journeyId, tripId: tripId);
+      final updated = await service.updateJourney(
+        widget.journeyId,
+        tripId: tripId,
+      );
       if (!mounted) return;
-      _load();
+      _changed = true;
+      setState(() => _journey = updated);
+      showDesignToast(
+        context,
+        tripId == null ? 'Von Reise gelöst' : 'An Reise angeheftet',
+      );
     } catch (e) {
       if (!mounted) return;
-      showDesignToast(context, describeApiError(e));
+      showDesignToast(context, _formatError(e));
+    }
+  }
+
+  Future<void> _joinJourney(PtSavedJourney journey) async {
+    final userId = AppScope.of(context).auth.userId;
+    if (userId == null || _updatingParticipation) return;
+    setState(() => _updatingParticipation = true);
+    try {
+      await AppScope.of(
+        context,
+      ).publicTransport.addParticipant(journey.id, userId);
+      if (!mounted) return;
+      _changed = true;
+      showDesignToast(context, 'Du fährst jetzt mit');
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      showDesignToast(context, _formatError(e));
+    } finally {
+      if (mounted) setState(() => _updatingParticipation = false);
+    }
+  }
+
+  Future<void> _leaveJourney(PtSavedJourney journey) async {
+    final userId = AppScope.of(context).auth.userId;
+    if (userId == null || _updatingParticipation) return;
+    final confirmed = await showDesignDialog<bool>(
+      context: context,
+      title: 'Nicht mehr mitfahren?',
+      message: 'Du wirst aus der Mitfahrerliste dieser Verbindung entfernt.',
+      cancelLabel: 'Abbrechen',
+      confirmLabel: 'Austragen',
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _updatingParticipation = true);
+    try {
+      await AppScope.of(
+        context,
+      ).publicTransport.removeParticipant(journey.id, userId);
+      if (!mounted) return;
+      _changed = true;
+      showDesignToast(context, 'Aus Mitfahrerliste entfernt');
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      showDesignToast(context, _formatError(e));
+    } finally {
+      if (mounted) setState(() => _updatingParticipation = false);
+    }
+  }
+
+  Future<void> _addParticipant(PtSavedJourney journey) async {
+    final userService = AppScope.of(context).user;
+    final ptService = AppScope.of(context).publicTransport;
+
+    List<UserBasePublic> users;
+    try {
+      users = await userService.listAll();
+    } catch (e) {
+      if (!mounted) return;
+      showDesignToast(context, _formatError(e));
+      return;
+    }
+
+    final existingIds = journey.participants.map((p) => p.id).toSet();
+    final candidates = users.where((u) => !existingIds.contains(u.id)).toList();
+
+    if (!mounted) return;
+    final selected = await showDesignSheet<UserBasePublic>(
+      context: context,
+      child: _PtParticipantPicker(candidates: candidates),
+    );
+
+    if (selected == null || !mounted) return;
+
+    try {
+      await ptService.addParticipant(journey.id, selected.id);
+      if (!mounted) return;
+      _changed = true;
+      showDesignToast(context, '${selected.displayName} hinzugefügt');
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      showDesignToast(context, _formatError(e));
+    }
+  }
+
+  Future<void> _confirmRemoveParticipant(
+    PtSavedJourney journey,
+    UserBrief participant,
+  ) async {
+    final confirmed = await showDesignDialog<bool>(
+      context: context,
+      title: 'Mitfahrer entfernen?',
+      message: '${participant.displayName} von dieser Verbindung entfernen?',
+      cancelLabel: 'Abbrechen',
+      confirmLabel: 'Entfernen',
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      final service = AppScope.of(context).publicTransport;
+      await service.removeParticipant(journey.id, participant.id);
+      if (!mounted) return;
+      _changed = true;
+      showDesignToast(context, '${participant.displayName} entfernt');
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      showDesignToast(context, _formatError(e));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final isCreator =
-        _journey != null &&
-        _journey!.creatorId == AppScope.of(context).auth.userId;
+    final currentUserId = AppScope.of(context).auth.userId;
+    final isCreator = _journey != null && _journey!.creatorId == currentUserId;
 
     return DesignSurface(
       child: Column(
@@ -220,29 +408,22 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
                 tooltip: 'Echtzeitdaten aktualisieren',
                 onPressed: _refreshing ? null : _refresh,
               ),
-              if (isCreator) ...[
+              if (isCreator)
                 DesignIconButton(
-                  icon: Icons.link_rounded,
-                  semanticLabel: 'An Reise anheften',
-                  tooltip: 'An Reise anheften',
-                  onPressed: _attachToTrip,
+                  icon: Icons.more_vert_rounded,
+                  semanticLabel: 'Weitere Optionen',
+                  tooltip: 'Weitere Optionen',
+                  onPressed: _openMenu,
                 ),
-                DesignIconButton(
-                  icon: Icons.delete_rounded,
-                  semanticLabel: 'Verbindung löschen',
-                  tooltip: 'Verbindung löschen',
-                  onPressed: _delete,
-                ),
-              ],
             ],
           ),
-          Expanded(child: _buildBody(tokens)),
+          Expanded(child: _buildBody(tokens, currentUserId)),
         ],
       ),
     );
   }
 
-  Widget _buildBody(DesignTokens tokens) {
+  Widget _buildBody(DesignTokens tokens, String? currentUserId) {
     if (_loading) {
       return Center(child: DesignSpinner(color: tokens.primary));
     }
@@ -280,8 +461,9 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
     }
 
     final journey = _journey!;
-    final mode = journey.legs.isNotEmpty ? journey.legs.first.mode : 'RAIL';
     final timezone = AppScope.of(context).timeZones.effective;
+    final isCreator = journey.creatorId == currentUserId;
+    final isParticipant = journey.hasParticipant(currentUserId);
 
     return DesignRefreshIndicator(
       onRefresh: _load,
@@ -300,47 +482,19 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildHeader(journey, mode, timezone, tokens),
+                _buildHeader(journey, timezone, tokens),
                 SizedBox(height: tokens.spaceLg),
-                if (journey.participants.isNotEmpty) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: DesignText(
-                          'Mitfahrer',
-                          style: DesignTextStyle.subtitle,
-                          color: tokens.textHigh,
-                        ),
-                      ),
-                      DesignButton(
-                        variant: DesignButtonVariant.ghost,
-                        label: 'Mitfahrer einladen',
-                        icon: Icons.person_add_rounded,
-                        onPressed: () => _addParticipant(journey),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: tokens.spaceMd),
-                  _buildParticipants(journey, tokens),
-                  SizedBox(height: tokens.spaceLg),
-                ],
-                Row(
-                  children: [
-                    Expanded(
-                      child: DesignText(
-                        'Verlauf',
-                        style: DesignTextStyle.subtitle,
-                        color: tokens.textHigh,
-                      ),
-                    ),
-                    if (journey.participants.isEmpty)
-                      DesignButton(
-                        variant: DesignButtonVariant.ghost,
-                        label: 'Mitfahrer einladen',
-                        icon: Icons.person_add_rounded,
-                        onPressed: () => _addParticipant(journey),
-                      ),
-                  ],
+                _buildParticipantsSection(
+                  journey,
+                  isCreator: isCreator,
+                  isParticipant: isParticipant,
+                  tokens: tokens,
+                ),
+                SizedBox(height: tokens.spaceLg),
+                DesignText(
+                  'Verlauf',
+                  style: DesignTextStyle.subtitle,
+                  color: tokens.textHigh,
                 ),
                 SizedBox(height: tokens.spaceMd),
                 _buildLegTimeline(journey.legs, timezone),
@@ -354,26 +508,71 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
 
   Widget _buildHeader(
     PtSavedJourney journey,
-    String mode,
     String timezone,
     DesignTokens tokens,
   ) {
+    final depWall = instantToWallTime(journey.departureTime, timezone);
+    final arrWall = instantToWallTime(journey.arrivalTime, timezone);
+    final sameDay =
+        depWall.year == arrWall.year &&
+        depWall.month == arrWall.month &&
+        depWall.day == arrWall.day;
     final dep = formatDateTimeInZone(journey.departureTime, timezone);
-    final arr = formatTimeInZone(journey.arrivalTime, timezone);
+    final arr = sameDay
+        ? formatTimeInZone(journey.arrivalTime, timezone)
+        : formatDateTimeInZone(journey.arrivalTime, timezone);
+    final transfersLabel = journey.transfers == 0
+        ? 'Direktverbindung'
+        : '${journey.transfers} Umstieg${journey.transfers == 1 ? '' : 'e'}';
+
+    Widget? statusBadge;
+    if (journey.hasCancellation) {
+      statusBadge = DesignBadge(label: 'Ausgefallen', color: tokens.danger);
+    } else if (journey.maxDelayMinutes > 0) {
+      statusBadge = DesignBadge(
+        label: 'Verspätet (+${journey.maxDelayMinutes} Min.)',
+        color: tokens.warning,
+      );
+    } else if (journey.hasRealtimeInfo) {
+      statusBadge = DesignBadge(label: 'Pünktlich', color: tokens.success);
+    }
+
     return DesignCard(
       margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(ptModeIcon(mode), color: tokens.primary, size: 28),
-              SizedBox(width: tokens.spaceSm),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: tokens.surfaceVariant,
+                  borderRadius: BorderRadius.circular(tokens.radiusPill),
+                ),
+                child: Icon(
+                  ptModeIcon(journey.primaryMode),
+                  color: tokens.primary,
+                  size: 22,
+                ),
+              ),
+              SizedBox(width: tokens.spaceMd),
               Expanded(
-                child: DesignText(
-                  '${journey.fromStationName} \u2192 ${journey.toStationName}',
-                  style: DesignTextStyle.subtitle,
-                  color: tokens.textHigh,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DesignText(
+                      '${journey.fromStationName} \u2192 ${journey.toStationName}',
+                      style: DesignTextStyle.subtitle,
+                      color: tokens.textHigh,
+                    ),
+                    if (statusBadge != null) ...[
+                      SizedBox(height: tokens.spaceXs),
+                      statusBadge,
+                    ],
+                  ],
                 ),
               ),
             ],
@@ -381,17 +580,35 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
           SizedBox(height: tokens.spaceMd),
           _infoRow(Icons.schedule_rounded, '$dep \u2013 $arr', tokens),
           SizedBox(height: tokens.spaceXs),
-          _infoRow(
-            Icons.timer_rounded,
-            formatPtDuration(journey.duration),
-            tokens,
-          ),
+          _infoRow(Icons.public_rounded, timezone, tokens),
           SizedBox(height: tokens.spaceXs),
           _infoRow(
-            Icons.transfer_within_a_station_rounded,
-            '${journey.transfers} Umstieg${journey.transfers == 1 ? '' : 'e'}',
+            Icons.timer_rounded,
+            '${formatPtDuration(journey.duration)} \u2022 $transfersLabel',
             tokens,
           ),
+          if (journey.tripId != null) ...[
+            SizedBox(height: tokens.spaceMd),
+            const DesignDivider(),
+            SizedBox(height: tokens.spaceXs),
+            DesignListTile(
+              padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+              leading: Icon(
+                Icons.flight_rounded,
+                color: tokens.primary,
+                size: 20,
+              ),
+              title: journey.tripName?.isNotEmpty == true
+                  ? journey.tripName!
+                  : 'Verknüpfte Reise',
+              subtitle: 'Zur Reise wechseln',
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                color: tokens.textLow,
+              ),
+              onTap: () => context.go('/reisen/${journey.tripId}'),
+            ),
+          ],
         ],
       ),
     );
@@ -414,77 +631,95 @@ class _PtJourneyDetailScreenState extends State<PtJourneyDetailScreen> {
     );
   }
 
-  Widget _buildParticipants(PtSavedJourney journey, DesignTokens tokens) {
-    final isCreator = journey.creatorId == AppScope.of(context).auth.userId;
-    return DesignCard(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: tokens.spaceLg,
-          vertical: tokens.spaceSm,
-        ),
-        child: Column(
+  Widget _buildParticipantsSection(
+    PtSavedJourney journey, {
+    required bool isCreator,
+    required bool isParticipant,
+    required DesignTokens tokens,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            for (int i = 0; i < journey.participants.length; i++) ...[
-              if (i > 0) const DesignDivider(),
-              _ParticipantRow(
-                participant: journey.participants[i],
-                isCreator: isCreator,
-                onRemove: () =>
-                    _removeParticipant(journey.id, journey.participants[i].id),
+            Expanded(
+              child: DesignText(
+                'Mitfahrer (${journey.participants.length})',
+                style: DesignTextStyle.subtitle,
+                color: tokens.textHigh,
               ),
-            ],
+            ),
+            if (isParticipant)
+              DesignButton(
+                variant: DesignButtonVariant.ghost,
+                label: 'Einladen',
+                icon: Icons.person_add_rounded,
+                onPressed: () => _addParticipant(journey),
+              ),
           ],
         ),
-      ),
+        SizedBox(height: tokens.spaceSm),
+        if (!isParticipant && journey.tripId != null) ...[
+          DesignButton(
+            label: 'Ich fahre mit',
+            icon: Icons.person_add_rounded,
+            fullWidth: true,
+            loading: _updatingParticipation,
+            onPressed: _updatingParticipation
+                ? null
+                : () => _joinJourney(journey),
+          ),
+          SizedBox(height: tokens.spaceMd),
+        ],
+        if (journey.participants.isEmpty)
+          DesignText(
+            'Noch keine Mitfahrer eingetragen.',
+            style: DesignTextStyle.body,
+            color: tokens.textLow,
+            linkify: false,
+          )
+        else
+          DesignCard(
+            margin: EdgeInsets.zero,
+            padding: EdgeInsets.symmetric(
+              horizontal: tokens.spaceMd,
+              vertical: tokens.spaceSm,
+            ),
+            child: Column(
+              children: [
+                for (int i = 0; i < journey.participants.length; i++) ...[
+                  if (i > 0) const DesignDivider(),
+                  _ParticipantRow(
+                    participant: journey.participants[i],
+                    isJourneyCreator:
+                        journey.participants[i].id == journey.creatorId,
+                    canRemove:
+                        isCreator &&
+                        journey.participants[i].id != journey.creatorId,
+                    onRemove: () => _confirmRemoveParticipant(
+                      journey,
+                      journey.participants[i],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        if (isParticipant && !isCreator) ...[
+          SizedBox(height: tokens.spaceMd),
+          DesignButton(
+            variant: DesignButtonVariant.outlined,
+            label: 'Nicht mehr mitfahren',
+            icon: Icons.person_remove_rounded,
+            fullWidth: true,
+            loading: _updatingParticipation,
+            onPressed: _updatingParticipation
+                ? null
+                : () => _leaveJourney(journey),
+          ),
+        ],
+      ],
     );
-  }
-
-  Future<void> _addParticipant(PtSavedJourney journey) async {
-    final userService = AppScope.of(context).user;
-    final ptService = AppScope.of(context).publicTransport;
-
-    List<UserBasePublic> users;
-    try {
-      users = await userService.listAll();
-    } catch (e) {
-      if (!mounted) return;
-      showDesignToast(context, describeApiError(e));
-      return;
-    }
-
-    final existingIds = journey.participants.map((p) => p.id).toSet();
-    final candidates = users.where((u) => !existingIds.contains(u.id)).toList();
-
-    if (!mounted) return;
-    final selected = await showDesignSheet<UserBasePublic>(
-      context: context,
-      child: _PtParticipantPicker(candidates: candidates),
-    );
-
-    if (selected == null || !mounted) return;
-
-    try {
-      await ptService.addParticipant(journey.id, selected.id);
-      if (!mounted) return;
-      showDesignToast(context, '${selected.displayName} hinzugefügt');
-      _load();
-    } catch (e) {
-      if (!mounted) return;
-      showDesignToast(context, describeApiError(e));
-    }
-  }
-
-  Future<void> _removeParticipant(String journeyId, String userId) async {
-    try {
-      final service = AppScope.of(context).publicTransport;
-      await service.removeParticipant(journeyId, userId);
-      if (!mounted) return;
-      _load();
-    } catch (e) {
-      if (!mounted) return;
-      showDesignToast(context, describeApiError(e));
-    }
   }
 
   Widget _buildLegTimeline(List<PtLeg> legs, String timezone) {
@@ -603,106 +838,159 @@ class _LegTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final color = leg.cancelled
+    if (leg.isWalk) return _buildWalkLeg(tokens);
+
+    final isDelayed =
+        leg.departureDelayMinutes > 0 || leg.arrivalDelayMinutes > 0;
+    final dotColor = leg.cancelled
         ? tokens.danger
-        : leg.realTimeState == 'UPDATED'
+        : isDelayed
         ? tokens.warning
         : tokens.primary;
+
+    final maxDelay = leg.departureDelayMinutes > leg.arrivalDelayMinutes
+        ? leg.departureDelayMinutes
+        : leg.arrivalDelayMinutes;
 
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: 32,
+            width: tokens.spaceXl,
             child: Column(
               children: [
+                SizedBox(height: tokens.spaceXs),
                 Container(
-                  width: 12,
-                  height: 12,
+                  width: tokens.spaceMd,
+                  height: tokens.spaceMd,
                   decoration: BoxDecoration(
-                    color: color,
+                    color: dotColor,
                     shape: BoxShape.circle,
                   ),
                 ),
                 if (!isLast)
-                  Expanded(child: Container(width: 2, color: tokens.divider)),
+                  Expanded(
+                    child: Container(
+                      width: tokens.spaceXs / 2,
+                      color: tokens.divider,
+                    ),
+                  ),
               ],
             ),
           ),
-          SizedBox(width: tokens.spaceMd),
+          SizedBox(width: tokens.spaceSm),
           Expanded(
             child: Padding(
               padding: EdgeInsets.only(bottom: isLast ? 0 : tokens.spaceMd),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        ptModeIcon(leg.mode),
-                        size: 16,
-                        color: tokens.textHigh,
-                      ),
-                      SizedBox(width: tokens.spaceXs),
-                      Expanded(
-                        child: DesignText(
-                          leg.lineName ?? ptModeLabel(leg.mode),
-                          style: DesignTextStyle.body,
-                          color: tokens.textHigh,
-                          linkify: false,
+              child: DesignCard(
+                margin: EdgeInsets.zero,
+                padding: EdgeInsets.all(tokens.spaceMd),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: tokens.spaceSm,
+                      runSpacing: tokens.spaceXs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Icon(
+                          ptModeIcon(leg.mode),
+                          size: 18,
+                          color: tokens.primary,
                         ),
-                      ),
-                    ],
+                        DesignBadge(
+                          label: leg.lineName ?? ptModeLabel(leg.mode),
+                          color: leg.cancelled ? tokens.danger : tokens.primary,
+                        ),
+                        if (leg.cancelled)
+                          DesignBadge(
+                            label: 'Ausgefallen',
+                            color: tokens.danger,
+                          )
+                        else if (maxDelay > 0)
+                          DesignBadge(
+                            label: '+$maxDelay Min.',
+                            color: tokens.warning,
+                          )
+                        else if (leg.realTimeState == 'UPDATED')
+                          DesignBadge(
+                            label: 'Pünktlich',
+                            color: tokens.success,
+                          ),
+                      ],
+                    ),
+                    SizedBox(height: tokens.spaceMd),
+                    _StopLine(
+                      label: 'Abfahrt',
+                      station: leg.fromStationName,
+                      planned: leg.plannedDeparture,
+                      actual: leg.actualDeparture,
+                      delayMinutes: leg.departureDelayMinutes,
+                      platform: leg.departurePlatform,
+                      timezone: timezone,
+                    ),
+                    SizedBox(height: tokens.spaceSm),
+                    _StopLine(
+                      label: 'Ankunft',
+                      station: leg.toStationName,
+                      planned: leg.plannedArrival,
+                      actual: leg.actualArrival,
+                      delayMinutes: leg.arrivalDelayMinutes,
+                      platform: leg.arrivalPlatform,
+                      timezone: timezone,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWalkLeg(DesignTokens tokens) {
+    final secs = leg.durationSeconds;
+    final duration = secs != null && secs >= 60
+        ? ' \u2022 ${formatPtDuration(secs)}'
+        : '';
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: tokens.spaceXl,
+            child: Column(
+              children: [
+                Expanded(
+                  child: Container(
+                    width: tokens.spaceXs / 2,
+                    color: tokens.divider,
                   ),
-                  SizedBox(height: tokens.spaceXs),
-                  if (leg.fromStationName != null)
-                    DesignText(
-                      leg.fromStationName!,
+                ),
+              ],
+            ),
+          ),
+          SizedBox(width: tokens.spaceSm),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : tokens.spaceMd),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.directions_walk_rounded,
+                    size: 16,
+                    color: tokens.textLow,
+                  ),
+                  SizedBox(width: tokens.spaceXs),
+                  Expanded(
+                    child: DesignText(
+                      'Fußweg / Umstieg$duration',
                       style: DesignTextStyle.label,
                       color: tokens.textLow,
                     ),
-                  if (leg.plannedDeparture != null)
-                    DesignText(
-                      'Abfahrt: '
-                      '${formatTimeInZone(leg.plannedDeparture!, timezone)}'
-                      '${leg.departurePlatform != null ? ' (Gleis ${leg.departurePlatform})' : ''}',
-                      style: DesignTextStyle.label,
-                      color: tokens.textLow,
-                    ),
-                  if (leg.departureDelay != null && leg.departureDelay! > 0)
-                    DesignText(
-                      '+${leg.departureDelay! ~/ 60} Min. Verspätung',
-                      style: DesignTextStyle.label,
-                      color: tokens.danger,
-                    ),
-                  SizedBox(height: tokens.spaceXs),
-                  if (leg.toStationName != null)
-                    DesignText(
-                      leg.toStationName!,
-                      style: DesignTextStyle.label,
-                      color: tokens.textLow,
-                    ),
-                  if (leg.plannedArrival != null)
-                    DesignText(
-                      'Ankunft: '
-                      '${formatTimeInZone(leg.plannedArrival!, timezone)}'
-                      '${leg.arrivalPlatform != null ? ' (Gleis ${leg.arrivalPlatform})' : ''}',
-                      style: DesignTextStyle.label,
-                      color: tokens.textLow,
-                    ),
-                  if (leg.arrivalDelay != null && leg.arrivalDelay! > 0)
-                    DesignText(
-                      '+${leg.arrivalDelay! ~/ 60} Min. Verspätung',
-                      style: DesignTextStyle.label,
-                      color: tokens.danger,
-                    ),
-                  if (leg.cancelled)
-                    DesignText(
-                      'Ausgefallen',
-                      style: DesignTextStyle.label,
-                      color: tokens.danger,
-                    ),
+                  ),
                 ],
               ),
             ),
@@ -713,15 +1001,92 @@ class _LegTile extends StatelessWidget {
   }
 }
 
+class _StopLine extends StatelessWidget {
+  const _StopLine({
+    required this.label,
+    required this.station,
+    required this.planned,
+    required this.actual,
+    required this.delayMinutes,
+    required this.platform,
+    required this.timezone,
+  });
+
+  final String label;
+  final String? station;
+  final DateTime? planned;
+  final DateTime? actual;
+  final int delayMinutes;
+  final String? platform;
+  final String timezone;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final plannedStr = planned != null
+        ? formatTimeInZone(planned!, timezone)
+        : null;
+    final actualStr = actual != null
+        ? formatTimeInZone(actual!, timezone)
+        : (planned != null && delayMinutes > 0
+              ? formatTimeInZone(
+                  planned!.add(Duration(minutes: delayMinutes)),
+                  timezone,
+                )
+              : null);
+    final platformStr = platform != null && platform!.isNotEmpty
+        ? 'Gleis $platform'
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: tokens.spaceSm,
+          runSpacing: tokens.spaceXs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (plannedStr != null)
+              DesignText(
+                plannedStr,
+                style: DesignTextStyle.body,
+                color: tokens.textHigh,
+                linkify: false,
+              ),
+            if (actualStr != null && actualStr != plannedStr)
+              DesignText(
+                '\u2192 $actualStr (+$delayMinutes Min.)',
+                style: DesignTextStyle.label,
+                color: tokens.danger,
+              ),
+            if (platformStr != null)
+              DesignBadge(label: platformStr, color: tokens.surfaceVariant),
+          ],
+        ),
+        if (station != null && station!.isNotEmpty) ...[
+          SizedBox(height: tokens.spaceXs / 2),
+          DesignText(
+            '$label: $station',
+            style: DesignTextStyle.label,
+            color: tokens.textLow,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _ParticipantRow extends StatelessWidget {
   const _ParticipantRow({
     required this.participant,
-    required this.isCreator,
+    required this.isJourneyCreator,
+    required this.canRemove,
     required this.onRemove,
   });
 
   final UserBrief participant;
-  final bool isCreator;
+  final bool isJourneyCreator;
+  final bool canRemove;
   final VoidCallback onRemove;
 
   @override
@@ -739,17 +1104,26 @@ class _ParticipantRow extends StatelessWidget {
           ),
           SizedBox(width: tokens.spaceMd),
           Expanded(
-            child: DesignText(
-              participant.displayName,
-              style: DesignTextStyle.body,
-              color: tokens.textHigh,
-              linkify: false,
+            child: Wrap(
+              spacing: tokens.spaceSm,
+              runSpacing: tokens.spaceXs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                DesignText(
+                  participant.displayName,
+                  style: DesignTextStyle.body,
+                  color: tokens.textHigh,
+                  linkify: false,
+                ),
+                if (isJourneyCreator)
+                  DesignBadge(label: 'Ersteller', color: tokens.surfaceVariant),
+              ],
             ),
           ),
-          if (isCreator)
+          if (canRemove)
             DesignIconButton(
               icon: Icons.person_remove_rounded,
-              semanticLabel: 'Mitfahrer entfernen',
+              semanticLabel: '${participant.displayName} entfernen',
               tooltip: 'Mitfahrer entfernen',
               onPressed: onRemove,
             ),

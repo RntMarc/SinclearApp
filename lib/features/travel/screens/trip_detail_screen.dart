@@ -123,10 +123,12 @@ class _TripDetailScreenState extends State<TripDetailScreen>
   }
 
   TripDataController _createController() {
+    final scope = AppScope.of(context);
     return TripDataController(
       service: _service,
+      ptService: scope.publicTransport,
       tripId: widget.id,
-      currentUserId: AppScope.of(context).auth.userId,
+      currentUserId: scope.auth.userId,
     );
   }
 
@@ -257,6 +259,22 @@ class _TripDetailScreenState extends State<TripDetailScreen>
               Navigator.of(context).pop();
               final changed = await context.push<bool>(
                 '/reisen/${trip.id}/unterkunft/neu',
+              );
+              if (changed == true && mounted) _refresh();
+            },
+          ),
+          DesignListTile(
+            padding: tilePadding,
+            leading: Icon(
+              Icons.directions_transit_rounded,
+              color: tokens.primary,
+              size: 20,
+            ),
+            title: 'ÖPNV-Verbindung hinzufügen',
+            onTap: () async {
+              Navigator.of(context).pop();
+              final changed = await context.push<bool>(
+                '/reisen/pt/suche?tripId=${trip.id}',
               );
               if (changed == true && mounted) _refresh();
             },
@@ -435,6 +453,7 @@ class _TripDetailScreenState extends State<TripDetailScreen>
 
     final tabTitles = _getTabTitles(trip);
     final mapTabIndex = tabTitles.indexOf('Karte');
+    final ptTabIndex = tabTitles.indexOf('ÖPNV');
 
     final tabItems = tabTitles
         .map((title) => DesignTabBarItem(label: title))
@@ -453,6 +472,9 @@ class _TripDetailScreenState extends State<TripDetailScreen>
               onSelectMapTab: mapTabIndex != -1
                   ? () => tabController.animateTo(mapTabIndex)
                   : null,
+              onSelectPtTab: ptTabIndex != -1
+                  ? () => tabController.animateTo(ptTabIndex)
+                  : null,
             ),
           );
           break;
@@ -469,6 +491,16 @@ class _TripDetailScreenState extends State<TripDetailScreen>
               currentUserId: currentUserId,
               onRefresh: _refresh,
               onChanged: controller.refresh,
+            ),
+          );
+          break;
+        case 'ÖPNV':
+          tabViews.add(
+            TripPtSection(
+              tripId: trip.id,
+              controller: controller,
+              currentUserId: currentUserId,
+              onRefresh: _refresh,
             ),
           );
           break;
@@ -528,6 +560,7 @@ class _TripDetailScreenState extends State<TripDetailScreen>
     if (trip.conversationId != null) titles.add('Chat');
     if (trip.forumId != null) titles.add('Forum');
     titles.add('Events');
+    titles.add('ÖPNV');
     final hasTicketInfo =
         (trip.ticket != null && trip.ticket!.isNotEmpty) ||
         (trip.ticketUrl != null && trip.ticketUrl!.isNotEmpty) ||

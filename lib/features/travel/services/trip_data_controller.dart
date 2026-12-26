@@ -1,25 +1,29 @@
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import '../../subscription/models/subscription_models.dart';
+import '../models/pt_models.dart';
 import '../models/travel_models.dart';
+import 'pt_service.dart';
 import 'travel_service.dart';
 
 /// Memoizes the section futures of the trip detail screen.
 ///
 /// Each API slice of the screen (events, accommodations, participants,
-/// tickets, subscriptions) is fetched once and shared by every widget that
-/// needs it – events feed the Events tab, the map and the ticket event names.
-/// Sections load and fail independently: one failing slice only surfaces in
-/// its own section widget. Call [refresh] to discard all memoized futures;
-/// the next access then refetches.
+/// tickets, subscriptions, public transport journeys) is fetched once and
+/// shared by every widget that needs it – events feed the Events tab, the map
+/// and the ticket event names. Sections load and fail independently: one
+/// failing slice only surfaces in its own section widget. Call [refresh] to
+/// discard all memoized futures; the next access then refetches.
 class TripDataController extends ChangeNotifier {
   TripDataController({
     required this.service,
     required this.tripId,
+    this.ptService,
     this.currentUserId,
   });
 
   final TravelService service;
+  final PublicTransportService? ptService;
   final String tripId;
 
   /// Used to fetch tickets of events the current user participates in.
@@ -31,6 +35,7 @@ class TripDataController extends ChangeNotifier {
   Future<List<TravelAccommodation>>? _accommodations;
   Future<List<TravelParticipant>>? _participants;
   Future<List<Subscription>>? _subscriptions;
+  Future<List<PtSavedJourney>>? _ptJourneys;
   Future<({List<TravelEventTicket> tickets, List<TravelEvent> events})>?
   _ticketSection;
   Future<
@@ -53,6 +58,10 @@ class TripDataController extends ChangeNotifier {
   Future<List<Subscription>> get subscriptions =>
       _subscriptions ??= _fetchSubscriptions();
 
+  /// Attached public transport journeys of the trip (overview hint & ÖPNV tab).
+  Future<List<PtSavedJourney>> get ptJourneys =>
+      _ptJourneys ??= _fetchPtJourneys();
+
   /// Trip and own event tickets, plus the events for name resolution.
   ///
   /// The event parts degrade gracefully: if the events request fails, the
@@ -70,6 +79,7 @@ class TripDataController extends ChangeNotifier {
     _accommodations = null;
     _participants = null;
     _subscriptions = null;
+    _ptJourneys = null;
     _ticketSection = null;
     _mapSection = null;
     notifyListeners();
@@ -92,6 +102,13 @@ class TripDataController extends ChangeNotifier {
 
   Future<List<Subscription>> _fetchSubscriptions() async {
     return service.getTripSubscriptions(tripId);
+  }
+
+  Future<List<PtSavedJourney>> _fetchPtJourneys() async {
+    final pt = ptService;
+    if (pt == null) return const [];
+    final response = await pt.listJourneys(tripId: tripId, limit: 100);
+    return response.data;
   }
 
   Future<({List<TravelEventTicket> tickets, List<TravelEvent> events})>

@@ -7,20 +7,22 @@ import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_picker_field.dart';
+import '../../../design/widgets/composite/design_refresh_indicator.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
-import '../../../design/widgets/primitives/design_chip.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
 import '../models/pt_models.dart';
 import '../models/travel_models.dart';
+import '../travel_error_messages.dart';
 
-/// Ergebnisliste einer ÖPNV-Verbindungssuche inklusive Speichern und
-/// optionaler Zuordnung zu einer Reise.
+/// Ergebnisliste einer ÖPNV-Verbindungssuche inklusive Zeit-Navigation
+/// („Früher“ / „Später“), Speichern und optionaler Zuordnung zu einer Reise.
 class PtSearchResultsScreen extends StatefulWidget {
   const PtSearchResultsScreen({
     required this.fromStation,
@@ -29,6 +31,7 @@ class PtSearchResultsScreen extends StatefulWidget {
     this.arriveBy = false,
     this.maxTransfers = 5,
     this.results = 5,
+    this.initialTripId,
     super.key,
   });
 
@@ -38,12 +41,14 @@ class PtSearchResultsScreen extends StatefulWidget {
   final bool arriveBy;
   final int maxTransfers;
   final int results;
+  final String? initialTripId;
 
   @override
   State<PtSearchResultsScreen> createState() => _PtSearchResultsScreenState();
 }
 
 class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
+  late DateTime _queryDeparture = widget.departure;
   List<PtJourneySearchResult>? _results;
   bool _loading = true;
   String? _error;
@@ -61,9 +66,16 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
   void _navigateBack([bool? result]) {
     if (context.canPop()) {
       context.pop(result);
+    } else if (result == true && widget.initialTripId != null) {
+      context.go('/reisen/${widget.initialTripId}');
     } else {
       context.go(result == true ? '/reisen' : '/reisen/pt/suche');
     }
+  }
+
+  void _shiftQueryTime(Duration delta) {
+    setState(() => _queryDeparture = _queryDeparture.add(delta));
+    _search();
   }
 
   Future<void> _search() async {
@@ -76,7 +88,7 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
       final response = await service.findJourneys(
         from: widget.fromStation.id,
         to: widget.toStation.id,
-        departure: toApiDate(widget.departure),
+        departure: toApiDate(_queryDeparture),
         arriveBy: widget.arriveBy,
         results: widget.results,
         maxTransfers: widget.maxTransfers,
@@ -84,6 +96,13 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
       if (!mounted) return;
       setState(() {
         _results = response.data;
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      developer.log('PT search failed', error: e);
+      if (!mounted) return;
+      setState(() {
+        _error = travelErrorMessage(e);
         _loading = false;
       });
     } catch (e, st) {
@@ -109,7 +128,11 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
 
     if (!mounted) return;
 
-    String? selectedTripId;
+    String? selectedTripId =
+        widget.initialTripId != null &&
+            trips.any((t) => t.id == widget.initialTripId)
+        ? widget.initialTripId
+        : null;
     var saving = false;
 
     await showDesignSheet<void>(
@@ -142,9 +165,9 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
                 toStationId: widget.toStation.id,
                 toStationName: widget.toStation.name,
                 departureTime: toApiDate(
-                  result.departureTime ?? widget.departure,
+                  result.departureTime ?? _queryDeparture,
                 ),
-                arrivalTime: toApiDate(result.arrivalTime ?? widget.departure),
+                arrivalTime: toApiDate(result.arrivalTime ?? _queryDeparture),
                 duration: result.duration,
                 transfers: result.transfers,
                 legs: legMaps,
@@ -154,6 +177,11 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
               Navigator.pop(sheetContext);
               if (!mounted) return;
               _navigateBack(true);
+            } on ApiException catch (e) {
+              developer.log('Save journey failed', error: e);
+              if (!sheetContext.mounted) return;
+              showDesignToast(sheetContext, travelErrorMessage(e));
+              setSheetState(() => saving = false);
             } catch (e, st) {
               developer.log('Save journey failed', error: e, stackTrace: st);
               if (!sheetContext.mounted) return;
@@ -192,12 +220,27 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
                 ),
                 SizedBox(height: tokens.spaceLg),
               ],
-              DesignButton(
-                label: saving ? 'Speichern...' : 'Speichern',
-                icon: Icons.bookmark_rounded,
-                fullWidth: true,
-                loading: saving,
-                onPressed: saving ? null : handleSave,
+              Row(
+                children: [
+                  Expanded(
+                    child: DesignButton(
+                      variant: DesignButtonVariant.outlined,
+                      label: 'Abbrechen',
+                      onPressed: saving
+                          ? null
+                          : () => Navigator.pop(sheetContext),
+                    ),
+                  ),
+                  SizedBox(width: tokens.spaceSm),
+                  Expanded(
+                    child: DesignButton(
+                      label: 'Speichern',
+                      icon: Icons.bookmark_rounded,
+                      loading: saving,
+                      onPressed: saving ? null : handleSave,
+                    ),
+                  ),
+                ],
               ),
             ],
           );
@@ -211,8 +254,12 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
     String timezone,
     DesignTokens tokens,
   ) {
-    return DesignCard(
-      margin: EdgeInsets.zero,
+    return Container(
+      padding: EdgeInsets.all(tokens.spaceMd),
+      decoration: BoxDecoration(
+        color: tokens.surfaceVariant,
+        borderRadius: BorderRadius.circular(tokens.radiusMd),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -227,46 +274,63 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
             DesignText(
               '${formatDateTimeInZone(result.departureTime!, timezone)} '
               '\u2013 '
-              '${formatDateTimeInZone(result.arrivalTime!, timezone)}',
+              '${formatTimeInZone(result.arrivalTime!, timezone)}',
               style: DesignTextStyle.label,
               color: tokens.textLow,
             ),
           SizedBox(height: tokens.spaceXs),
           DesignText(
             'Dauer: ${formatPtDuration(result.duration)} \u2022 '
-            '${result.transfers} Umstieg${result.transfers == 1 ? '' : 'e'}',
+            '${result.transfers == 0 ? 'Direkt' : '${result.transfers} Umstieg${result.transfers == 1 ? '' : 'e'}'}',
             style: DesignTextStyle.label,
             color: tokens.textLow,
           ),
-          SizedBox(height: tokens.spaceSm),
-          for (final leg in result.legs) ...[
-            Row(
-              children: [
-                Icon(ptModeIcon(leg.mode), size: 16, color: tokens.primary),
-                SizedBox(width: tokens.spaceXs),
-                Expanded(
-                  child: DesignText(
-                    leg.lineName != null
-                        ? '${leg.lineName}: ${leg.fromStationName ?? ""} '
-                              '\u2192 ${leg.toStationName ?? ""}'
-                        : '${leg.fromStationName ?? ""} '
-                              '\u2192 ${leg.toStationName ?? ""}',
-                    style: DesignTextStyle.label,
-                    color: tokens.textLow,
+          if (result.legs.isNotEmpty) ...[
+            SizedBox(height: tokens.spaceSm),
+            for (final (i, leg) in result.legs.indexed) ...[
+              if (i > 0) SizedBox(height: tokens.spaceXs),
+              Row(
+                children: [
+                  Icon(
+                    ptModeIcon(leg.mode),
+                    size: 16,
+                    color: leg.isWalk ? tokens.textLow : tokens.primary,
                   ),
-                ),
-              ],
-            ),
-            SizedBox(height: tokens.spaceXs),
+                  SizedBox(width: tokens.spaceXs),
+                  Expanded(
+                    child: DesignText(
+                      leg.isWalk
+                          ? _walkLabel(leg)
+                          : leg.lineName != null
+                          ? '${leg.lineName}: ${leg.fromStationName ?? ""} '
+                                '\u2192 ${leg.toStationName ?? ""}'
+                          : '${leg.fromStationName ?? ""} '
+                                '\u2192 ${leg.toStationName ?? ""}',
+                      style: DesignTextStyle.label,
+                      color: tokens.textLow,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ],
       ),
     );
   }
 
+  String _walkLabel(PtLeg leg) {
+    final secs = leg.durationSeconds;
+    if (secs != null && secs >= 60) {
+      return 'Fußweg (${formatPtDuration(secs)})';
+    }
+    return 'Fußweg';
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
+    final timezone = AppScope.of(context).timeZones.effective;
 
     return DesignSurface(
       child: Column(
@@ -280,13 +344,77 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
               onPressed: _navigateBack,
             ),
           ),
-          Expanded(child: _buildBody(tokens)),
+          _buildSearchHeader(tokens, timezone),
+          Expanded(child: _buildBody(tokens, timezone)),
         ],
       ),
     );
   }
 
-  Widget _buildBody(DesignTokens tokens) {
+  Widget _buildSearchHeader(DesignTokens tokens, String timezone) {
+    final modePrefix = widget.arriveBy ? 'Ankunft bis' : 'Abfahrt ab';
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        tokens.spaceXs,
+        tokens.spaceLg,
+        tokens.spaceMd,
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DesignText(
+                '${widget.fromStation.name} \u2192 ${widget.toStation.name}',
+                style: DesignTextStyle.body,
+                color: tokens.textHigh,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                linkify: false,
+              ),
+              SizedBox(height: tokens.spaceXs),
+              DesignText(
+                '$modePrefix ${formatDateTimeInZone(_queryDeparture, timezone)}',
+                style: DesignTextStyle.label,
+                color: tokens.textLow,
+              ),
+              SizedBox(height: tokens.spaceSm),
+              Row(
+                children: [
+                  Expanded(
+                    child: DesignButton(
+                      variant: DesignButtonVariant.outlined,
+                      icon: Icons.chevron_left_rounded,
+                      label: 'Früher',
+                      onPressed: _loading
+                          ? null
+                          : () => _shiftQueryTime(const Duration(hours: -1)),
+                    ),
+                  ),
+                  SizedBox(width: tokens.spaceSm),
+                  Expanded(
+                    child: DesignButton(
+                      variant: DesignButtonVariant.outlined,
+                      icon: Icons.chevron_right_rounded,
+                      label: 'Später',
+                      onPressed: _loading
+                          ? null
+                          : () => _shiftQueryTime(const Duration(hours: 1)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(DesignTokens tokens, String timezone) {
     if (_loading) {
       return Center(child: DesignSpinner(color: tokens.primary));
     }
@@ -325,38 +453,44 @@ class _PtSearchResultsScreenState extends State<PtSearchResultsScreen> {
 
     if (_results == null || _results!.isEmpty) {
       return Center(
-        child: DesignText(
-          'Keine Verbindungen gefunden',
-          style: DesignTextStyle.body,
-          color: tokens.textLow,
-          linkify: false,
+        child: Padding(
+          padding: EdgeInsets.all(tokens.spaceLg),
+          child: DesignText(
+            'Keine Verbindungen gefunden',
+            style: DesignTextStyle.body,
+            color: tokens.textLow,
+            textAlign: TextAlign.center,
+            linkify: false,
+          ),
         ),
       );
     }
 
-    final timezone = AppScope.of(context).timeZones.effective;
-
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 960),
-        child: ListView.separated(
-          padding: EdgeInsets.fromLTRB(
-            tokens.spaceLg,
-            tokens.spaceSm,
-            tokens.spaceLg,
-            tokens.spaceXl,
+    return DesignRefreshIndicator(
+      onRefresh: _search,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              tokens.spaceLg,
+              tokens.spaceSm,
+              tokens.spaceLg,
+              tokens.spaceXl,
+            ),
+            itemCount: _results!.length,
+            separatorBuilder: (_, _) => SizedBox(height: tokens.spaceMd),
+            itemBuilder: (context, index) {
+              final result = _results![index];
+              return _ResultCard(
+                result: result,
+                timezone: timezone,
+                onTap: () => _showSaveSheet(result),
+              );
+            },
           ),
-          itemCount: _results!.length,
-          separatorBuilder: (_, _) => SizedBox(height: tokens.spaceMd),
-          itemBuilder: (context, index) {
-            final result = _results![index];
-            return _ResultCard(
-              result: result,
-              timezone: timezone,
-              onTap: () => _showSaveSheet(result),
-            );
-          },
         ),
       ),
     );
@@ -377,6 +511,22 @@ class _ResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
+    final transitLegs = result.transitLegs;
+    final transfersLabel = result.transfers == 0
+        ? 'Direkt'
+        : '${result.transfers} Umstieg${result.transfers == 1 ? '' : 'e'}';
+
+    String? timeLabel;
+    if (result.departureTime != null && result.arrivalTime != null) {
+      final depWall = instantToWallTime(result.departureTime!, timezone);
+      final arrWall = instantToWallTime(result.arrivalTime!, timezone);
+      final dayDiff = daysBetween(depWall, arrWall);
+      final suffix = dayDiff > 0 ? ' (+${dayDiff}d)' : '';
+      timeLabel =
+          '${formatTimeInZone(result.departureTime!, timezone)} '
+          '\u2013 ${formatTimeInZone(result.arrivalTime!, timezone)}$suffix';
+    }
+
     return DesignCard(
       margin: EdgeInsets.zero,
       onTap: onTap,
@@ -386,40 +536,53 @@ class _ResultCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.directions_transit_rounded,
+                transitLegs.isNotEmpty
+                    ? ptModeIcon(transitLegs.first.mode)
+                    : Icons.directions_transit_rounded,
                 color: tokens.primary,
                 size: 20,
               ),
               SizedBox(width: tokens.spaceSm),
-              if (result.departureTime != null && result.arrivalTime != null)
+              if (timeLabel != null)
                 Expanded(
                   child: DesignText(
-                    '${formatTimeInZone(result.departureTime!, timezone)} '
-                    '\u2013 '
-                    '${formatTimeInZone(result.arrivalTime!, timezone)}',
-                    style: DesignTextStyle.body,
+                    timeLabel,
+                    style: DesignTextStyle.subtitle,
                     color: tokens.textHigh,
-                    linkify: false,
                   ),
                 ),
+              Icon(Icons.chevron_right_rounded, color: tokens.textLow),
             ],
           ),
           SizedBox(height: tokens.spaceXs),
           DesignText(
-            '${formatPtDuration(result.duration)} \u2022 '
-            '${result.transfers} Umstieg${result.transfers == 1 ? '' : 'e'}',
+            '${formatPtDuration(result.duration)} \u2022 $transfersLabel',
             style: DesignTextStyle.label,
             color: tokens.textLow,
           ),
-          SizedBox(height: tokens.spaceXs),
-          if (result.legs.isNotEmpty)
+          if (transitLegs.isNotEmpty ||
+              result.hasCancellation ||
+              result.maxDelayMinutes > 0) ...[
+            SizedBox(height: tokens.spaceSm),
             Wrap(
               spacing: tokens.spaceXs,
               runSpacing: tokens.spaceXs,
-              children: result.legs.map((leg) {
-                return DesignChip(label: leg.lineName ?? ptModeLabel(leg.mode));
-              }).toList(),
+              children: [
+                if (result.hasCancellation)
+                  DesignBadge(label: 'Ausgefallen', color: tokens.danger)
+                else if (result.maxDelayMinutes > 0)
+                  DesignBadge(
+                    label: '+${result.maxDelayMinutes} Min.',
+                    color: tokens.warning,
+                  ),
+                for (final leg in transitLegs)
+                  DesignBadge(
+                    label: leg.lineName ?? ptModeLabel(leg.mode),
+                    color: tokens.surfaceVariant,
+                  ),
+              ],
             ),
+          ],
         ],
       ),
     );

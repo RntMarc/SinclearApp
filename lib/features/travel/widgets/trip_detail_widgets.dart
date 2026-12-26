@@ -18,16 +18,19 @@ import '../../../design/widgets/composite/design_user_card.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
+import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../subscription/models/subscription_models.dart';
 import '../../subscription/screens/subscription_detail_screen.dart';
 import '../../subscription/widgets/subscription_card.dart';
 import '../../weather/widgets/weather_card.dart';
+import '../models/pt_models.dart';
 import '../models/travel_models.dart';
 import '../services/trip_data_controller.dart';
 import '../travel_error_messages.dart';
 import 'accommodation_picker_sheet.dart';
+import 'pt_journey_card.dart';
 import 'ticket_delete_flow.dart';
 import 'travel_ticket_widgets.dart';
 
@@ -41,6 +44,7 @@ class TripOverviewSection extends StatelessWidget {
   final String? currentUserId;
   final Future<void> Function()? onRefresh;
   final VoidCallback? onSelectMapTab;
+  final VoidCallback? onSelectPtTab;
 
   const TripOverviewSection({
     super.key,
@@ -49,6 +53,7 @@ class TripOverviewSection extends StatelessWidget {
     this.currentUserId,
     this.onRefresh,
     this.onSelectMapTab,
+    this.onSelectPtTab,
   });
 
   @override
@@ -193,6 +198,22 @@ class TripOverviewSection extends StatelessWidget {
                         ],
                       ],
                     ],
+                  );
+                },
+              ),
+              AsyncSection<List<PtSavedJourney>>(
+                future: controller.ptJourneys,
+                keepAlive: true,
+                skeleton: const SizedBox.shrink(),
+                builder: (context, journeys) {
+                  if (journeys.isEmpty) return const SizedBox.shrink();
+                  return Padding(
+                    padding: EdgeInsets.only(top: tokens.spaceXl),
+                    child: _TripPtOverviewHint(
+                      journeys: journeys,
+                      currentUserId: currentUserId,
+                      onTap: onSelectPtTab,
+                    ),
                   );
                 },
               ),
@@ -1406,6 +1427,325 @@ class _SkeletonCircle extends StatelessWidget {
       decoration: BoxDecoration(
         color: tokens.surfaceVariant.withValues(alpha: 0.8),
         shape: BoxShape.circle,
+      ),
+    );
+  }
+}
+
+/// Kompakter Hinweis auf angeheftete ÖPNV-Verbindungen in der Reise-Übersicht.
+class _TripPtOverviewHint extends StatelessWidget {
+  const _TripPtOverviewHint({
+    required this.journeys,
+    required this.currentUserId,
+    this.onTap,
+  });
+
+  final List<PtSavedJourney> journeys;
+  final String? currentUserId;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final tzName = AppScope.maybeOf(context)?.timeZones.effective;
+    final next = _pickNextJourney();
+    final depLabel = tzName != null
+        ? formatDateTimeInZone(next.departureTime, tzName)
+        : formatDateTime(next.departureTime);
+
+    return DesignCard(
+      margin: EdgeInsets.zero,
+      padding: EdgeInsets.all(tokens.spaceMd),
+      onTap: onTap,
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: tokens.surfaceVariant,
+              borderRadius: BorderRadius.circular(tokens.radiusPill),
+            ),
+            child: Icon(
+              ptModeIcon(next.primaryMode),
+              color: tokens.primary,
+              size: 20,
+            ),
+          ),
+          SizedBox(width: tokens.spaceMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: tokens.spaceSm,
+                  runSpacing: tokens.spaceXs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    DesignText(
+                      'ÖPNV-Verbindungen',
+                      style: DesignTextStyle.body,
+                      color: tokens.textHigh,
+                      linkify: false,
+                    ),
+                    DesignBadge(
+                      label: '${journeys.length}',
+                      color: tokens.primary,
+                    ),
+                  ],
+                ),
+                SizedBox(height: tokens.spaceXs),
+                DesignText(
+                  '${next.fromStationName} \u2192 ${next.toStationName}'
+                  ' \u2022 $depLabel',
+                  style: DesignTextStyle.label,
+                  color: tokens.textLow,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.only(left: tokens.spaceSm),
+            child: Icon(Icons.chevron_right_rounded, color: tokens.textLow),
+          ),
+        ],
+      ),
+    );
+  }
+
+  PtSavedJourney _pickNextJourney() {
+    final now = DateTime.now();
+    final upcomingMine = journeys
+        .where(
+          (j) =>
+              j.hasParticipant(currentUserId) && !j.arrivalTime.isBefore(now),
+        )
+        .toList();
+    if (upcomingMine.isNotEmpty) return upcomingMine.first;
+
+    final upcomingAny = journeys
+        .where((j) => !j.arrivalTime.isBefore(now))
+        .toList();
+    if (upcomingAny.isNotEmpty) return upcomingAny.first;
+
+    return journeys.first;
+  }
+}
+
+/// ÖPNV-Tab innerhalb einer Reise: listet alle angehefteten Verbindungen der
+/// Reise (gruppiert in eigene und weitere Fahrten der Gruppe) und erlaubt die
+/// Suche neuer Verbindungen mit vorausgewählter Reise.
+class TripPtSection extends StatelessWidget {
+  const TripPtSection({
+    super.key,
+    required this.tripId,
+    required this.controller,
+    this.currentUserId,
+    this.onRefresh,
+  });
+
+  final String tripId;
+  final TripDataController controller;
+  final String? currentUserId;
+  final Future<void> Function()? onRefresh;
+
+  Future<void> _searchConnection(BuildContext context) async {
+    final changed = await context.push<bool>('/reisen/pt/suche?tripId=$tripId');
+    if (changed == true) controller.refresh();
+  }
+
+  Future<void> _openJourney(BuildContext context, String id) async {
+    await context.push<bool>('/reisen/pt/$id');
+    controller.refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final content = AsyncSection<List<PtSavedJourney>>(
+          future: controller.ptJourneys,
+          keepAlive: true,
+          skeleton: const _PtJourneysSkeleton(),
+          onRetry: () async => controller.refresh(),
+          builder: (context, journeys) {
+            if (journeys.isEmpty) {
+              return SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.all(tokens.spaceXl),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: _travelContentMaxWidth,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(height: tokens.spaceXl),
+                        Icon(
+                          Icons.directions_transit_rounded,
+                          size: 48,
+                          color: tokens.textLow,
+                        ),
+                        SizedBox(height: tokens.spaceMd),
+                        DesignText(
+                          'Noch keine ÖPNV-Verbindungen an diese Reise '
+                          'angeheftet.',
+                          style: DesignTextStyle.body,
+                          color: tokens.textLow,
+                          textAlign: TextAlign.center,
+                          linkify: false,
+                        ),
+                        SizedBox(height: tokens.spaceLg),
+                        DesignButton(
+                          label: 'Verbindung suchen',
+                          icon: Icons.search_rounded,
+                          onPressed: () => _searchConnection(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            final mine = journeys
+                .where((j) => j.hasParticipant(currentUserId))
+                .toList();
+            final others = journeys
+                .where((j) => !j.hasParticipant(currentUserId))
+                .toList();
+            final splitGroups = mine.isNotEmpty && others.isNotEmpty;
+
+            return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                tokens.spaceLg,
+                tokens.spaceSm,
+                tokens.spaceLg,
+                tokens.spaceXl,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: _travelContentMaxWidth,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DesignButton(
+                        variant: DesignButtonVariant.outlined,
+                        icon: Icons.add_rounded,
+                        label: 'Verbindung suchen',
+                        fullWidth: true,
+                        onPressed: () => _searchConnection(context),
+                      ),
+                      SizedBox(height: tokens.spaceLg),
+                      if (splitGroups) ...[
+                        DesignText(
+                          'Deine Fahrten',
+                          style: DesignTextStyle.subtitle,
+                          color: tokens.textHigh,
+                        ),
+                        SizedBox(height: tokens.spaceMd),
+                        ..._buildJourneyCards(context, mine, tokens),
+                        SizedBox(height: tokens.spaceXl),
+                        DesignText(
+                          'Weitere Fahrten der Gruppe',
+                          style: DesignTextStyle.subtitle,
+                          color: tokens.textHigh,
+                        ),
+                        SizedBox(height: tokens.spaceMd),
+                        ..._buildJourneyCards(context, others, tokens),
+                      ] else
+                        ..._buildJourneyCards(context, journeys, tokens),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+
+        if (onRefresh == null) return content;
+        return DesignRefreshIndicator(onRefresh: onRefresh!, child: content);
+      },
+    );
+  }
+
+  List<Widget> _buildJourneyCards(
+    BuildContext context,
+    List<PtSavedJourney> items,
+    DesignTokens tokens,
+  ) {
+    return [
+      for (final (index, journey) in items.indexed) ...[
+        if (index > 0) SizedBox(height: tokens.spaceMd),
+        PtJourneyCard(
+          journey: journey,
+          showTripBadge: false,
+          showParticipationBadge: true,
+          currentUserId: currentUserId,
+          onTap: () => _openJourney(context, journey.id),
+        ),
+      ],
+    ];
+  }
+}
+
+class _PtJourneysSkeleton extends StatelessWidget {
+  const _PtJourneysSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    Widget card() => DesignCard(
+      margin: EdgeInsets.zero,
+      padding: EdgeInsets.all(tokens.spaceMd),
+      child: Row(
+        children: [
+          const _SkeletonCircle(size: 40),
+          SizedBox(width: tokens.spaceMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const _SkeletonBar(widthFactor: 0.75),
+                SizedBox(height: tokens.spaceSm),
+                const _SkeletonBar(widthFactor: 0.5, height: 12),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        tokens.spaceSm,
+        tokens.spaceLg,
+        tokens.spaceXl,
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _travelContentMaxWidth),
+          child: Column(
+            children: [
+              card(),
+              SizedBox(height: tokens.spaceMd),
+              card(),
+            ],
+          ),
+        ),
       ),
     );
   }

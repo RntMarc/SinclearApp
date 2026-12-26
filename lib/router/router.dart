@@ -233,7 +233,9 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
               ),
               GoRoute(
                 path: 'pt/suche',
-                builder: (context, state) => const PtSearchScreen(),
+                builder: (context, state) => PtSearchScreen(
+                  initialTripId: state.uri.queryParameters['tripId'],
+                ),
                 routes: [
                   GoRoute(
                     path: 'ergebnisse',
@@ -249,6 +251,7 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
                         arriveBy: query.arriveBy,
                         maxTransfers: query.maxTransfers,
                         results: query.results,
+                        initialTripId: query.initialTripId,
                       );
                     },
                   ),
