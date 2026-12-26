@@ -1,24 +1,32 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sinclear_beyond/features/stories/widgets/pinch_zoom.dart';
+import 'package:sinclear_beyond/design/design_variant.dart';
+import 'package:sinclear_beyond/design/theme/design_theme.dart';
+import 'package:sinclear_beyond/features/stories/widgets/story_pinch_zoom.dart';
 
 void main() {
   const childKey = Key('pinch-child');
 
-  Widget wrap({VoidCallback? onDismissDrag}) {
-    return MaterialApp(
-      home: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragEnd: (_) => onDismissDrag?.call(),
-        child: PinchZoom(
-          overlay: const SizedBox.expand(),
-          child: Container(key: childKey, color: Colors.black),
+  Widget wrap({VoidCallback? onDismissDrag, bool disableAnimations = false}) {
+    return DesignScope(
+      variant: ValueNotifier(DesignVariant.materiaPop),
+      child: MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: disableAnimations),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragEnd: (_) => onDismissDrag?.call(),
+            child: StoryPinchZoom(
+              overlay: const SizedBox.expand(),
+              child: Container(key: childKey, color: const Color(0xFF000000)),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  /// Scale factor of the [Transform] that [PinchZoom] applies.
+  /// Scale factor of the [Transform] that [StoryPinchZoom] applies.
   double zoomScale(WidgetTester tester) {
     final transform = tester.widget<Transform>(
       find
@@ -50,7 +58,6 @@ void main() {
     await tester.pump();
     expect(zoomScale(tester), closeTo(2, 0.01));
 
-    // Ein Finger bleibt liegen, der Zoom darf trotzdem nicht verweilen.
     await left.up();
     await tester.pumpAndSettle();
     expect(zoomScale(tester), 1);

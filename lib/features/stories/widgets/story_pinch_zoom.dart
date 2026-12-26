@@ -1,42 +1,41 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Transient pinch-to-zoom for full-screen content.
+import '../../../design/theme/design_theme.dart';
+
+/// Transientes Zwei-Finger-Pinch-to-Zoom für Vollbild-Stories.
 ///
-/// [child] follows the pinch, [overlay] is painted unscaled above it and keeps
-/// its own gestures. Zooming is never sticky: as soon as a finger leaves the
-/// screen, [child] animates back to 1:1 (instantly if animations are
-/// disabled).
+/// [child] folgt der Zoom-Geste, [overlay] bleibt unskaliert darüber liegen
+/// und behält seine eigenen Gesten. Sobald ein Finger losgelassen wird,
+/// animiert [child] über `tokens.durationNormal` auf 1:1 zurück (sofort bei
+/// aktivierter Option *Reduzierte Bewegung*).
 ///
-/// Single-finger gestures stay untouched — the recognizer only claims the
-/// gesture arena once a second finger lands, so taps and the surrounding
-/// dismiss drag keep working exactly as before.
-class PinchZoom extends StatefulWidget {
-  const PinchZoom({
+/// Einfingrige Gesten (Taps, horizontales Wischen zwischen Personen,
+/// vertikales Schließen) werden nicht abgefangen, weil der Recognizer erst ab
+/// dem zweiten Finger die Gesture-Arena beansprucht.
+class StoryPinchZoom extends StatefulWidget {
+  const StoryPinchZoom({
     required this.child,
     required this.overlay,
     this.maxScale = 4,
     super.key,
   });
 
-  /// Content that zooms with the pinch.
+  /// Inhalt, der beim Pinch-Zoom skaliert wird.
   final Widget child;
 
-  /// Content painted above [child] that must not zoom.
+  /// Unskaliertes Chrome-Overlay über [child].
   final Widget overlay;
 
-  /// Upper bound of the zoom factor.
+  /// Maximaler Zoomfaktor.
   final double maxScale;
 
   @override
-  State<PinchZoom> createState() => _PinchZoomState();
+  State<StoryPinchZoom> createState() => _StoryPinchZoomState();
 }
 
-class _PinchZoomState extends State<PinchZoom>
+class _StoryPinchZoomState extends State<StoryPinchZoom>
     with SingleTickerProviderStateMixin {
-  static const Duration _resetDuration = Duration(milliseconds: 180);
-
-  /// Current zoom and the point it is anchored to, in local coordinates.
   final ValueNotifier<({double scale, Offset focal})> _zoom = ValueNotifier((
     scale: 1,
     focal: Offset.zero,
@@ -44,12 +43,20 @@ class _PinchZoomState extends State<PinchZoom>
 
   late final AnimationController _reset = AnimationController(
     vsync: this,
-    duration: _resetDuration,
+    duration: const Duration(milliseconds: 200),
     value: 1,
   )..addListener(_onResetTick);
 
-  /// Zoom at the moment the current pinch (or the running reset) started.
   double _baseScale = 1;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tokens = DesignTheme.maybeOf(context);
+    if (tokens != null) {
+      _reset.duration = tokens.durationNormal;
+    }
+  }
 
   @override
   void dispose() {
@@ -77,7 +84,6 @@ class _PinchZoomState extends State<PinchZoom>
   }
 
   void _onScaleEnd(ScaleEndDetails details) {
-    // Adding a third finger ends the sequence too; only a real release resets.
     if (details.pointerCount >= 2) return;
     _startReset();
   }
@@ -132,16 +138,8 @@ class _PinchZoomState extends State<PinchZoom>
   }
 }
 
-/// [ScaleGestureRecognizer] that only claims gestures made with at least two
-/// touch fingers.
-///
-/// With a single finger it stays pending, so taps, horizontal swipes and the
-/// vertical dismiss drag win the arena as usual. The second finger resolves the
-/// arena immediately — before any drag slop is reached — so both fingers drive
-/// the zoom exclusively.
-///
-/// Trackpads are ignored on purpose: their two-finger scroll also arrives as a
-/// pan/zoom sequence and would drag the story around without a zoom.
+/// [ScaleGestureRecognizer], der erst ab mindestens zwei Touch-Fingern aktiv
+/// wird und Trackpad-Scroll-Events bewusst ignoriert.
 class _TwoFingerScaleGestureRecognizer extends ScaleGestureRecognizer {
   _TwoFingerScaleGestureRecognizer({super.debugOwner})
     : super(supportedDevices: const {PointerDeviceKind.touch});
@@ -162,5 +160,5 @@ class _TwoFingerScaleGestureRecognizer extends ScaleGestureRecognizer {
   }
 
   @override
-  String get debugDescription => 'two-finger scale';
+  String get debugDescription => 'story two-finger scale';
 }

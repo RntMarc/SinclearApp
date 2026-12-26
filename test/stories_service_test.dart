@@ -43,6 +43,22 @@ class _MockApiClient extends ApiClient {
     String? token,
   }) async {
     calledPaths.add(path);
+    if (path.endsWith('/memory')) {
+      return {
+        'data': {
+          'id': path.split('/')[2],
+          'tripId': body?['tripId'],
+          'userId': 'u1',
+          'user': {'id': 'u1', 'displayName': 'Marc', 'avatar': null},
+          'image': 'aGVsbG8=',
+          'caption': null,
+          'createdAt': '2026-08-15 12:00:00',
+          'expiresAt': '2026-08-22 12:00:00',
+          'viewed': false,
+          'viewCount': 0,
+        },
+      };
+    }
     return {
       'data': [
         {
@@ -81,11 +97,17 @@ Map<String, dynamic> _feedJson(List<Map<String, dynamic>> stories) => {
   ],
 };
 
-Map<String, dynamic> _storyJson(String id, {bool viewed = false}) => {
+Map<String, dynamic> _storyJson(
+  String id, {
+  bool viewed = false,
+  String createdAt = '2026-08-15 12:00:00',
+  String? tripId,
+}) => {
   'id': id,
+  'tripId': tripId,
   'image': 'aGVsbG8=',
   'caption': null,
-  'createdAt': '2026-08-15 12:00:00',
+  'createdAt': createdAt,
   'expiresAt': '2026-08-22 12:00:00',
   'viewed': viewed,
 };
@@ -107,20 +129,109 @@ void main() {
   });
 
   test(
-    'refreshFeed lädt den Feed und übernimmt den Server-Gesehen-Status',
+    'refreshFeed sortiert Stories defensiv chronologisch (alt -> neu) und übernimmt viewed',
     () async {
       api.feedResponses.add(
-        _feedJson([_storyJson('s1', viewed: true), _storyJson('s2')]),
+        _feedJson([
+          _storyJson('s-new', createdAt: '2026-08-15 18:00:00'),
+          _storyJson('s-old', viewed: true, createdAt: '2026-08-15 09:00:00'),
+          _storyJson('s-mid', createdAt: '2026-08-15 12:00:00'),
+        ]),
       );
 
       await service.refreshFeed();
 
       expect(service.groups, isNotNull);
-      expect(service.groups!.single.stories, hasLength(2));
-      expect(service.isViewed('s1'), isTrue);
-      expect(service.isViewed('s2'), isFalse);
+      expect(service.groups!.single.stories.map((s) => s.id).toList(), [
+        's-old',
+        's-mid',
+        's-new',
+      ]);
+      expect(service.isViewed('s-old'), isTrue);
+      expect(service.isViewed('s-mid'), isFalse);
       expect(service.error, isNull);
       expect(notified, greaterThanOrEqualTo(1));
+    },
+  );
+
+  test(
+    'initialStoryIndex wählt älteste ungelesene Story, sonst Index 0, sonst targetStoryId',
+    () async {
+      api.feedResponses.add(
+        _feedJson([
+          _storyJson('s1', viewed: true, createdAt: '2026-08-15 09:00:00'),
+          _storyJson('s2', viewed: false, createdAt: '2026-08-15 10:00:00'),
+          _storyJson('s3', viewed: false, createdAt: '2026-08-15 11:00:00'),
+        ]),
+      );
+      await service.refreshFeed();
+      final group = service.groups!.single;
+
+      // Fortsetzen bei ältester ungelesener Story (s2 -> Index 1)
+      expect(service.initialStoryIndex(group), 1);
+
+      // Expliziter Deep-Link überschreibt Unread-Start
+      expect(service.initialStoryIndex(group, targetStoryId: 's3'), 2);
+
+      // Sobald alle gelesen sind, beginnt erneutes Öffnen wieder bei ältester Story (Index 0)
+      await service.markViewed('s2');
+      await service.markViewed('s3');
+      expect(service.firstUnreadIndex(group), isNull);
+      expect(service.initialStoryIndex(group), 0);
+    },
+  );
+
+  test(
+    'partitionForBar trennt eigene Gruppe, ungelesene Kontakte und komplett gesehene Kontakte',
+    () async {
+      api.feedResponses.add({
+        'data': [
+          {
+            'userId': 'seen-recent',
+            'displayName': 'Anna',
+            'avatar': null,
+            'stories': [_storyJson('a1', viewed: true)],
+          },
+          {
+            'userId': 'me',
+            'displayName': 'Ich',
+            'avatar': null,
+            'stories': [_storyJson('m1', viewed: false)],
+          },
+          {
+            'userId': 'unread-1',
+            'displayName': 'Ben',
+            'avatar': null,
+            'stories': [
+              _storyJson('b1', viewed: true, createdAt: '2026-08-15 09:00:00'),
+              _storyJson('b2', viewed: false, createdAt: '2026-08-15 10:00:00'),
+            ],
+          },
+          {
+            'userId': 'unread-2',
+            'displayName': 'Clara',
+            'avatar': null,
+            'stories': [_storyJson('c1', viewed: false)],
+          },
+        ],
+      });
+
+      await service.refreshFeed();
+      final partition = service.partitionForBar('me');
+
+      expect(partition.ownGroup?.userId, 'me');
+      expect(partition.unreadGroups.map((g) => g.userId).toList(), [
+        'unread-1',
+        'unread-2',
+      ]);
+      expect(partition.readGroups.map((g) => g.userId).toList(), [
+        'seen-recent',
+      ]);
+      expect(partition.otherGroups.map((g) => g.userId).toList(), [
+        'unread-1',
+        'unread-2',
+        'seen-recent',
+      ]);
     },
   );
 
@@ -137,11 +248,34 @@ void main() {
         hasLength(1),
       );
 
-      // Der Server kennt die Markierung beim nächsten Abruf noch nicht —
-      // der Ring darf nicht zurückblinken.
       api.feedResponses.add(_feedJson([_storyJson('s1')]));
       await service.refreshFeed();
       expect(service.isViewed('s1'), isTrue);
+    },
+  );
+
+  test(
+    'delete und memory-Updates aktualisieren den lokalen Feed-Zustand',
+    () async {
+      api.feedResponses.add(
+        _feedJson([
+          _storyJson('s1', createdAt: '2026-08-15 09:00:00'),
+          _storyJson('s2', createdAt: '2026-08-15 10:00:00'),
+        ]),
+      );
+      await service.refreshFeed();
+
+      await service.setMemoryTrip('s1', 'trip-1');
+      expect(service.groups!.single.stories.first.tripId, 'trip-1');
+
+      await service.removeMemoryTrip('s1');
+      expect(service.groups!.single.stories.first.tripId, isNull);
+
+      await service.delete('s1');
+      expect(service.groups!.single.stories.map((s) => s.id).toList(), ['s2']);
+
+      await service.delete('s2');
+      expect(service.groups, isEmpty);
     },
   );
 

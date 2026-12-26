@@ -1,0 +1,266 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sinclear_beyond/core/network/api_client.dart';
+import 'package:sinclear_beyond/core/storage/token_storage.dart';
+import 'package:sinclear_beyond/design/design_variant.dart';
+import 'package:sinclear_beyond/design/theme/design_theme.dart';
+import 'package:sinclear_beyond/features/auth/services/auth_service.dart';
+import 'package:sinclear_beyond/features/stories/models/stories_models.dart';
+import 'package:sinclear_beyond/features/stories/screens/story_viewer_screen.dart';
+import 'package:sinclear_beyond/features/stories/services/stories_service.dart';
+
+const String _pixelBase64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+class _FakeApi extends ApiClient {
+  _FakeApi() : super(baseUrl: 'http://localhost');
+
+  final List<String> viewedPaths = [];
+
+  @override
+  Future<Map<String, dynamic>> get(
+    String path, {
+    Map<String, String>? queryParams,
+    String? token,
+  }) async {
+    if (path.endsWith('/reactions')) {
+      return {'data': <Map<String, dynamic>>[]};
+    }
+    if (path.endsWith('/viewers')) {
+      return {'data': <Map<String, dynamic>>[]};
+    }
+    if (path.startsWith('/stories/')) {
+      final id = path.split('/')[2];
+      return {
+        'data': {
+          'id': id,
+          'userId': 'u1',
+          'user': {'id': 'u1', 'displayName': 'Alice', 'avatar': null},
+          'image': _pixelBase64,
+          'caption': null,
+          'createdAt': '2026-08-15 10:00:00',
+          'expiresAt': '2099-08-22 10:00:00',
+          'viewed': true,
+          'viewCount': 4,
+        },
+      };
+    }
+    return {'data': <Map<String, dynamic>>[]};
+  }
+
+  @override
+  Future<Map<String, dynamic>> post(
+    String path, {
+    Map<String, dynamic>? body,
+    String? token,
+  }) async {
+    if (path.endsWith('/view')) viewedPaths.add(path);
+    return {};
+  }
+}
+
+class _FakeAuth extends AuthService {
+  _FakeAuth(ApiClient api) : super(api: api, storage: TokenStorage());
+
+  @override
+  Future<String> getAccessToken() async => 'token';
+}
+
+Story _story(
+  String id,
+  String caption,
+  String createdAt, {
+  bool viewed = false,
+}) => Story(
+  id: id,
+  image: _pixelBase64,
+  caption: caption,
+  createdAt: createdAt,
+  expiresAt: '2099-08-22 10:00:00',
+  viewed: viewed,
+);
+
+Widget _host(
+  Widget child, {
+  Size size = const Size(400, 800),
+  double textScale = 1.0,
+  bool disableAnimations = false,
+}) {
+  return DesignScope(
+    variant: ValueNotifier(DesignVariant.materiaPop),
+    child: MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(
+          size: size,
+          textScaler: TextScaler.linear(textScale),
+          disableAnimations: disableAnimations,
+        ),
+        child: child,
+      ),
+    ),
+  );
+}
+
+void main() {
+  testWidgets(
+    'startet bei ältester ungelesener Story, erlaubt Rückwärtsblättern, '
+    'wechselt zur nächsten ungelesenen Person und schließt vor gelesener Gruppe',
+    (tester) async {
+      final api = _FakeApi();
+      final service = StoriesService(api: api, auth: _FakeAuth(api));
+      await service.markViewed('a1');
+      await service.markViewed('b1');
+      await service.markViewed('c1');
+
+      final groups = [
+        StoryFeedGroup(
+          userId: 'alice',
+          displayName: 'Alice',
+          stories: [
+            // Bewusst umgekehrt übergeben -> Viewer sortiert defensiv alt -> neu
+            _story('a3', 'Alice 3', '2026-08-15 12:00:00'),
+            _story('a1', 'Alice 1', '2026-08-15 10:00:00', viewed: true),
+            _story('a2', 'Alice 2', '2026-08-15 11:00:00'),
+          ],
+        ),
+        StoryFeedGroup(
+          userId: 'bob',
+          displayName: 'Bob',
+          stories: [
+            _story('b1', 'Bob 1', '2026-08-15 09:00:00', viewed: true),
+            _story('b2', 'Bob 2', '2026-08-15 10:00:00'),
+          ],
+        ),
+        StoryFeedGroup(
+          userId: 'clara',
+          displayName: 'Clara',
+          stories: [
+            _story('c1', 'Clara 1', '2026-08-15 08:00:00', viewed: true),
+          ],
+        ),
+      ];
+
+      var closed = false;
+      await tester.pumpWidget(
+        _host(
+          StoryViewerScreen(
+            groups: groups,
+            initialGroupIndex: 0,
+            service: service,
+            currentUserId: 'me',
+            isAdmin: false,
+            onClose: () => closed = true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Einstieg direkt bei Alice 2 (älteste ungelesene Story, a1 war gesehen)
+      expect(find.text('Alice 2'), findsOneWidget);
+
+      // 2. Kein Auto-Timer: nach 15 Sekunden bleibt Alice 2 stehen
+      await tester.pump(const Duration(seconds: 15));
+      expect(find.text('Alice 2'), findsOneWidget);
+
+      // 3. Links tippen geht zurück zu Alice 1 (bereits gesehene ältere Story)
+      await tester.tapAt(const Offset(40, 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Alice 1'), findsOneWidget);
+
+      // 4. Rechts tippen: Alice 2 -> Alice 3
+      await tester.tapAt(const Offset(320, 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Alice 2'), findsOneWidget);
+
+      await tester.tapAt(const Offset(320, 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Alice 3'), findsOneWidget);
+
+      // 5. Rechts tippen am Ende von Alice springt direkt zu Bob 2 (älteste ungelesene von Bob)
+      await tester.tapAt(const Offset(320, 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Bob 2'), findsOneWidget);
+      expect(closed, isFalse);
+
+      // 6. Rechts tippen am Ende von Bob: Clara ist komplett gelesen -> Viewer schließt!
+      await tester.tapAt(const Offset(320, 400));
+      await tester.pumpAndSettle();
+      expect(closed, isTrue);
+
+      // 7. Erneutes Öffnen von Alice (jetzt alle 3 gelesen) beginnt wieder bei Alice 1
+      await tester.pumpWidget(
+        _host(
+          StoryViewerScreen(
+            key: const ValueKey('reopened'),
+            groups: groups,
+            initialGroupIndex: 0,
+            service: service,
+            currentUserId: 'me',
+            isAdmin: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Alice 1'), findsOneWidget);
+
+      service.dispose();
+    },
+  );
+
+  testWidgets(
+    'Inline-Antwort sendet im Hintergrund ohne Viewer zu schließen; '
+    'Admin sieht Krone und Melde-Flag ist sichtbar; 320px/2.0x overflow-frei',
+    (tester) async {
+      final api = _FakeApi();
+      final service = StoriesService(api: api, auth: _FakeAuth(api));
+      final sentReplies = <(String, String, String)>[];
+      var closed = false;
+
+      final group = StoryFeedGroup(
+        userId: 'alice',
+        displayName: 'Alice',
+        stories: [_story('a1', 'Toller Ausblick!', '2026-08-15 10:00:00')],
+      );
+
+      await tester.pumpWidget(
+        _host(
+          StoryViewerScreen(
+            groups: [group],
+            initialGroupIndex: 0,
+            service: service,
+            currentUserId: 'admin-user',
+            isAdmin: true,
+            onClose: () => closed = true,
+            onSendReply: (authorId, storyId, text) async {
+              sentReplies.add((authorId, storyId, text));
+            },
+          ),
+          size: const Size(320, 640),
+          textScale: 2.0,
+          disableAnimations: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.bySemanticsLabel('Story melden'), findsOneWidget);
+      expect(find.textContaining('👑'), findsOneWidget);
+
+      // Inline-Antwort eingeben und absenden
+      await tester.enterText(find.byType(EditableText), 'Mega Foto!');
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Antwort senden'));
+      await tester.pumpAndSettle();
+
+      expect(sentReplies, [('alice', 'a1', 'Mega Foto!')]);
+      expect(closed, isFalse);
+
+      // Admin-Optionen zeigen Krone bei fremder Story
+      await tester.tap(find.bySemanticsLabel('Weitere Optionen'));
+      await tester.pumpAndSettle();
+      expect(find.text('👑 Story löschen'), findsOneWidget);
+
+      service.dispose();
+    },
+  );
+}

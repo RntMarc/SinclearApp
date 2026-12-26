@@ -1,5 +1,3 @@
-import 'package:material_ui/material_ui.dart';
-
 /// Allowlist der Story-Reaktions-Emojis. Bewusst eigenständig von den
 /// Chat-Reaktionen (`kReactionEmojis`) gepflegt; spiegelt aktuell
 /// `StoryReactionService::ALLOWED_EMOJIS` der API (normalisiert, ohne
@@ -61,7 +59,8 @@ class StoryReactionsResponse {
 
 /// Eine einzelne Story eines Nutzers.
 ///
-/// `image` ist Base64 (ggf. mit `data:`-Präfix) und wird vom Client dekodiert.
+/// `image` ist Base64 (ggf. mit `data:`-Präfix) oder eine Low-Data-Vorschau-URL
+/// und wird von `DesignAdaptiveImage` dargestellt.
 class Story {
   final String id;
   final String? tripId;
@@ -81,6 +80,29 @@ class Story {
     this.viewed = false,
   });
 
+  /// Erzeugt eine Kopie mit optional aktualisierten Feldern.
+  Story copyWith({String? tripId, bool clearTripId = false, bool? viewed}) {
+    return Story(
+      id: id,
+      tripId: clearTripId ? null : (tripId ?? this.tripId),
+      image: image,
+      caption: caption,
+      createdAt: createdAt,
+      expiresAt: expiresAt,
+      viewed: viewed ?? this.viewed,
+    );
+  }
+
+  /// Prüft, ob die Story zum angegebenen UTC-Zeitpunkt bereits abgelaufen ist.
+  bool isExpiredAt(DateTime nowUtc) {
+    final normalized = expiresAt.contains('T')
+        ? (expiresAt.endsWith('Z') ? expiresAt : '${expiresAt}Z')
+        : '${expiresAt.replaceFirst(' ', 'T')}Z';
+    final parsed = DateTime.tryParse(normalized);
+    if (parsed == null) return false;
+    return !parsed.isAfter(nowUtc.toUtc());
+  }
+
   factory Story.fromJson(Map<String, dynamic> json) {
     return Story(
       id: json['id'] as String,
@@ -95,6 +117,8 @@ class Story {
 }
 
 /// Eine nach Autor gruppierte Gruppe des Story-Feeds.
+///
+/// Innerhalb von [stories] sind Einträge chronologisch sortiert (`alt -> neu`).
 class StoryFeedGroup {
   final String userId;
   final String displayName;
@@ -108,16 +132,66 @@ class StoryFeedGroup {
     required this.stories,
   });
 
+  /// Erzeugt eine Kopie mit ersetzter Story-Liste.
+  StoryFeedGroup copyWith({List<Story>? stories}) {
+    return StoryFeedGroup(
+      userId: userId,
+      displayName: displayName,
+      avatar: avatar,
+      stories: stories ?? this.stories,
+    );
+  }
+
+  /// Baut eine Einzel-Gruppe aus einer [StoryDetail]-Antwort (`GET /stories/{id}`),
+  /// z. B. für Deep-Links auf abgelaufene Reise-Erinnerungen oder Moderationsfälle.
+  factory StoryFeedGroup.fromDetail(StoryDetail detail) {
+    return StoryFeedGroup(
+      userId: detail.author.userId,
+      displayName: detail.author.displayName,
+      avatar: detail.author.avatar,
+      stories: [
+        Story(
+          id: detail.id,
+          tripId: detail.tripId,
+          image: detail.image,
+          caption: detail.caption,
+          createdAt: detail.createdAt,
+          expiresAt: detail.expiresAt,
+          viewed: detail.viewed,
+        ),
+      ],
+    );
+  }
+
   factory StoryFeedGroup.fromJson(Map<String, dynamic> json) {
     return StoryFeedGroup(
       userId: json['userId'] as String,
-      displayName: json['displayName'] as String,
+      displayName: json['displayName'] as String? ?? '',
       avatar: json['avatar'] as String?,
       stories: (json['stories'] as List? ?? const [])
           .map((e) => Story.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
   }
+}
+
+/// Partitionierte Gruppen für die horizontale Dashboard-Story-Leiste.
+///
+/// Reihenfolge: eigener Eintrag (`ownGroup`), danach Kontakte mit ungelesenen
+/// Stories (`unreadGroups`), danach komplett gesehene Kontakte (`readGroups`).
+class StoryBarPartition {
+  final StoryFeedGroup? ownGroup;
+  final List<StoryFeedGroup> unreadGroups;
+  final List<StoryFeedGroup> readGroups;
+
+  const StoryBarPartition({
+    required this.ownGroup,
+    required this.unreadGroups,
+    required this.readGroups,
+  });
+
+  /// Alle fremden Gruppen in Leisten-Reihenfolge (ungelesen vor gesehen).
+  List<StoryFeedGroup> get otherGroups => [...unreadGroups, ...readGroups];
 }
 
 /// Antwort von `GET /stories` (ungepaginiert, kein `meta`).
@@ -238,7 +312,7 @@ class StoryViewerItem {
   factory StoryViewerItem.fromJson(Map<String, dynamic> json) {
     return StoryViewerItem(
       userId: json['userId'] as String,
-      displayName: json['displayName'] as String,
+      displayName: json['displayName'] as String? ?? '',
       avatar: json['avatar'] as String?,
       viewedAt: json['viewedAt'] as String,
     );
@@ -256,25 +330,6 @@ class StoryDetailResponse {
       data: StoryDetail.fromJson(json['data'] as Map<String, dynamic>),
     );
   }
-}
-
-/// Lokales Datenmodell für eine Story-Gruppe im Viewer.
-///
-/// Enthält den Anzeigennamen, das Avatar-Bild und die einzelnen
-/// Story-Seiten als [Scaffold]-Widgets. Ersetzt das frühere
-/// `StoryItem` aus dem `stories_for_flutter`-Paket.
-class StoryItem {
-  const StoryItem({
-    required this.userId,
-    required this.name,
-    required this.thumbnail,
-    required this.stories,
-  });
-
-  final String userId;
-  final String name;
-  final ImageProvider thumbnail;
-  final List<Scaffold> stories;
 }
 
 /// Antwort von `GET /stories/{id}/viewers`.

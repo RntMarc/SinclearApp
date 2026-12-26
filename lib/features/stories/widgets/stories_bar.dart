@@ -1,45 +1,52 @@
 import 'dart:async';
-import '../../../design/widgets/composite/design_toast.dart';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/app_scope.dart';
-import '../../../core/image/image_provider_helper.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
 import '../../home/dashboard_controller.dart';
 import '../models/stories_models.dart';
+import '../screens/story_composer_screen.dart';
+import '../screens/story_viewer_screen.dart';
 import '../services/stories_service.dart';
-import 'story_create_sheet.dart';
-import 'story_page.dart';
-import 'story_viewer.dart';
 
 const double _avatarSize = 56;
 const double _ringPadding = 3;
 const double _ringWidth = 2;
 const double _circleOuter = _avatarSize + 2 * _ringPadding + 2 * _ringWidth;
-const double _labelWidth = 68;
-const double _barHeight = 112;
+const double _labelWidth = 72;
 
 /// Horizontale Story-Kreisreihe oberhalb des Dashboards.
 ///
+/// Anordnung (wie Instagram/WhatsApp):
+/// 1. Ganz links immer **„Deine Story“** (eigener Avatar mit `+`-Badge).
+/// 2. Danach Personen mit **ungelesenen** Stories (zuletzt aktiv zuerst).
+/// 3. Ganz rechts Personen mit **komplett gesehenen** Stories.
+///
 /// Registriert sich als [DashboardRefreshable] und rendert aus dem
-/// sessionweiten Zustand des [StoriesService]: geladen wird einmal beim
-/// App-Start, danach nur noch über den Dashboard-Zyklus (5-Minuten-Timer,
-/// Pull-to-Refresh, App-Resume). Scrollen aus dem Sichtfeld löst dank
-/// KeepAlive keinen Reload aus. Gesehene Stories werden sessionweit
-/// vermerkt und idempotent an die API gemeldet.
+/// sessionweiten Zustand des [StoriesService].
 class StoriesBar extends StatefulWidget {
   const StoriesBar({
     required this.controller,
     required this.service,
+    this.ownUserId,
+    this.onCreateStory,
     super.key,
   });
 
   final DashboardController controller;
   final StoriesService service;
+
+  /// Optionaler Override für Tests (Standard: `AppScope.auth.userId`).
+  final String? ownUserId;
+
+  /// Optionaler Override für die Story-Erstellung (Standard: [startStoryCreation]).
+  final Future<bool> Function(BuildContext context)? onCreateStory;
 
   @override
   State<StoriesBar> createState() => _StoriesBarState();
@@ -48,28 +55,35 @@ class StoriesBar extends StatefulWidget {
 class _StoriesBarState extends State<StoriesBar>
     with AutomaticKeepAliveClientMixin
     implements DashboardRefreshable {
-  /// Die Leiste bleibt beim Scrollen am Leben (wie die Dashboard-Widgets),
-  /// damit sie nicht bei jedem Wiedereinblenden neu lädt. Die Daten selbst
-  /// liegen sessionweit im [StoriesService].
   @override
   bool get wantKeepAlive => true;
 
-  /// ID der im geöffneten Viewer aktuell sichtbaren Story (nur dort genutzt).
-  final ValueNotifier<String?> _currentStory = ValueNotifier<String?>(null);
+  bool _profileRequested = false;
 
   @override
   void initState() {
     super.initState();
     widget.controller.register(this);
     widget.service.addListener(_onServiceChanged);
-    if (widget.service.groups == null) refresh();
+    if (widget.service.groups == null) unawaited(refresh());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_profileRequested) {
+      _profileRequested = true;
+      final scope = AppScope.maybeOf(context);
+      if (scope != null && widget.service.ownProfile == null) {
+        unawaited(widget.service.ensureOwnProfile(scope.user));
+      }
+    }
   }
 
   @override
   void dispose() {
     widget.service.removeListener(_onServiceChanged);
     widget.controller.unregister(this);
-    _currentStory.dispose();
     super.dispose();
   }
 
@@ -79,10 +93,6 @@ class _StoriesBarState extends State<StoriesBar>
 
   @override
   Future<void> refresh() {
-    // Rate-Limit wie bei den Dashboard-Widgets: Im laufenden
-    // refreshAll-Durchlauf oder nach Ablauf des Limits laden; ohne Daten
-    // (erster App-Start) wird nie unterbunden. Aufgeschobene Läufe
-    // übernimmt der Controller als Sammel-Refresh.
     final mayFetch =
         widget.controller.inRefreshPass ||
         widget.controller.claimRefreshPass() ||
@@ -91,176 +101,299 @@ class _StoriesBarState extends State<StoriesBar>
     return widget.service.refreshFeed();
   }
 
+  String? get _ownUserId =>
+      widget.ownUserId ?? AppScope.maybeOf(context)?.auth.userId;
+
+  double _barHeight(BuildContext context, DesignTokens tokens) {
+    final scaledLabel = MediaQuery.textScalerOf(context).scale(13) * 1.4;
+    return tokens.spaceMd +
+        _circleOuter +
+        tokens.spaceSm +
+        scaledLabel +
+        tokens.spaceSm;
+  }
+
+  Future<void> _createStory() async {
+    final runner = widget.onCreateStory ?? startStoryCreation;
+    final created = await runner(context);
+    if (!created || !mounted) return;
+    await widget.service.refreshFeed();
+    if (!mounted) return;
+    showDesignToast(
+      context,
+      'Story veröffentlicht.',
+      tone: DesignToastTone.success,
+    );
+  }
+
+  Future<void> _openViewer(
+    List<StoryFeedGroup> queue,
+    int initialGroupIndex, {
+    required bool autoAdvanceUnreadOnly,
+    bool allowAddStory = false,
+  }) async {
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(
+        builder: (_) => StoryViewerScreen(
+          groups: queue,
+          initialGroupIndex: initialGroupIndex,
+          autoAdvanceUnreadOnly: autoAdvanceUnreadOnly,
+          service: widget.service,
+          onAddStory: allowAddStory ? _createStory : null,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final tokens = DesignTheme.of(context);
+    final height = _barHeight(context, tokens);
     final groups = widget.service.groups;
     final error = widget.service.error;
+
     if (groups == null) {
-      return error == null ? _buildSkeleton(tokens) : _buildError(tokens);
+      return error == null
+          ? _StoriesSkeleton(height: height)
+          : _StoriesError(height: height, onRetry: refresh);
     }
+
+    final partition = widget.service.partitionForBar(_ownUserId);
+    final ownGroup = partition.ownGroup;
+    final otherGroups = partition.otherGroups;
+    final ownProfile = widget.service.ownProfile;
+    final ownName = ownGroup?.displayName ?? ownProfile?.displayName ?? 'Ich';
+    final ownAvatar = ownGroup?.avatar ?? ownProfile?.avatar;
+
     return SizedBox(
-      height: _barHeight,
+      height: height,
       child: ListView(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
         padding: EdgeInsets.fromLTRB(
           tokens.spaceLg,
+          tokens.spaceMd,
           tokens.spaceLg,
-          tokens.spaceLg,
-          0,
+          tokens.spaceSm,
         ),
         children: [
-          _AddStoryCircle(onTap: () => _createStory(context)),
-          for (var i = 0; i < groups.length; i++)
-            _StoryCircle(
-              group: groups[i],
-              unviewed: groups[i].stories.any(
-                (s) => !widget.service.isViewed(s.id),
-              ),
-              onTap: () => _openViewer(context, groups, i),
+          _OwnStoryCircle(
+            name: ownName,
+            avatar: ownAvatar,
+            hasStories: ownGroup != null,
+            hasUnviewed:
+                ownGroup != null && widget.service.hasUnviewed(ownGroup),
+            onTap: ownGroup == null
+                ? _createStory
+                : () => _openViewer(
+                    [ownGroup],
+                    0,
+                    autoAdvanceUnreadOnly: false,
+                    allowAddStory: true,
+                  ),
+            onAddTap: ownGroup != null ? _createStory : null,
+          ),
+          for (var i = 0; i < otherGroups.length; i++)
+            _ContactStoryCircle(
+              group: otherGroups[i],
+              unviewed: widget.service.hasUnviewed(otherGroups[i]),
+              onTap: () =>
+                  _openViewer(otherGroups, i, autoAdvanceUnreadOnly: true),
             ),
         ],
       ),
     );
   }
+}
 
-  List<StoryItem> _toStoryItems(
-    List<StoryFeedGroup> groups,
-    ValueChanged<String> onShown,
-  ) {
-    return [
-      for (final group in groups)
-        StoryItem(
-          userId: group.userId,
-          name: group.displayName,
-          thumbnail:
-              resolveImageProvider(group.avatar) ??
-              const AssetImage('assets/logo.png'),
-          stories: [
-            for (final story in group.stories)
-              buildStoryPage(
-                story: story,
-                onShown: onShown,
-                service: widget.service,
-              ),
-          ],
-        ),
-    ];
+class _OwnStoryCircle extends StatelessWidget {
+  const _OwnStoryCircle({
+    required this.name,
+    required this.avatar,
+    required this.hasStories,
+    required this.hasUnviewed,
+    required this.onTap,
+    this.onAddTap,
+  });
+
+  final String name;
+  final String? avatar;
+  final bool hasStories;
+  final bool hasUnviewed;
+  final VoidCallback onTap;
+  final VoidCallback? onAddTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final ringColor = hasUnviewed ? tokens.primary : tokens.border;
+
+    final badgeVisual = Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: tokens.primary,
+        border: Border.all(color: tokens.surface, width: _ringWidth),
+      ),
+      alignment: Alignment.center,
+      child: Icon(Icons.add_rounded, color: tokens.onPrimary, size: 15),
+    );
+
+    return Padding(
+      padding: EdgeInsets.only(right: tokens.spaceLg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: _circleOuter,
+            height: _circleOuter,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                PressScale(
+                  onTap: onTap,
+                  borderRadius: BorderRadius.circular(tokens.radiusPill),
+                  semanticLabel: hasStories
+                      ? 'Deine Story ansehen'
+                      : 'Neue Story erstellen',
+                  child: Container(
+                    padding: const EdgeInsets.all(_ringPadding),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: ringColor, width: _ringWidth),
+                      boxShadow: hasUnviewed ? tokens.glowShadow : null,
+                    ),
+                    child: DesignAvatar(
+                      imageUrl: avatar,
+                      name: name,
+                      size: _avatarSize,
+                    ),
+                  ),
+                ),
+                if (onAddTap != null)
+                  Positioned(
+                    right: -10,
+                    bottom: -10,
+                    child: PressScale(
+                      onTap: onAddTap,
+                      borderRadius: BorderRadius.circular(tokens.radiusPill),
+                      semanticLabel: 'Weitere Story hinzufügen',
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Center(child: badgeVisual),
+                      ),
+                    ),
+                  )
+                else
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: IgnorePointer(child: badgeVisual),
+                  ),
+              ],
+            ),
+          ),
+          SizedBox(height: tokens.spaceSm),
+          SizedBox(
+            width: _labelWidth,
+            child: DesignText(
+              'Deine Story',
+              style: DesignTextStyle.label,
+              color: tokens.textHigh,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
+      ),
+    );
   }
+}
 
-  Future<void> _openViewer(
-    BuildContext context,
-    List<StoryFeedGroup> groups,
-    int index,
-  ) async {
-    final scope = AppScope.of(context);
-    final ownId = scope.auth.userId;
-    final isAdmin = scope.auth.isAdmin;
-    final deletableById = <String, bool>{
-      for (final group in groups)
-        for (final story in group.stories)
-          story.id: isAdmin || group.userId == ownId,
-    };
-    final reportableById = <String, bool>{
-      for (final group in groups)
-        for (final story in group.stories) story.id: group.userId != ownId,
-    };
-    final tripIdById = <String, String?>{
-      for (final group in groups)
-        for (final story in group.stories) story.id: story.tripId,
-    };
-    final createdAtById = <String, String>{
-      for (final group in groups)
-        for (final story in group.stories) story.id: story.createdAt,
-    };
-    final imageById = <String, String>{
-      for (final group in groups)
-        for (final story in group.stories) story.id: story.image,
-    };
-    _currentStory.value = null;
-    final items = _toStoryItems(groups, _onStoryShown);
-    final storyIds = [
-      for (final group in groups)
-        for (final story in group.stories) story.id,
-    ];
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => StoryViewer(
-          items: items,
-          initialIndex: index,
-          service: widget.service,
-          currentStoryId: _currentStory,
-          deletableById: deletableById,
-          reportableById: reportableById,
-          storyIds: storyIds,
-          tripIdById: tripIdById,
-          createdAtById: createdAtById,
-          imageById: imageById,
-          onMemoryChanged: () => unawaited(widget.service.refreshFeed()),
-          onDeleted: _onStoryDeleted,
-          onReported: _onStoryReported,
+class _ContactStoryCircle extends StatelessWidget {
+  const _ContactStoryCircle({
+    required this.group,
+    required this.unviewed,
+    required this.onTap,
+  });
+
+  final StoryFeedGroup group;
+  final bool unviewed;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final ringColor = unviewed ? tokens.primary : tokens.border;
+    final label = group.displayName.trim().isEmpty
+        ? 'Unbekannt'
+        : group.displayName;
+
+    return Padding(
+      padding: EdgeInsets.only(right: tokens.spaceLg),
+      child: PressScale(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(tokens.radiusMd),
+        semanticLabel: unviewed
+            ? 'Ungelesene Story von $label öffnen'
+            : 'Story von $label erneut ansehen',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(_ringPadding),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: ringColor, width: _ringWidth),
+                boxShadow: unviewed ? tokens.glowShadow : null,
+              ),
+              child: DesignAvatar(
+                imageUrl: group.avatar,
+                name: label,
+                size: _avatarSize,
+              ),
+            ),
+            SizedBox(height: tokens.spaceSm),
+            SizedBox(
+              width: _labelWidth,
+              child: DesignText(
+                label,
+                style: DesignTextStyle.label,
+                color: unviewed ? tokens.textHigh : tokens.textLow,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
         ),
       ),
     );
-    if (mounted) setState(() {});
   }
+}
 
-  void _onStoryShown(String id) {
-    unawaited(widget.service.markViewed(id));
-    _markStoryNotificationRead(id);
-    // Der Aufruf kommt aus initState einer Story-Seite (während des
-    // Frame-Aufbaus); das Notifier-Update daher auf nach dem Frame schieben.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _currentStory.value = id;
-    });
-  }
+class _StoriesSkeleton extends StatelessWidget {
+  const _StoriesSkeleton({required this.height});
 
-  /// Markiert `story_post`-Benachrichtigungen der angesehenen Story als
-  /// gelesen. Hält die Unread-Liste sauber, damit Story-Mengen nicht die
-  /// 50er-Grenze sprengen und Forum-Unreads verdrängen.
-  void _markStoryNotificationRead(String id) {
-    final scope = AppScope.of(context);
-    unawaited(() async {
-      try {
-        final ids = scope.notification.unreadIdsForStory(id);
-        if (ids.isEmpty) return;
-        final token = await scope.auth.getAccessToken();
-        await scope.notification.markRead(ids, token: token);
-      } catch (_) {
-        // Idempotent; der nächste Abruf liefert den Stand erneut.
-      }
-    }());
-  }
+  final double height;
 
-  void _onStoryDeleted() {
-    if (!mounted) return;
-    refresh();
-    showDesignToast(context, 'Story gelöscht');
-  }
-
-  void _onStoryReported() {
-    if (!mounted) return;
-    showDesignToast(context, 'Meldung gesendet');
-  }
-
-  Future<void> _createStory(BuildContext context) async {
-    final created = await showCreateStorySheet(context);
-    if (created && mounted) refresh();
-  }
-
-  Widget _buildSkeleton(DesignTokens tokens) {
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
     return SizedBox(
-      height: _barHeight,
+      height: height,
       child: ListView(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
         padding: EdgeInsets.fromLTRB(
           tokens.spaceLg,
+          tokens.spaceMd,
           tokens.spaceLg,
-          tokens.spaceLg,
-          0,
+          tokens.spaceSm,
         ),
         children: [
           for (var i = 0; i < 4; i++)
@@ -274,15 +407,15 @@ class _StoriesBarState extends State<StoriesBar>
                     height: _circleOuter,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: tokens.surfaceVariant.withValues(alpha: 0.8),
+                      color: tokens.surfaceVariant,
                     ),
                   ),
                   SizedBox(height: tokens.spaceSm),
                   Container(
                     width: _labelWidth,
-                    height: 12,
+                    height: tokens.spaceMd,
                     decoration: BoxDecoration(
-                      color: tokens.surfaceVariant.withValues(alpha: 0.8),
+                      color: tokens.surfaceVariant,
                       borderRadius: BorderRadius.circular(tokens.radiusSm),
                     ),
                   ),
@@ -293,17 +426,21 @@ class _StoriesBarState extends State<StoriesBar>
       ),
     );
   }
+}
 
-  Widget _buildError(DesignTokens tokens) {
+class _StoriesError extends StatelessWidget {
+  const _StoriesError({required this.height, required this.onRetry});
+
+  final double height;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
     return SizedBox(
-      height: _barHeight,
+      height: height,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          tokens.spaceLg,
-          tokens.spaceLg,
-          tokens.spaceLg,
-          0,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
         child: Row(
           children: [
             Icon(Icons.error_outline_rounded, size: 18, color: tokens.danger),
@@ -313,146 +450,15 @@ class _StoriesBarState extends State<StoriesBar>
                 'Stories konnten nicht geladen werden.',
                 style: DesignTextStyle.label,
                 color: tokens.textLow,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            SizedBox(width: tokens.spaceSm),
             DesignButton(
               variant: DesignButtonVariant.text,
               label: 'Erneut versuchen',
-              onPressed: refresh,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StoryCircle extends StatelessWidget {
-  const _StoryCircle({
-    required this.group,
-    required this.unviewed,
-    required this.onTap,
-  });
-
-  final StoryFeedGroup group;
-  final bool unviewed;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = DesignTheme.of(context);
-    final ringColor = unviewed
-        ? tokens.primary
-        : tokens.textLow.withValues(alpha: 0.5);
-    return Padding(
-      padding: EdgeInsets.only(right: tokens.spaceLg),
-      child: PressScale(
-        onTap: onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(_ringPadding),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: ringColor, width: _ringWidth),
-                boxShadow: unviewed ? tokens.glowShadow : null,
-              ),
-              child: _circleAvatar(group, tokens),
-            ),
-            SizedBox(height: tokens.spaceSm),
-            SizedBox(
-              width: _labelWidth,
-              child: DesignText(
-                group.displayName,
-                style: DesignTextStyle.label,
-                color: tokens.textHigh,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _circleAvatar(StoryFeedGroup group, DesignTokens tokens) {
-    final provider = resolveImageProvider(group.avatar);
-    if (provider != null) {
-      return ClipOval(
-        child: Image(
-          image: provider,
-          width: _avatarSize,
-          height: _avatarSize,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _initialsAvatar(group.displayName, tokens),
-        ),
-      );
-    }
-    return _initialsAvatar(group.displayName, tokens);
-  }
-
-  Widget _initialsAvatar(String name, DesignTokens tokens) {
-    final initials = name.trim().isEmpty
-        ? ''
-        : name.trim().split(' ').map((e) => e[0]).take(2).join().toUpperCase();
-    return Container(
-      width: _avatarSize,
-      height: _avatarSize,
-      color: tokens.surfaceVariant,
-      alignment: Alignment.center,
-      child: DesignText(
-        initials,
-        style: DesignTextStyle.label,
-        color: tokens.primary,
-      ),
-    );
-  }
-}
-
-class _AddStoryCircle extends StatelessWidget {
-  const _AddStoryCircle({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = DesignTheme.of(context);
-    return Padding(
-      padding: EdgeInsets.only(right: tokens.spaceLg),
-      child: PressScale(
-        onTap: onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: _circleOuter,
-              height: _circleOuter,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: tokens.surfaceVariant,
-                border: Border.all(
-                  color: tokens.border.withValues(alpha: 0.6),
-                  width: 1.5,
-                ),
-              ),
-              child: Icon(Icons.add_rounded, color: tokens.primary, size: 28),
-            ),
-            SizedBox(height: tokens.spaceSm),
-            SizedBox(
-              width: _labelWidth,
-              child: DesignText(
-                'Neu',
-                style: DesignTextStyle.label,
-                color: tokens.textHigh,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-              ),
+              onPressed: onRetry,
             ),
           ],
         ),

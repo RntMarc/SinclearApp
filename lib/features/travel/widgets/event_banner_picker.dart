@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
-import 'cropper_loader.dart';
+import '../../../core/image/cropper_loader.dart';
 
 /// Ob das Banner-Bild (3.5:1, ≤500KB/2000px) auf dieser Plattform gewählt
 /// werden kann — eine Crop-UI existiert nur auf Android/iOS/Web.

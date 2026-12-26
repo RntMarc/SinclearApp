@@ -1,26 +1,23 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/app_scope.dart';
-import '../../../core/image/image_provider_helper.dart';
-import '../models/stories_models.dart';
-import '../services/stories_service.dart';
-import '../widgets/story_page.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
-import '../widgets/story_viewer.dart';
+import '../models/stories_models.dart';
+import '../services/stories_service.dart';
+import 'story_viewer_screen.dart';
 
-/// Öffnet den Story-Viewer für eine bestimmte Story-ID, wie sie aus
-/// Benachrichtigungs-Tiefenlinks kommt.
+/// Öffnet den Story-Viewer für eine konkrete Story-ID (`/stories/:id`),
+/// z. B. aus Benachrichtigungen, Chat-Story-Zitaten oder dem Admin-Bereich.
 ///
-/// Die Seite lädt den Feed, findet die zugehörige Story-Gruppe und zeigt den
-/// [StoryViewer] direkt als Seiteninhalt an — ohne zusätzlich gepushte Route.
-/// Schließen (Story durchgespielt, X, Wisch nach unten, Löschen, Melden oder
-/// System-Zurück) führt immer zurück auf das Dashboard.
+/// Lädt zunächst den aktiven Feed. Ist die Story abgelaufen (z. B. innerhalb
+/// der 30-Tage-Moderationsfrist oder als dauerhafte Reise-Erinnerung), fällt
+/// der Screen automatisch auf `GET /stories/{id}` zurück.
 class StoryDeepLinkScreen extends StatefulWidget {
   const StoryDeepLinkScreen({required this.storyId, super.key});
 
@@ -35,227 +32,120 @@ class _StoryDeepLinkScreenState extends State<StoryDeepLinkScreen> {
   bool _loading = true;
   String? _error;
   StoriesService? _service;
-
-  /// Aufgebauter Viewer-Inhalt; `null`, solange geladen oder fehlerhaft.
-  List<StoryItem>? _items;
-  int _initialIndex = 0;
-  Map<String, bool> _deletableById = const <String, bool>{};
-  Map<String, bool> _reportableById = const <String, bool>{};
-  Map<String, String> _createdAtById = const <String, String>{};
-  Map<String, String> _imageById = const <String, String>{};
-  List<String> _storyIds = const <String>[];
-
-  /// ID der im geöffneten Viewer aktuell sichtbaren Story (für die
-  /// Löschen-/Melden-Buttons im Viewer).
-  final ValueNotifier<String?> _currentStory = ValueNotifier<String?>(null);
+  List<StoryFeedGroup>? _groups;
+  int _initialGroupIndex = 0;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    _openStory();
+    unawaited(_load());
   }
 
-  @override
-  void dispose() {
-    _currentStory.dispose();
-    super.dispose();
-  }
-
-  Future<void> _openStory() async {
-    final scope = AppScope.of(context);
-    final service = scope.stories;
+  Future<void> _load() async {
+    final service = AppScope.of(context).stories;
     _service = service;
-    final ownId = scope.auth.userId;
-    final isAdmin = scope.auth.isAdmin;
 
-    List<StoryFeedGroup> groups;
     try {
-      groups = (await service.feed()).data;
+      final response = await service.feed();
+      final groups = response.data;
+      final groupIndex = groups.indexWhere(
+        (g) => g.stories.any((s) => s.id == widget.storyId),
+      );
+      if (groupIndex >= 0) {
+        if (!mounted) return;
+        setState(() {
+          _groups = groups;
+          _initialGroupIndex = groupIndex;
+          _loading = false;
+        });
+        return;
+      }
+    } catch (_) {
+      // Fallback über Einzeltreffer `GET /stories/{id}` versuchen.
+    }
+
+    try {
+      final detail = await service.getStory(widget.storyId);
+      if (!mounted) return;
+      setState(() {
+        _groups = [StoryFeedGroup.fromDetail(detail)];
+        _initialGroupIndex = 0;
+        _loading = false;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Story konnte nicht geladen werden.';
+        _error = 'Story nicht gefunden oder nicht mehr verfügbar.';
       });
-      return;
     }
+  }
 
-    // Gruppe finden, die die gesuchte Story enthält. Der Viewer startet —
-    // wie beim manuellen Antippen — am Anfang der Gruppe.
-    int groupIndex = -1;
-    for (var g = 0; g < groups.length; g++) {
-      if (groups[g].stories.any((s) => s.id == widget.storyId)) {
-        groupIndex = g;
-        break;
-      }
-    }
-
+  void _close() {
     if (!mounted) return;
-
-    if (groupIndex < 0) {
-      setState(() {
-        _loading = false;
-        _error = 'Story nicht gefunden.';
-      });
-      return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/home');
     }
-
-    final items = _toStoryItems(groups);
-    final deletableById = <String, bool>{
-      for (final group in groups)
-        for (final story in group.stories)
-          story.id: isAdmin || group.userId == ownId,
-    };
-    final reportableById = <String, bool>{
-      for (final group in groups)
-        for (final story in group.stories) story.id: group.userId != ownId,
-    };
-    final createdAtById = <String, String>{
-      for (final group in groups)
-        for (final story in group.stories) story.id: story.createdAt,
-    };
-    final imageById = <String, String>{
-      for (final group in groups)
-        for (final story in group.stories) story.id: story.image,
-    };
-    final storyIds = [
-      for (final group in groups)
-        for (final story in group.stories) story.id,
-    ];
-
-    setState(() {
-      _items = items;
-      _initialIndex = groupIndex;
-      _deletableById = deletableById;
-      _reportableById = reportableById;
-      _createdAtById = createdAtById;
-      _imageById = imageById;
-      _storyIds = storyIds;
-      _loading = false;
-    });
-  }
-
-  void _goHome() {
-    if (!mounted) return;
-    context.go('/home');
-  }
-
-  List<StoryItem> _toStoryItems(List<StoryFeedGroup> groups) {
-    return [
-      for (final group in groups)
-        StoryItem(
-          userId: group.userId,
-          name: group.displayName,
-          thumbnail:
-              resolveImageProvider(group.avatar) ??
-              const AssetImage('assets/logo.png'),
-          stories: [
-            for (final story in group.stories)
-              buildStoryPage(
-                story: story,
-                onShown: _onStoryShown,
-                service: _service,
-              ),
-          ],
-        ),
-    ];
-  }
-
-  void _onStoryShown(String id) {
-    unawaited(_service?.markViewed(id));
-    _markStoryNotificationRead(id);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _currentStory.value = id;
-    });
-  }
-
-  /// Markiert `story_post`-Benachrichtigungen der angesehenen Story als
-  /// gelesen (analog zu `stories_bar.dart`).
-  void _markStoryNotificationRead(String id) {
-    final scope = AppScope.of(context);
-    unawaited(() async {
-      try {
-        final ids = scope.notification.unreadIdsForStory(id);
-        if (ids.isEmpty) return;
-        final token = await scope.auth.getAccessToken();
-        await scope.notification.markRead(ids, token: token);
-      } catch (_) {
-        // Idempotent; der nächste Abruf liefert den Stand erneut.
-      }
-    }());
   }
 
   @override
   Widget build(BuildContext context) {
-    final items = _items;
+    final groups = _groups;
     final service = _service;
-
-    if (items != null && service != null) {
-      // Der Viewer ist der Seiteninhalt selbst: genau eine Route, ein
-      // definierter Schließ-Pfad. Die System-Zurück-Geste würde sonst die
-      // einzige Seite poppen und die App verlassen.
+    if (groups != null && service != null) {
       return PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          _goHome();
+          _close();
         },
-        child: StoryViewer(
-          items: items,
-          initialIndex: _initialIndex,
+        child: StoryViewerScreen(
+          groups: groups,
+          initialGroupIndex: _initialGroupIndex,
           initialStoryId: widget.storyId,
+          autoAdvanceUnreadOnly: false,
           service: service,
-          currentStoryId: _currentStory,
-          deletableById: _deletableById,
-          reportableById: _reportableById,
-          createdAtById: _createdAtById,
-          imageById: _imageById,
-          storyIds: _storyIds,
-          onClose: _goHome,
-          onDeleted: () {},
-          onReported: () {},
+          onClose: _close,
         ),
       );
     }
 
     final tokens = DesignTheme.of(context);
-    if (_loading) {
-      return Scaffold(
-        backgroundColor: tokens.mediaBackdrop,
-        body: Center(child: DesignSpinner(color: tokens.mediaForeground)),
-      );
-    }
     return Scaffold(
       backgroundColor: tokens.mediaBackdrop,
       body: Center(
-        child: Padding(
-          padding: EdgeInsets.all(tokens.spaceXl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(
-                Icons.error_outline,
-                color: tokens.mediaForegroundMuted,
-                size: 48,
+        child: _loading
+            ? DesignSpinner(color: tokens.mediaForeground)
+            : Padding(
+                padding: EdgeInsets.all(tokens.spaceXl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.auto_stories_rounded,
+                      color: tokens.mediaForegroundMuted,
+                      size: 48,
+                    ),
+                    SizedBox(height: tokens.spaceLg),
+                    DesignText(
+                      _error ?? 'Story konnte nicht geladen werden.',
+                      style: DesignTextStyle.body,
+                      color: tokens.mediaForeground,
+                      textAlign: TextAlign.center,
+                    ),
+                    SizedBox(height: tokens.spaceXl),
+                    DesignButton(
+                      label: 'Zurück',
+                      variant: DesignButtonVariant.outlined,
+                      onPressed: _close,
+                    ),
+                  ],
+                ),
               ),
-              SizedBox(height: tokens.spaceLg),
-              DesignText(
-                _error ?? 'Unbekannter Fehler',
-                style: DesignTextStyle.body,
-                color: tokens.mediaForeground,
-                textAlign: TextAlign.center,
-              ),
-              SizedBox(height: tokens.spaceXl),
-              DesignButton(
-                label: 'Zum Dashboard',
-                variant: DesignButtonVariant.outlined,
-                onPressed: _goHome,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
