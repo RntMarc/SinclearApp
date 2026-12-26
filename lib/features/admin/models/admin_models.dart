@@ -111,13 +111,14 @@ class AdminSubmissionListResponse {
   }
 }
 
-/// Nutzer-Zusammenfassung aus `GET /admin-api/users`.
+/// Nutzer-Zusammenfassung aus `GET /admin-api/users` und `POST /admin-api/users`.
 class AdminUser {
   const AdminUser({
     required this.id,
     required this.email,
     required this.displayName,
     this.image,
+    this.discordId,
     this.isAdmin = false,
     this.createdAt,
     this.lastActiveAt,
@@ -127,6 +128,7 @@ class AdminUser {
   final String email;
   final String displayName;
   final String? image;
+  final String? discordId;
   final bool isAdmin;
   final DateTime? createdAt;
   final DateTime? lastActiveAt;
@@ -137,6 +139,7 @@ class AdminUser {
       email: json['email'] as String? ?? '',
       displayName: json['displayName'] as String? ?? '',
       image: _nonEmpty(json['image'] as String?),
+      discordId: _nonEmpty(json['discordId'] as String?),
       isAdmin: json['isAdmin'] == true,
       createdAt: _parseInstant(json['createdAt'] as String?),
       lastActiveAt: _parseInstant(json['lastActiveAt'] as String?),

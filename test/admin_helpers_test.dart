@@ -80,6 +80,12 @@ void main() {
   test('adminErrorMessage deckt die neuen Admin-Codes ab', () {
     const expected = {
       'user_not_found': 'Nutzer ist nicht mehr vorhanden.',
+      'email_required': 'Bitte eine E-Mail-Adresse angeben.',
+      'invalid_email': 'Bitte eine gültige E-Mail-Adresse angeben.',
+      'email_already_exists': 'Diese E-Mail-Adresse ist bereits vergeben.',
+      'invalid_discord_id':
+          'Die Discord-ID muss aus 17 bis 20 Ziffern bestehen.',
+      'discord_id_already_exists': 'Diese Discord-ID ist bereits verknüpft.',
       'object_not_found':
           'Das Objekt gehört nicht zum angegebenen Elternobjekt.',
       'announcement_not_found': 'Ankündigung ist nicht mehr vorhanden.',
@@ -94,6 +100,25 @@ void main() {
         entry.value,
       );
     }
+  });
+
+  group('isValidAdminEmail / isValidAdminDiscordId', () {
+    test('validiert E-Mail-Adressen', () {
+      expect(isValidAdminEmail('max@example.com'), isTrue);
+      expect(isValidAdminEmail(' max.muster@sub.example.de '), isTrue);
+      expect(isValidAdminEmail(''), isFalse);
+      expect(isValidAdminEmail('max@example'), isFalse);
+      expect(isValidAdminEmail('max example@test.de'), isFalse);
+    });
+
+    test('validiert Discord-Snowflake-IDs (17–20 Ziffern)', () {
+      expect(isValidAdminDiscordId('12345678901234567'), isTrue);
+      expect(isValidAdminDiscordId(' 123456789012345678 '), isTrue);
+      expect(isValidAdminDiscordId('12345678901234567890'), isTrue);
+      expect(isValidAdminDiscordId('1234567890123456'), isFalse);
+      expect(isValidAdminDiscordId('123456789012345678901'), isFalse);
+      expect(isValidAdminDiscordId('user#1234'), isFalse);
+    });
   });
 
   test('adminVisibilityLabel und Feldlabels sind gesetzt', () {

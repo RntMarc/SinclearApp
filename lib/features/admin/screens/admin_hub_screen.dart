@@ -173,7 +173,7 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                 _AdminModuleCard(
                   icon: Icons.people_alt_rounded,
                   title: 'Nutzer',
-                  subtitle: 'Profile, Einstellungen und Token-Metadaten',
+                  subtitle: 'Nutzer anlegen, Profile und Token-Metadaten',
                   count: _userTotal,
                   countLabel: 'registriert',
                   onTap: () => context.push('/admin/nutzer'),

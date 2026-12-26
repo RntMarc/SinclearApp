@@ -184,6 +184,21 @@ class _FakeApi extends ApiClient {
     paths.add('POST $path');
     lastToken = token;
     lastBody = body;
+    if (path == '/admin-api/users') {
+      return {
+        'data': {
+          'id': 'user-new',
+          'email': (body?['email'] as String? ?? 'new@example.org')
+              .toLowerCase(),
+          'displayName': 'new',
+          'image': null,
+          'discordId': body?['discordId'],
+          'isAdmin': false,
+          'createdAt': '2026-12-26T21:00:00Z',
+          'lastActiveAt': null,
+        },
+      };
+    }
     if (path == '/admin-api/forums') {
       return {
         'data': {
@@ -436,6 +451,36 @@ void main() {
       expect(detail.gameAccounts.single.game, 'minecraft');
       expect(detail.tokens['refresh']?.count, 2);
       expect(detail.tokens['refresh']?.items.single['familyId'], 'fam-1');
+    });
+
+    test('createUser sendet nur E-Mail wenn Discord-ID leer ist', () async {
+      final created = await admin.createUser(
+        email: '  new@example.org  ',
+        discordId: '   ',
+        stepUpToken: 'admin-token',
+      );
+
+      expect(api.paths, ['POST /admin-api/users']);
+      expect(api.lastToken, 'admin-token');
+      expect(api.lastBody, {'email': 'new@example.org'});
+      expect(created.id, 'user-new');
+      expect(created.discordId, isNull);
+    });
+
+    test('createUser sendet getrimmte Discord-ID mit Step-up-Token', () async {
+      final created = await admin.createUser(
+        email: 'new@example.org',
+        discordId: ' 123456789012345678 ',
+        stepUpToken: 'admin-token',
+      );
+
+      expect(api.paths, ['POST /admin-api/users']);
+      expect(api.lastToken, 'admin-token');
+      expect(api.lastBody, {
+        'email': 'new@example.org',
+        'discordId': '123456789012345678',
+      });
+      expect(created.discordId, '123456789012345678');
     });
   });
 

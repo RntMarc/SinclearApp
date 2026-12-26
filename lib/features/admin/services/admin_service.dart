@@ -138,7 +138,7 @@ class AdminService {
   }
 
   // -------------------------------------------------------------------------
-  // Nutzer (nur lesend)
+  // Nutzer
   // -------------------------------------------------------------------------
 
   Future<AdminUserListResponse> users({
@@ -164,6 +164,25 @@ class AdminService {
   Future<AdminUserDetail> userDetail(String id) async {
     final data = await _api.get('/admin-api/users/$id', token: await _token());
     return AdminUserDetail.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
+  /// Legt einen neuen Nutzer mit Pflicht-E-Mail und optionaler Discord-ID an.
+  Future<AdminUser> createUser({
+    required String email,
+    String? discordId,
+    required String stepUpToken,
+  }) async {
+    final trimmedDiscordId = discordId?.trim();
+    final data = await _api.post(
+      '/admin-api/users',
+      body: {
+        'email': email.trim(),
+        if (trimmedDiscordId != null && trimmedDiscordId.isNotEmpty)
+          'discordId': trimmedDiscordId,
+      },
+      token: stepUpToken,
+    );
+    return AdminUser.fromJson(data['data'] as Map<String, dynamic>);
   }
 
   // -------------------------------------------------------------------------

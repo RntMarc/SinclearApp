@@ -8,17 +8,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/utils/date_utils.dart' as app_date;
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../../../design/widgets/primitives/design_fab.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
 import '../../moderation/models/moderation_models.dart' show PaginationMeta;
 import '../admin_helpers.dart';
 import '../models/admin_models.dart';
 import '../widgets/admin_widgets.dart';
 
-/// Nur lesende Admin-Nutzerliste mit Suche, Admin-Filter und Pagination.
+/// Admin-Nutzerliste mit Suche, Admin-Filter, Pagination und Anlegen-Sheet.
 class AdminUsersScreen extends StatefulWidget {
   const AdminUsersScreen({super.key});
 
@@ -154,6 +156,16 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     await context.push('/admin/nutzer/${user.id}');
   }
 
+  Future<void> _openCreateSheet() async {
+    final created = await showDesignSheet<AdminUser>(
+      context: context,
+      child: const _CreateUserSheet(),
+    );
+    if (created == null || !mounted) return;
+    await context.push('/admin/nutzer/${created.id}');
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
@@ -161,33 +173,50 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     return AdminScaffold(
       title: 'Nutzer',
       fallbackRoute: '/admin',
-      child: Column(
+      child: Stack(
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              tokens.spaceLg,
-              0,
-              tokens.spaceLg,
-              tokens.spaceSm,
-            ),
-            child: DesignTextField(
-              hint: 'Name oder E-Mail suchen',
-              controller: _searchController,
-              prefixIcon: Icons.search_rounded,
-              onChanged: _onQueryChanged,
-            ),
-          ),
-          AdminFilterChips(
-            options: const [
-              AdminFilterOption(value: '', label: 'Alle', count: -1),
-              AdminFilterOption(value: 'admins', label: 'Admins', count: -1),
-              AdminFilterOption(value: 'users', label: 'Nutzer', count: -1),
+          Column(
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  tokens.spaceLg,
+                  0,
+                  tokens.spaceLg,
+                  tokens.spaceSm,
+                ),
+                child: DesignTextField(
+                  hint: 'Name oder E-Mail suchen',
+                  controller: _searchController,
+                  prefixIcon: Icons.search_rounded,
+                  onChanged: _onQueryChanged,
+                ),
+              ),
+              AdminFilterChips(
+                options: const [
+                  AdminFilterOption(value: '', label: 'Alle', count: -1),
+                  AdminFilterOption(
+                    value: 'admins',
+                    label: 'Admins',
+                    count: -1,
+                  ),
+                  AdminFilterOption(value: 'users', label: 'Nutzer', count: -1),
+                ],
+                selected: _filter,
+                onChanged: _selectFilter,
+                showCount: false,
+              ),
+              Expanded(child: _buildBody(tokens, isWide)),
             ],
-            selected: _filter,
-            onChanged: _selectFilter,
-            showCount: false,
           ),
-          Expanded(child: _buildBody(tokens, isWide)),
+          Positioned(
+            right: tokens.spaceLg,
+            bottom: tokens.spaceLg,
+            child: DesignFab(
+              icon: Icons.person_add_rounded,
+              tooltip: 'Nutzer anlegen',
+              onPressed: _openCreateSheet,
+            ),
+          ),
         ],
       ),
     );
@@ -248,7 +277,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     return ListView(
       controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: EdgeInsets.only(bottom: tokens.spaceXl),
+      padding: EdgeInsets.only(bottom: tokens.spaceXl * 2),
       children: [
         AdminTable(
           columns: const [
@@ -319,7 +348,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         tokens.spaceLg,
         0,
         tokens.spaceLg,
-        tokens.spaceXl,
+        tokens.spaceXl * 2,
       ),
       itemCount: _items.length + (_loadingMore ? 1 : 0),
       itemBuilder: (context, index) {
@@ -430,6 +459,142 @@ class _UserCard extends StatelessWidget {
             ),
           ),
           Icon(Icons.chevron_right_rounded, size: 20, color: tokens.textLow),
+        ],
+      ),
+    );
+  }
+}
+
+class _CreateUserSheet extends StatefulWidget {
+  const _CreateUserSheet();
+
+  @override
+  State<_CreateUserSheet> createState() => _CreateUserSheetState();
+}
+
+class _CreateUserSheetState extends State<_CreateUserSheet> {
+  final _emailController = TextEditingController();
+  final _discordIdController = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _discordIdController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final email = _emailController.text.trim();
+    final discordId = _discordIdController.text.trim();
+
+    if (email.isEmpty) {
+      setState(() => _error = 'Bitte eine E-Mail-Adresse angeben.');
+      return;
+    }
+    if (!isValidAdminEmail(email)) {
+      setState(() => _error = 'Bitte eine gültige E-Mail-Adresse angeben.');
+      return;
+    }
+    if (discordId.isNotEmpty && !isValidAdminDiscordId(discordId)) {
+      setState(
+        () => _error = 'Die Discord-ID muss aus 17 bis 20 Ziffern bestehen.',
+      );
+      return;
+    }
+
+    final admin = AppScope.of(context).admin;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final created = await runAdminWrite<AdminUser>(
+        context,
+        (token) => admin.createUser(
+          email: email,
+          discordId: discordId.isEmpty ? null : discordId,
+          stepUpToken: token,
+        ),
+      );
+      if (!mounted) return;
+      if (created == null) {
+        setState(() => _busy = false);
+        return;
+      }
+      Navigator.pop(context, created);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = adminErrorMessage(error);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            'Neuer Nutzer',
+            style: DesignTextStyle.title,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          DesignTextField(
+            hint: 'E-Mail *',
+            controller: _emailController,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            prefixIcon: Icons.email_outlined,
+            maxLength: 191,
+          ),
+          SizedBox(height: tokens.spaceMd),
+          DesignTextField(
+            hint: 'Discord-ID (optional)',
+            controller: _discordIdController,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            prefixIcon: Icons.tag_rounded,
+            maxLength: 20,
+            onSubmitted: (_) {
+              if (!_busy) unawaited(_submit());
+            },
+          ),
+          SizedBox(height: tokens.spaceSm),
+          DesignText(
+            'Der Anzeigename wird aus der E-Mail abgeleitet und kann beim '
+            'ersten Login im Onboarding geändert werden.',
+            style: DesignTextStyle.label,
+            color: tokens.textLow,
+            linkify: false,
+          ),
+          if (_error != null) ...[
+            SizedBox(height: tokens.spaceMd),
+            DesignText(
+              _error!,
+              style: DesignTextStyle.label,
+              color: tokens.danger,
+              linkify: false,
+            ),
+          ],
+          SizedBox(height: tokens.spaceLg),
+          DesignButton(
+            fullWidth: true,
+            label: 'Nutzer anlegen',
+            icon: Icons.person_add_rounded,
+            loading: _busy,
+            onPressed: _busy ? null : _submit,
+          ),
         ],
       ),
     );

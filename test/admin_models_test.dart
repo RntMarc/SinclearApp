@@ -136,6 +136,7 @@ void main() {
             'email': 'a@example.org',
             'displayName': 'Ada',
             'image': 'https://example.org/a.png',
+            'discordId': '123456789012345678',
             'isAdmin': true,
             'createdAt': '2026-01-01T00:00:00Z',
             'lastActiveAt': null,
@@ -146,6 +147,7 @@ void main() {
 
       final user = response.data.single;
       expect(user.displayName, 'Ada');
+      expect(user.discordId, '123456789012345678');
       expect(user.isAdmin, isTrue);
       expect(user.image, isNotNull);
       expect(user.createdAt, DateTime.utc(2026, 1, 1));

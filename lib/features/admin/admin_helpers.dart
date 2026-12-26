@@ -54,6 +54,19 @@ String adminSubmissionStatusLabel(String status) {
   };
 }
 
+/// Prüft, ob eine optionale Discord-ID ein gültiger Snowflake (17–20 Ziffern)
+/// ist.
+bool isValidAdminDiscordId(String raw) {
+  return RegExp(r'^\d{17,20}$').hasMatch(raw.trim());
+}
+
+/// Einfache Plausibilitätsprüfung für E-Mail-Adressen vor dem API-Aufruf.
+bool isValidAdminEmail(String raw) {
+  final value = raw.trim();
+  if (value.isEmpty || value.length > 191) return false;
+  return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value);
+}
+
 /// Übersetzt API-Fehler des Admin-Bereichs in verständliche Meldungen.
 String adminErrorMessage(Object error) {
   if (error is! ApiException) return describeApiError(error);
@@ -73,6 +86,12 @@ String adminErrorMessage(Object error) {
     'submission_not_found' ||
     'request_not_found' => 'Eintrag ist nicht mehr vorhanden.',
     'user_not_found' => 'Nutzer ist nicht mehr vorhanden.',
+    'email_required' => 'Bitte eine E-Mail-Adresse angeben.',
+    'invalid_email' => 'Bitte eine gültige E-Mail-Adresse angeben.',
+    'email_already_exists' => 'Diese E-Mail-Adresse ist bereits vergeben.',
+    'invalid_discord_id' =>
+      'Die Discord-ID muss aus 17 bis 20 Ziffern bestehen.',
+    'discord_id_already_exists' => 'Diese Discord-ID ist bereits verknüpft.',
     'forum_not_found' => 'Forum ist nicht mehr vorhanden.',
     'name_required' => 'Bitte einen Namen angeben.',
     'userId_required' => 'Bitte einen Nutzer auswählen.',
