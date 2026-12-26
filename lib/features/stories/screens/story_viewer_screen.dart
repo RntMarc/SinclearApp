@@ -1265,49 +1265,20 @@ class _OwnFooterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final label = viewCount == null
-        ? 'Zuschauer'
-        : (viewCount == 1 ? '1 Ansicht' : '$viewCount Ansichten');
-
     return Row(
       children: [
-        Flexible(
-          child: _MediaPillButton(
-            semanticLabel: '$label und Reaktionen anzeigen',
-            onTap: onOpenInsights,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.visibility_rounded,
-                  color: tokens.mediaForeground,
-                  size: 18,
-                ),
-                SizedBox(width: tokens.spaceSm),
-                Flexible(
-                  child: DesignText(
-                    label,
-                    style: DesignTextStyle.label,
-                    color: tokens.mediaForeground,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (reactions.isNotEmpty) ...[
-                  SizedBox(width: tokens.spaceSm),
-                  DesignText(
-                    reactions.take(3).map((r) => r.emoji).join(),
-                    style: DesignTextStyle.label,
-                    color: tokens.mediaForeground,
-                    maxLines: 1,
-                  ),
-                ],
-              ],
-            ),
-          ),
+        _ViewCountTrigger(
+          viewCount: viewCount,
+          isAdminForeign: false,
+          onTap: onOpenInsights,
         ),
-        if (canAddStory && onAddStory != null) ...[
+        if (reactions.isNotEmpty) ...[
+          SizedBox(width: tokens.spaceSm),
+          Expanded(child: _ReactionAvatarsStrip(reactions: reactions)),
+        ] else
           const Spacer(),
+        if (canAddStory && onAddStory != null) ...[
+          SizedBox(width: tokens.spaceSm),
           _MediaCircleButton(
             icon: Icons.add_rounded,
             semanticLabel: 'Weitere Story hinzufügen',
@@ -1362,58 +1333,20 @@ class _ForeignFooterBar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (reactions.isNotEmpty || isAdmin) ...[
-          Wrap(
-            spacing: tokens.spaceSm,
-            runSpacing: tokens.spaceXs,
+          Row(
             children: [
-              if (isAdmin)
-                _MediaPillButton(
-                  semanticLabel: '👑 Zuschauer und Reaktionen anzeigen',
-                  onTap: onOpenInsights,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.visibility_rounded,
-                        color: tokens.mediaForeground,
-                        size: 16,
-                      ),
-                      SizedBox(width: tokens.spaceXs),
-                      DesignText(
-                        viewCount == null
-                            ? '👑 Zuschauer'
-                            : '👑 ${viewCount == 1 ? '1 Ansicht' : '$viewCount Ansichten'}',
-                        style: DesignTextStyle.label,
-                        color: tokens.mediaForeground,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
               if (reactions.isNotEmpty)
-                _MediaPillButton(
-                  semanticLabel: '${reactions.length} Reaktionen anzeigen',
+                Expanded(child: _ReactionAvatarsStrip(reactions: reactions))
+              else
+                const Spacer(),
+              if (isAdmin) ...[
+                if (reactions.isNotEmpty) SizedBox(width: tokens.spaceSm),
+                _ViewCountTrigger(
+                  viewCount: viewCount,
+                  isAdminForeign: true,
                   onTap: onOpenInsights,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      DesignText(
-                        reactions.take(4).map((r) => r.emoji).join(' '),
-                        style: DesignTextStyle.label,
-                        color: tokens.mediaForeground,
-                        maxLines: 1,
-                      ),
-                      SizedBox(width: tokens.spaceXs),
-                      DesignText(
-                        '${reactions.length}',
-                        style: DesignTextStyle.label,
-                        color: tokens.mediaForegroundMuted,
-                        maxLines: 1,
-                      ),
-                    ],
-                  ),
                 ),
+              ],
             ],
           ),
           SizedBox(height: tokens.spaceSm),
@@ -1636,39 +1569,132 @@ class _ReactionToggleButton extends StatelessWidget {
   }
 }
 
-class _MediaPillButton extends StatelessWidget {
-  const _MediaPillButton({
-    required this.semanticLabel,
+/// Dezenter Ansichten-Indikator (Augen-Symbol + Zahl) mit 44×44-Hit-Target.
+///
+/// Bleibt optisch kompakt und öffnet beim Antippen das Zuschauer-/Reaktions-
+/// Sheet.
+class _ViewCountTrigger extends StatelessWidget {
+  const _ViewCountTrigger({
+    required this.viewCount,
+    required this.isAdminForeign,
     required this.onTap,
-    required this.child,
   });
 
-  final String semanticLabel;
+  final int? viewCount;
+  final bool isAdminForeign;
   final VoidCallback onTap;
-  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
+    final countText = viewCount == null ? '–' : '$viewCount';
+    final prefix = isAdminForeign ? '👑 ' : '';
+    final semanticLabel = isAdminForeign
+        ? '👑 Zuschauer und Reaktionen anzeigen (${viewCount ?? 0} Ansichten)'
+        : 'Zuschauer und Reaktionen anzeigen (${viewCount ?? 0} Ansichten)';
+
     return PressScale(
       onTap: onTap,
       borderRadius: BorderRadius.circular(tokens.radiusPill),
       semanticLabel: semanticLabel,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
-        child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: tokens.spaceMd,
-            vertical: tokens.spaceSm,
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: tokens.spaceSm,
+              vertical: tokens.spaceXs,
+            ),
+            decoration: BoxDecoration(
+              color: tokens.mediaScrim,
+              borderRadius: BorderRadius.circular(tokens.radiusPill),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (prefix.isNotEmpty)
+                  DesignText(
+                    prefix,
+                    style: DesignTextStyle.label,
+                    color: tokens.mediaForeground,
+                    maxLines: 1,
+                  ),
+                Icon(
+                  Icons.visibility_rounded,
+                  color: tokens.mediaForeground,
+                  size: 16,
+                ),
+                SizedBox(width: tokens.spaceXs),
+                DesignText(
+                  countText,
+                  style: DesignTextStyle.label,
+                  color: tokens.mediaForeground,
+                  maxLines: 1,
+                ),
+              ],
+            ),
           ),
-          decoration: BoxDecoration(
-            color: tokens.mediaScrim,
-            borderRadius: BorderRadius.circular(tokens.radiusPill),
-            border: Border.all(color: tokens.mediaForegroundSubtle),
-          ),
-          alignment: Alignment.center,
-          child: child,
         ),
+      ),
+    );
+  }
+}
+
+/// Horizontale, bei Bedarf scrollbare Leiste der Reaktionen: Profilbild mit
+/// leicht gekipptem Emoji am unteren rechten Rand.
+class _ReactionAvatarsStrip extends StatelessWidget {
+  const _ReactionAvatarsStrip({required this.reactions});
+
+  final List<StoryReaction> reactions;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        itemCount: reactions.length,
+        separatorBuilder: (_, _) => SizedBox(width: tokens.spaceSm),
+        itemBuilder: (context, index) {
+          final reaction = reactions[index];
+          final name = reaction.displayName.trim().isEmpty
+              ? 'Unbekannt'
+              : reaction.displayName.trim();
+          return Semantics(
+            label: '${reaction.emoji} von $name',
+            child: Center(
+              child: SizedBox(
+                width: 34,
+                height: 34,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    DesignAvatar(
+                      imageUrl: reaction.avatar,
+                      name: name,
+                      size: 30,
+                    ),
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      child: Transform.rotate(
+                        angle: -0.35,
+                        child: DesignText(
+                          reaction.emoji,
+                          style: DesignTextStyle.label,
+                          color: tokens.mediaForeground,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

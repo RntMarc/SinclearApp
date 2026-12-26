@@ -775,10 +775,10 @@ Media-Overlay-Tokens (`mediaBackdrop`, `mediaScrim`, `mediaForeground`,
   + `tokens.glowShadow`), ganz rechts komplett gesehene Kontakte
   (`tokens.border`).
 - **`StoryComposerScreen`** (`screens/story_composer_screen.dart`) –
-  Vollbild-Composer nach Bildwahl (`startStoryCreation`) mit echtem
-  Story-Preview (`BoxFit.contain`), optionalem Zuschnitt (`image_cropper`),
-  Lokal-Speichern, Reise-Erinnerungs-`DesignChip`s und Bildunterschrift
-  (`DesignTextField`).
+  Vollbild-Composer nach Bildwahl (`startStoryCreation`) mit unüberlagerter
+  Bildvorschau (`Column`: Kopfzeile, `Expanded`-Bildbühne mit `BoxFit.contain`,
+  Fußbereich), optionalem Zuschnitt (`image_cropper`), Lokal-Speichern,
+  Reise-Erinnerungs-`DesignChip`s und Bildunterschrift (`DesignTextField`).
 - **`StoryViewerScreen`** (`screens/story_viewer_screen.dart`) – zweistufiger
   Vollbild-Viewer (Personen-`PageView` + chronologische Story-Liste `alt -> neu`
   je Person) mit `StoryPinchZoom` (`widgets/story_pinch_zoom.dart`). Rein
@@ -786,14 +786,16 @@ Media-Overlay-Tokens (`mediaBackdrop`, `mediaScrim`, `mediaForeground`,
   Pfeiltasten/Escape). Jede Person startet bei ihrer ältesten ungelesenen Story
   (erst wenn alle gesehen sind, wieder bei Index `0`). Nach der letzten Story
   einer Person springt der Viewer automatisch zur nächsten ungelesenen Person
-  und schließt, sobald keine ungelesene Person mehr folgt. Unten bieten fremde
-  aktive Stories ein Inline-Antwortfeld (`replyToStoryId` direkt im Hintergrund)
-  plus Emoji-Schnellreaktionen; eigene Stories und Admins öffnen über die
-  Insights-Pill das kombinierte **`StoryInsightsSheet`**
-  (`widgets/story_insights_sheet.dart`). Admin-exklusive Aktionen bei fremden
-  Stories tragen die Krone (`👑 Story löschen`, `👑 Zuschauer & Reaktionen`,
-  `👑 Aus Reise-Erinnerungen entfernen`); das Melde-Flag (`Icons.flag_rounded`)
-  ist auf jeder Story sichtbar.
+  und schließt, sobald keine ungelesene Person mehr folgt. Reaktionen erscheinen
+  als dezente, horizontal scrollbare Avatar-Leiste mit angeheftetem Emoji;
+  eigene Stories und Admins zeigen einen kompakten Augen-Indikator mit
+  Ansichtenzahl, der beim Antippen das kombinierte **`StoryInsightsSheet`**
+  (`widgets/story_insights_sheet.dart`) öffnet. Fremde aktive Stories bieten
+  unten ein Inline-Antwortfeld (`replyToStoryId` direkt im Hintergrund) plus
+  Emoji-Auswahl. Admin-exklusive Aktionen bei fremden Stories tragen die Krone
+  (`👑 Story löschen`, `👑 Zuschauer & Reaktionen`, `👑 Aus Reise-Erinnerungen
+  entfernen`); das Melde-Flag (`Icons.flag_rounded`) ist auf jeder Story
+  sichtbar.
 - **`StoryDeepLinkScreen`** (`screens/story_deep_link_screen.dart`) – löst
   `/stories/:id` zunächst aus dem aktiven Feed und fällt für abgelaufene
   Moderations- oder Erinnerungs-Stories auf `GET /stories/{id}` zurück.

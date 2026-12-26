@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sinclear_beyond/core/network/api_client.dart';
@@ -6,6 +8,7 @@ import 'package:sinclear_beyond/design/design_variant.dart';
 import 'package:sinclear_beyond/design/theme/design_theme.dart';
 import 'package:sinclear_beyond/features/auth/services/auth_service.dart';
 import 'package:sinclear_beyond/features/stories/models/stories_models.dart';
+import 'package:sinclear_beyond/features/stories/screens/story_composer_screen.dart';
 import 'package:sinclear_beyond/features/stories/screens/story_viewer_screen.dart';
 import 'package:sinclear_beyond/features/stories/services/stories_service.dart';
 
@@ -261,6 +264,27 @@ void main() {
       expect(find.text('👑 Story löschen'), findsOneWidget);
 
       service.dispose();
+    },
+  );
+
+  testWidgets(
+    'StoryComposerScreen zeigt das Bild unüberlagert zwischen Kopf- und Fußzeile',
+    (tester) async {
+      final bytes = base64Decode(_pixelBase64);
+      await tester.pumpWidget(
+        _host(
+          StoryComposerScreen(initialBytes: bytes, sourcePath: 'test.png'),
+          size: const Size(360, 720),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final headerBottom = tester.getBottomLeft(find.text('Neue Story')).dy;
+      final imageRect = tester.getRect(find.byType(Image));
+      final captionTop = tester.getTopLeft(find.byType(EditableText)).dy;
+
+      expect(imageRect.top, greaterThanOrEqualTo(headerBottom));
+      expect(imageRect.bottom, lessThanOrEqualTo(captionTop));
     },
   );
 }

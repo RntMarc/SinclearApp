@@ -334,187 +334,154 @@ class _StoryComposerScreenState extends State<StoryComposerScreen> {
         child: Scaffold(
           resizeToAvoidBottomInset: false,
           backgroundColor: tokens.mediaBackdrop,
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Vollbild-Vorschau wie im Story-Viewer
-              Center(
-                child: Image.memory(
-                  _imageBytes,
-                  fit: BoxFit.contain,
-                  gaplessPlayback: true,
-                ),
-              ),
-
-              // Kopfzeile
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        tokens.mediaScrim,
-                        tokens.mediaBackdrop.withValues(alpha: 0),
-                      ],
-                    ),
+          body: SafeArea(
+            child: Column(
+              children: [
+                // Kopfzeile oberhalb des Bildes (keine Überlagerung)
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: tokens.spaceLg,
+                    vertical: tokens.spaceSm,
                   ),
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: tokens.spaceLg,
-                        vertical: tokens.spaceSm,
+                  child: Row(
+                    children: [
+                      _ComposerIconButton(
+                        icon: Icons.close_rounded,
+                        semanticLabel: 'Verwerfen',
+                        onTap: _submitting ? null : _handleClose,
                       ),
-                      child: Row(
-                        children: [
-                          _ComposerIconButton(
-                            icon: Icons.close_rounded,
-                            semanticLabel: 'Verwerfen',
-                            onTap: _submitting ? null : _handleClose,
-                          ),
-                          SizedBox(width: tokens.spaceMd),
-                          Expanded(
-                            child: DesignText(
-                              'Neue Story',
-                              style: DesignTextStyle.subtitle,
-                              color: tokens.mediaForeground,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (_cropSupported) ...[
-                            SizedBox(width: tokens.spaceSm),
-                            _ComposerIconButton(
-                              icon: Icons.crop_rounded,
-                              semanticLabel: 'Bild zuschneiden',
-                              busy: _cropping,
-                              onTap: (_cropping || _submitting)
-                                  ? null
-                                  : _cropImage,
-                            ),
-                          ],
-                          SizedBox(width: tokens.spaceSm),
-                          _ComposerIconButton(
-                            icon: Icons.download_rounded,
-                            semanticLabel: 'Foto auf Gerät speichern',
-                            busy: _savingToDevice,
-                            onTap: _savingToDevice ? null : _saveToDevice,
-                          ),
-                        ],
+                      SizedBox(width: tokens.spaceMd),
+                      Expanded(
+                        child: DesignText(
+                          'Neue Story',
+                          style: DesignTextStyle.subtitle,
+                          color: tokens.mediaForeground,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (_cropSupported) ...[
+                        SizedBox(width: tokens.spaceSm),
+                        _ComposerIconButton(
+                          icon: Icons.crop_rounded,
+                          semanticLabel: 'Bild zuschneiden',
+                          busy: _cropping,
+                          onTap: (_cropping || _submitting) ? null : _cropImage,
+                        ),
+                      ],
+                      SizedBox(width: tokens.spaceSm),
+                      _ComposerIconButton(
+                        icon: Icons.download_rounded,
+                        semanticLabel: 'Foto auf Gerät speichern',
+                        busy: _savingToDevice,
+                        onTap: _savingToDevice ? null : _saveToDevice,
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Vollständiges Bild ohne UI-Überlagerung
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: tokens.spaceMd,
+                      vertical: tokens.spaceXs,
+                    ),
+                    child: Center(
+                      child: Image.memory(
+                        _imageBytes,
+                        fit: BoxFit.contain,
+                        gaplessPlayback: true,
                       ),
                     ),
                   ),
                 ),
-              ),
 
-              // Fußbereich mit Reise-Chips, Caption & Veröffentlichen
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        tokens.mediaScrim,
-                        tokens.mediaBackdrop.withValues(alpha: 0),
-                      ],
-                    ),
+                // Fußbereich unterhalb des Bildes (keine Überlagerung)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    tokens.spaceLg,
+                    tokens.spaceSm,
+                    tokens.spaceLg,
+                    tokens.spaceLg + bottomInset,
                   ),
-                  child: SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        tokens.spaceLg,
-                        tokens.spaceXl,
-                        tokens.spaceLg,
-                        tokens.spaceLg + bottomInset,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (_error != null) ...[
-                            Container(
-                              width: double.infinity,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: tokens.spaceMd,
-                                vertical: tokens.spaceSm,
-                              ),
-                              decoration: BoxDecoration(
-                                color: tokens.mediaScrim,
-                                borderRadius: BorderRadius.circular(
-                                  tokens.radiusSm,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_error != null) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: tokens.spaceMd,
+                            vertical: tokens.spaceSm,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.mediaScrim,
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusSm,
+                            ),
+                            border: Border.all(color: tokens.danger),
+                          ),
+                          child: DesignText(
+                            _error!,
+                            style: DesignTextStyle.label,
+                            color: tokens.mediaForeground,
+                          ),
+                        ),
+                        SizedBox(height: tokens.spaceSm),
+                      ],
+                      if (_ongoingTrips.isNotEmpty) ...[
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          clipBehavior: Clip.none,
+                          child: Row(
+                            children: [
+                              for (final (i, trip)
+                                  in _ongoingTrips.indexed) ...[
+                                if (i > 0) SizedBox(width: tokens.spaceSm),
+                                DesignChip(
+                                  label: trip.name,
+                                  icon: '🧳',
+                                  selected: _selectedTripId == trip.id,
+                                  onTap: _submitting
+                                      ? null
+                                      : () => setState(() {
+                                          _selectedTripId =
+                                              _selectedTripId == trip.id
+                                              ? null
+                                              : trip.id;
+                                        }),
                                 ),
-                                border: Border.all(color: tokens.danger),
-                              ),
-                              child: DesignText(
-                                _error!,
-                                style: DesignTextStyle.label,
-                                color: tokens.mediaForeground,
-                              ),
-                            ),
-                            SizedBox(height: tokens.spaceSm),
-                          ],
-                          if (_ongoingTrips.isNotEmpty) ...[
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              clipBehavior: Clip.none,
-                              child: Row(
-                                children: [
-                                  for (final (i, trip)
-                                      in _ongoingTrips.indexed) ...[
-                                    if (i > 0) SizedBox(width: tokens.spaceSm),
-                                    DesignChip(
-                                      label: trip.name,
-                                      icon: '🧳',
-                                      selected: _selectedTripId == trip.id,
-                                      onTap: _submitting
-                                          ? null
-                                          : () => setState(() {
-                                              _selectedTripId =
-                                                  _selectedTripId == trip.id
-                                                  ? null
-                                                  : trip.id;
-                                            }),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            SizedBox(height: tokens.spaceSm),
-                          ],
-                          DesignTextField(
-                            controller: _captionController,
-                            hint: 'Bildunterschrift (optional)',
-                            prefixIcon: Icons.short_text_rounded,
-                            minLines: 1,
-                            maxLines: 3,
-                            maxLength: 1000,
-                            enabled: !_submitting,
+                              ],
+                            ],
                           ),
-                          SizedBox(height: tokens.spaceSm),
-                          DesignButton(
-                            variant: DesignButtonVariant.filled,
-                            label: 'Veröffentlichen',
-                            icon: Icons.send_rounded,
-                            fullWidth: true,
-                            loading: _submitting,
-                            onPressed: _submitting ? null : _publish,
-                          ),
-                        ],
+                        ),
+                        SizedBox(height: tokens.spaceSm),
+                      ],
+                      DesignTextField(
+                        controller: _captionController,
+                        hint: 'Bildunterschrift (optional)',
+                        prefixIcon: Icons.short_text_rounded,
+                        minLines: 1,
+                        maxLines: 3,
+                        maxLength: 1000,
+                        enabled: !_submitting,
                       ),
-                    ),
+                      SizedBox(height: tokens.spaceSm),
+                      DesignButton(
+                        variant: DesignButtonVariant.filled,
+                        label: 'Veröffentlichen',
+                        icon: Icons.send_rounded,
+                        fullWidth: true,
+                        loading: _submitting,
+                        onPressed: _submitting ? null : _publish,
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
