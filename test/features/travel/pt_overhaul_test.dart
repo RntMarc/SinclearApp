@@ -198,15 +198,15 @@ void main() {
   });
 
   group('TripPtSection & TripOverviewSection', () {
-    testWidgets('zeigt Leerzustand mit Suche-Button ohne Fahrten', (
+    testWidgets('zeigt Leerzustand ohne Inline-Button (Suche läuft über FAB)', (
       tester,
     ) async {
       await tester.pumpWidget(
         _wrap(
           TripPtSection(
-            tripId: 't1',
             controller: _StubTripController(),
             currentUserId: 'u1',
+            hasFab: true,
           ),
         ),
       );
@@ -216,7 +216,7 @@ void main() {
         find.text('Noch keine ÖPNV-Verbindungen an diese Reise angeheftet.'),
         findsOneWidget,
       );
-      expect(find.text('Verbindung suchen'), findsOneWidget);
+      expect(find.text('Verbindung suchen'), findsNothing);
     });
 
     testWidgets('gruppiert in Deine Fahrten und Weitere Fahrten der Gruppe', (
@@ -235,9 +235,9 @@ void main() {
       await tester.pumpWidget(
         _wrap(
           TripPtSection(
-            tripId: 't1',
             controller: _StubTripController(journeys: [mine, other]),
             currentUserId: 'u1',
+            hasFab: true,
           ),
         ),
       );

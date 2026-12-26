@@ -181,6 +181,13 @@ class _TripDetailScreenState extends State<TripDetailScreen>
     if (result == true && mounted) _refresh();
   }
 
+  Future<void> _searchPtConnection() async {
+    final changed = await context.push<bool>(
+      '/reisen/pt/suche?tripId=${widget.id}',
+    );
+    if (changed == true && mounted) _refresh();
+  }
+
   Future<void> _report() async {
     final trip = _trip;
     if (trip == null) return;
@@ -497,9 +504,9 @@ class _TripDetailScreenState extends State<TripDetailScreen>
         case 'ÖPNV':
           tabViews.add(
             TripPtSection(
-              tripId: trip.id,
               controller: controller,
               currentUserId: currentUserId,
+              hasFab: true,
               onRefresh: _refresh,
             ),
           );
@@ -586,15 +593,17 @@ class _TripDetailScreenState extends State<TripDetailScreen>
         final tokens = DesignTheme.of(context);
         final tabTitles = _getTabTitles(_trip!);
         final ticketsTabIndex = tabTitles.indexOf('Tickets');
-        final showFab =
+        final ptTabIndex = tabTitles.indexOf('ÖPNV');
+        final showTicketsFab =
             ticketsTabIndex != -1 &&
             _currentTabIndex == ticketsTabIndex &&
             _trip!.hastickets == '1';
+        final showPtFab = ptTabIndex != -1 && _currentTabIndex == ptTabIndex;
 
         return Stack(
           children: [
             _buildBody(),
-            if (showFab)
+            if (showTicketsFab)
               Positioned(
                 right: tokens.spaceLg,
                 bottom: tokens.spaceLg,
@@ -603,6 +612,17 @@ class _TripDetailScreenState extends State<TripDetailScreen>
                   onPressed: _addTicket,
                   tooltip: 'Ticket hinzufügen',
                   semanticLabel: 'Ticket hinzufügen',
+                ),
+              )
+            else if (showPtFab)
+              Positioned(
+                right: tokens.spaceLg,
+                bottom: tokens.spaceLg,
+                child: DesignFab(
+                  icon: Icons.search_rounded,
+                  onPressed: _searchPtConnection,
+                  tooltip: 'Verbindung suchen',
+                  semanticLabel: 'Verbindung suchen',
                 ),
               ),
           ],

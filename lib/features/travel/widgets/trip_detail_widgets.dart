@@ -18,7 +18,6 @@ import '../../../design/widgets/composite/design_user_card.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
-import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../subscription/models/subscription_models.dart';
@@ -1535,26 +1534,20 @@ class _TripPtOverviewHint extends StatelessWidget {
 }
 
 /// ÖPNV-Tab innerhalb einer Reise: listet alle angehefteten Verbindungen der
-/// Reise (gruppiert in eigene und weitere Fahrten der Gruppe) und erlaubt die
-/// Suche neuer Verbindungen mit vorausgewählter Reise.
+/// Reise (gruppiert in eigene und weitere Fahrten der Gruppe).
 class TripPtSection extends StatelessWidget {
   const TripPtSection({
     super.key,
-    required this.tripId,
     required this.controller,
     this.currentUserId,
+    this.hasFab = false,
     this.onRefresh,
   });
 
-  final String tripId;
   final TripDataController controller;
   final String? currentUserId;
+  final bool hasFab;
   final Future<void> Function()? onRefresh;
-
-  Future<void> _searchConnection(BuildContext context) async {
-    final changed = await context.push<bool>('/reisen/pt/suche?tripId=$tripId');
-    if (changed == true) controller.refresh();
-  }
 
   Future<void> _openJourney(BuildContext context, String id) async {
     await context.push<bool>('/reisen/pt/$id');
@@ -1601,12 +1594,6 @@ class TripPtSection extends StatelessWidget {
                           textAlign: TextAlign.center,
                           linkify: false,
                         ),
-                        SizedBox(height: tokens.spaceLg),
-                        DesignButton(
-                          label: 'Verbindung suchen',
-                          icon: Icons.search_rounded,
-                          onPressed: () => _searchConnection(context),
-                        ),
                       ],
                     ),
                   ),
@@ -1628,7 +1615,7 @@ class TripPtSection extends StatelessWidget {
                 tokens.spaceLg,
                 tokens.spaceSm,
                 tokens.spaceLg,
-                tokens.spaceXl,
+                hasFab ? tokens.spaceXxl * 3 : tokens.spaceXl,
               ),
               child: Align(
                 alignment: Alignment.topCenter,
@@ -1639,14 +1626,6 @@ class TripPtSection extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      DesignButton(
-                        variant: DesignButtonVariant.outlined,
-                        icon: Icons.add_rounded,
-                        label: 'Verbindung suchen',
-                        fullWidth: true,
-                        onPressed: () => _searchConnection(context),
-                      ),
-                      SizedBox(height: tokens.spaceLg),
                       if (splitGroups) ...[
                         DesignText(
                           'Deine Fahrten',
