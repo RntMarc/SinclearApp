@@ -74,9 +74,10 @@ Story _story(
   String caption,
   String createdAt, {
   bool viewed = false,
+  String image = _pixelBase64,
 }) => Story(
   id: id,
-  image: _pixelBase64,
+  image: image,
   caption: caption,
   createdAt: createdAt,
   expiresAt: '2099-08-22 10:00:00',
@@ -88,9 +89,11 @@ Widget _host(
   Size size = const Size(400, 800),
   double textScale = 1.0,
   bool disableAnimations = false,
+  DesignMediaLoader? mediaLoader,
 }) {
   return DesignScope(
     variant: ValueNotifier(DesignVariant.materiaPop),
+    mediaLoader: mediaLoader,
     child: MaterialApp(
       home: MediaQuery(
         data: MediaQueryData(
@@ -285,6 +288,70 @@ void main() {
 
       expect(imageRect.top, greaterThanOrEqualTo(headerBottom));
       expect(imageRect.bottom, lessThanOrEqualTo(captionTop));
+    },
+  );
+
+  testWidgets(
+    'HD-Button im Viewer-Overlay liegt oberhalb des Footers und lädt volle Qualität ohne Weiterblättern',
+    (tester) async {
+      final api = _FakeApi();
+      final service = StoriesService(api: api, auth: _FakeAuth(api));
+      final loadedHashes = <String>[];
+      final fullBytes = base64Decode(_pixelBase64);
+      const hash = '0123456789abcdef0123456789abcdef';
+      const previewUri =
+          'data:image/png;preview=1;hash=$hash;base64,$_pixelBase64';
+
+      final group = StoryFeedGroup(
+        userId: 'alice',
+        displayName: 'Alice',
+        stories: [
+          _story(
+            'p1',
+            'Vorschau-Story',
+            '2026-08-15 10:00:00',
+            image: previewUri,
+          ),
+          _story('p2', 'Nächste Story', '2026-08-15 11:00:00'),
+        ],
+      );
+
+      await tester.pumpWidget(
+        _host(
+          StoryViewerScreen(
+            groups: [group],
+            initialGroupIndex: 0,
+            service: service,
+            currentUserId: 'me',
+            isAdmin: false,
+          ),
+          mediaLoader: (requestedHash) async {
+            loadedHashes.add(requestedHash);
+            return fullBytes;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final hdButton = find.bySemanticsLabel('Volle Qualität laden');
+      expect(hdButton, findsOneWidget);
+
+      // Muss oberhalb von Caption und Footer liegen
+      final hdBottom = tester.getBottomLeft(hdButton).dy;
+      final captionTop = tester.getTopLeft(find.text('Vorschau-Story')).dy;
+      expect(hdBottom, lessThanOrEqualTo(captionTop));
+
+      // Tippen lädt HD nach und blättert NICHT weiter
+      await tester.tap(hdButton);
+      await tester.pumpAndSettle();
+
+      expect(loadedHashes, [hash]);
+      expect(find.text('Vorschau-Story'), findsOneWidget);
+      expect(find.text('Nächste Story'), findsNothing);
+      expect(find.bySemanticsLabel('Volle Qualität laden'), findsNothing);
+      expect(find.byKey(const ValueKey('p1_full')), findsOneWidget);
+
+      service.dispose();
     },
   );
 }

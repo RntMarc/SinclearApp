@@ -114,6 +114,12 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
   /// Geladene Ansichten-Zähler je Story-ID (für Ersteller & Admins).
   final Map<String, int> _viewCountByStory = {};
 
+  /// Nachgeladene Original-Bildbytes je Story-ID (Low-Data → HD on demand).
+  final Map<String, Uint8List> _fullImageBytesByStory = {};
+
+  /// Story-IDs, deren Originalbild gerade nachgeladen wird.
+  final Set<String> _loadingFullImageIds = {};
+
   final TextEditingController _replyController = TextEditingController();
   final FocusNode _replyFocusNode = FocusNode();
   final FocusNode _keyboardFocusNode = FocusNode();
@@ -258,6 +264,45 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
       setState(() => _viewCountByStory[storyId] = detail.viewCount);
     } catch (_) {
       // Unkritisch; Anzeige bleibt ohne Zähler funktionsfähig.
+    }
+  }
+
+  Future<void> _loadFullQuality(Story story) async {
+    final hash = parseImageSource(story.image).fullQualityHash;
+    if (hash == null ||
+        _fullImageBytesByStory.containsKey(story.id) ||
+        _loadingFullImageIds.contains(story.id)) {
+      return;
+    }
+    final loader =
+        DesignScope.mediaLoaderOf(context) ??
+        AppScope.maybeOf(context)?.media.loadFullQuality;
+    if (loader == null) return;
+
+    setState(() => _loadingFullImageIds.add(story.id));
+    try {
+      final bytes = await loader(hash);
+      if (!mounted) return;
+      if (bytes != null && bytes.isNotEmpty) {
+        setState(() => _fullImageBytesByStory[story.id] = bytes);
+      } else {
+        showDesignToast(
+          context,
+          'Volle Qualität konnte nicht geladen werden.',
+          tone: DesignToastTone.danger,
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      showDesignToast(
+        context,
+        'Volle Qualität konnte nicht geladen werden.',
+        tone: DesignToastTone.danger,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _loadingFullImageIds.remove(story.id));
+      }
     }
   }
 
@@ -798,6 +843,12 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
     final viewCount = _viewCountByStory[story.id];
     final isExpired = story.isExpiredAt(DateTime.now().toUtc());
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final parsedImage = parseImageSource(story.image);
+    final showHdButton =
+        parsedImage.isPreview &&
+        parsedImage.fullQualityHash != null &&
+        !_fullImageBytesByStory.containsKey(story.id);
+    final loadingHd = _loadingFullImageIds.contains(story.id);
 
     String? myReactionEmoji;
     for (final reaction in reactions) {
@@ -894,10 +945,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
                       pickerOpen: _reactionPickerOpen,
                       reactionBusy: _reactionBusy,
                       sendingReply: _sendingReply,
+                      showHdButton: showHdButton,
+                      loadingHd: loadingHd,
                       canAddStory: isOwn && widget.onAddStory != null,
                       bottomInset: bottomInset,
                       replyController: _replyController,
                       replyFocusNode: _replyFocusNode,
+                      onLoadHd: () => _loadFullQuality(story),
                       onTogglePicker: () => setState(
                         () => _reactionPickerOpen = !_reactionPickerOpen,
                       ),
@@ -922,7 +976,10 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
                   final pageGroup = _groups[groupIdx];
                   final activeStory =
                       pageGroup.stories[_storyIndexFor(pageGroup)];
-                  return _StoryImageStage(story: activeStory);
+                  return _StoryImageStage(
+                    story: activeStory,
+                    fullBytes: _fullImageBytesByStory[activeStory.id],
+                  );
                 },
               ),
             ),
@@ -938,28 +995,42 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
 // =============================================================================
 
 class _StoryImageStage extends StatelessWidget {
-  const _StoryImageStage({required this.story});
+  const _StoryImageStage({required this.story, this.fullBytes});
 
   final Story story;
+  final Uint8List? fullBytes;
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
+    final placeholder = Center(
+      child: Icon(
+        Icons.image_rounded,
+        color: tokens.mediaForegroundSubtle,
+        size: 48,
+      ),
+    );
+    final bytes = fullBytes;
     return ColoredBox(
       color: tokens.mediaBackdrop,
       child: Center(
-        child: DesignAdaptiveImage(
-          key: ValueKey(story.id),
-          source: story.image,
-          fit: BoxFit.contain,
-          placeholder: Center(
-            child: Icon(
-              Icons.image_rounded,
-              color: tokens.mediaForegroundSubtle,
-              size: 48,
-            ),
-          ),
-        ),
+        child: bytes != null
+            ? Image.memory(
+                bytes,
+                key: ValueKey('${story.id}_full'),
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => placeholder,
+              )
+            : DesignAdaptiveImage(
+                key: ValueKey(story.id),
+                source: story.image,
+                fit: BoxFit.contain,
+                // HD-Button liegt im Viewer-Overlay oberhalb von Tap-Zonen und
+                // Footer, damit Taps nicht abgefangen oder verdeckt werden.
+                enableHd: false,
+                placeholder: placeholder,
+              ),
       ),
     );
   }
@@ -1138,10 +1209,13 @@ class _ViewerFooter extends StatelessWidget {
     required this.pickerOpen,
     required this.reactionBusy,
     required this.sendingReply,
+    required this.showHdButton,
+    required this.loadingHd,
     required this.canAddStory,
     required this.bottomInset,
     required this.replyController,
     required this.replyFocusNode,
+    required this.onLoadHd,
     required this.onTogglePicker,
     required this.onSelectEmoji,
     required this.onSendReply,
@@ -1159,10 +1233,13 @@ class _ViewerFooter extends StatelessWidget {
   final bool pickerOpen;
   final bool reactionBusy;
   final bool sendingReply;
+  final bool showHdButton;
+  final bool loadingHd;
   final bool canAddStory;
   final double bottomInset;
   final TextEditingController replyController;
   final FocusNode replyFocusNode;
+  final VoidCallback onLoadHd;
   final VoidCallback onTogglePicker;
   final ValueChanged<String> onSelectEmoji;
   final VoidCallback onSendReply;
@@ -1200,6 +1277,18 @@ class _ViewerFooter extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (showHdButton) ...[
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: _MediaCircleButton(
+                    icon: Icons.hd_rounded,
+                    semanticLabel: 'Volle Qualität laden',
+                    busy: loadingHd,
+                    onTap: loadingHd ? null : onLoadHd,
+                  ),
+                ),
+                SizedBox(height: tokens.spaceSm),
+              ],
               if (hasCaption) ...[
                 ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: maxCaptionHeight),
