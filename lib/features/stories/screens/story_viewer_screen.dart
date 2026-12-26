@@ -1013,25 +1013,27 @@ class _StoryImageStage extends StatelessWidget {
     final bytes = fullBytes;
     return ColoredBox(
       color: tokens.mediaBackdrop,
-      child: Center(
-        child: bytes != null
-            ? Image.memory(
-                bytes,
-                key: ValueKey('${story.id}_full'),
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => placeholder,
-              )
-            : DesignAdaptiveImage(
-                key: ValueKey(story.id),
-                source: story.image,
-                fit: BoxFit.contain,
-                // HD-Button liegt im Viewer-Overlay oberhalb von Tap-Zonen und
-                // Footer, damit Taps nicht abgefangen oder verdeckt werden.
-                enableHd: false,
-                placeholder: placeholder,
-              ),
-      ),
+      child: bytes != null
+          ? Image.memory(
+              bytes,
+              key: ValueKey('${story.id}_full'),
+              width: double.infinity,
+              height: double.infinity,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => placeholder,
+            )
+          : DesignAdaptiveImage(
+              key: ValueKey(story.id),
+              source: story.image,
+              width: double.infinity,
+              height: double.infinity,
+              fit: BoxFit.contain,
+              // HD-Button liegt im Viewer-Overlay oberhalb von Tap-Zonen und
+              // Footer, damit Taps nicht abgefangen oder verdeckt werden.
+              enableHd: false,
+              placeholder: placeholder,
+            ),
     );
   }
 }
@@ -1441,10 +1443,13 @@ class _ForeignFooterBar extends StatelessWidget {
           SizedBox(height: tokens.spaceSm),
         ],
         if (pickerOpen) ...[
-          _QuickReactionBar(
-            selectedEmoji: myReactionEmoji,
-            busy: reactionBusy,
-            onSelect: onSelectEmoji,
+          Align(
+            alignment: Alignment.centerRight,
+            child: _QuickReactionBar(
+              selectedEmoji: myReactionEmoji,
+              busy: reactionBusy,
+              onSelect: onSelectEmoji,
+            ),
           ),
           SizedBox(height: tokens.spaceSm),
         ],

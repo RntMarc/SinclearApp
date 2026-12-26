@@ -336,6 +336,11 @@ void main() {
       final hdButton = find.bySemanticsLabel('Volle Qualität laden');
       expect(hdButton, findsOneWidget);
 
+      // Auch winzige Preview-Bilder füllen per BoxFit.contain dieselbe Bühnengröße
+      final viewerSize = tester.getSize(find.byType(StoryViewerScreen));
+      final previewSize = tester.getSize(find.byKey(const ValueKey('p1')));
+      expect(previewSize, viewerSize);
+
       // Muss oberhalb von Caption und Footer liegen
       final hdBottom = tester.getBottomLeft(hdButton).dy;
       final captionTop = tester.getTopLeft(find.text('Vorschau-Story')).dy;
@@ -350,6 +355,82 @@ void main() {
       expect(find.text('Nächste Story'), findsNothing);
       expect(find.bySemanticsLabel('Volle Qualität laden'), findsNothing);
       expect(find.byKey(const ValueKey('p1_full')), findsOneWidget);
+
+      service.dispose();
+    },
+  );
+
+  testWidgets(
+    'Reaktions-Popup ist auf breiten Bildschirmen rechtsbündig und scrollt auf schmalen horizontal',
+    (tester) async {
+      final api = _FakeApi();
+      final service = StoriesService(api: api, auth: _FakeAuth(api));
+      final group = StoryFeedGroup(
+        userId: 'alice',
+        displayName: 'Alice',
+        stories: [_story('r1', 'Hey', '2026-08-15 10:00:00')],
+      );
+
+      // Breiter Bildschirm: rechtsbündig über dem Reaktions-Button
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(1000, 700);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        _host(
+          StoryViewerScreen(
+            groups: [group],
+            initialGroupIndex: 0,
+            service: service,
+            currentUserId: 'me',
+            isAdmin: false,
+          ),
+          size: const Size(1000, 700),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final toggle = find.bySemanticsLabel('Reaktion auswählen');
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+
+      final toggleRight = tester.getTopRight(toggle).dx;
+      final lastEmojiRight = tester.getTopRight(find.text('👏')).dx;
+      final firstEmojiLeft = tester.getTopLeft(find.text('👍')).dx;
+      expect(firstEmojiLeft, greaterThan(400));
+      expect((lastEmojiRight - toggleRight).abs(), lessThan(40));
+
+      // Schmaler Bildschirm: kein Overflow, horizontal scrollbar
+      tester.view.physicalSize = const Size(320, 640);
+      await tester.pumpWidget(
+        _host(
+          StoryViewerScreen(
+            key: const ValueKey('narrow'),
+            groups: [group],
+            initialGroupIndex: 0,
+            service: service,
+            currentUserId: 'me',
+            isAdmin: false,
+          ),
+          size: const Size(320, 640),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Reaktion auswählen'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final scrollable = tester.widget<SingleChildScrollView>(
+        find
+            .ancestor(
+              of: find.text('👍'),
+              matching: find.byType(SingleChildScrollView),
+            )
+            .first,
+      );
+      expect(scrollable.scrollDirection, Axis.horizontal);
+      expect(scrollable.reverse, isFalse);
 
       service.dispose();
     },
