@@ -231,6 +231,12 @@ class ShellNavContent extends StatelessWidget {
               label: 'Start',
               active: _isActive('/home'),
               onTap: () => onNavigate('/home'),
+              trailing: ListenableBuilder(
+                listenable: notification,
+                builder: (context, _) => notification.hasUnreadStoryMention
+                    ? const DesignPulseDot()
+                    : const SizedBox.shrink(),
+              ),
             ),
             _header(context, 'SPIELE'),
             _tile(
@@ -572,6 +578,7 @@ class ShellMobileBottomNav extends StatelessWidget {
             builder: (context, _) {
               final hasUnreadForum = notification.hasUnreadForumContent;
               final hasUnreadPoll = notification.hasUnreadPollContent;
+              final hasUnreadStoryMention = notification.hasUnreadStoryMention;
               final hasUnreadTravel =
                   notification.hasUnreadTripContent ||
                   notification.hasUnreadStandaloneEventContent;
@@ -581,6 +588,8 @@ class ShellMobileBottomNav extends StatelessWidget {
                   final fg = isActive ? tokens.primary : tokens.textLow;
                   Widget icon = Icon(item.icon, color: fg, size: 24);
                   final showPulse =
+                      (item.category == ShellNavCategory.home &&
+                          hasUnreadStoryMention) ||
                       (item.category == ShellNavCategory.gemeinschaft &&
                           hasUnreadForum) ||
                       (item.category == ShellNavCategory.organisation &&

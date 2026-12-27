@@ -13,7 +13,7 @@ import '../../features/notifications/models/notification_item.dart';
 /// werden kann.
 ///
 /// Unterstützte Typen: `forum_reply`, `forum_comment`, `forum_post`,
-/// `forum_upvote`, `story_post`, `direct_message`,
+/// `forum_upvote`, `story_post`, `story_mention`, `direct_message`,
 /// `trip_user_added`, `trip_user_added_others`, `trip_event_added`,
 /// `trip_event_user_added`, `trip_event_user_added_others`,
 /// `trip_event_info_changed`, `trip_event_ticket_added`,
@@ -92,7 +92,7 @@ class NotificationTypeLabel {
       'forum_comment' ||
       'forum_post' ||
       'forum_upvote' => _forumRoute(data),
-      'story_post' => _storyRoute(data),
+      'story_post' || 'story_mention' => _storyRoute(data),
       'direct_message' => _directMessageRoute(data),
       'announcement' => _announcementRoute(data),
       _ when _tripTypes.contains(type) => _tripRoute(data),
@@ -114,6 +114,7 @@ class NotificationTypeLabel {
       'forum_post' => 'Neuer Beitrag im Forum',
       'forum_upvote' => 'Neue Bewertung',
       'story_post' => 'Neue Story',
+      'story_mention' => 'Du wurdest in einer Story erwähnt',
       'direct_message' => 'Neue Nachricht',
       'announcement' => 'Neue Ankündigung',
       'trip_user_added' => 'Du wurdest zu einer Reise hinzugefügt',
@@ -177,6 +178,7 @@ class NotificationTypeLabel {
       'forum_post' => 'Jemand hat einen neuen Beitrag im Forum veröffentlicht.',
       'forum_upvote' => 'Jemand hat deinen Beitrag positiv bewertet.',
       'story_post' => 'Jemand hat eine neue Story veröffentlicht.',
+      'story_mention' => 'Jemand hat dich in einer Story erwähnt.',
       'direct_message' => 'Du hast eine neue Nachricht.',
       'announcement' => 'Es gibt eine neue Ankündigung der Administration.',
       'trip_user_added' => 'Du wurdest zu einer Reise hinzugefügt.',
@@ -240,6 +242,7 @@ class NotificationTypeLabel {
       'forum_post' ||
       'forum_upvote' => Icons.forum_rounded,
       'story_post' => Icons.auto_stories_rounded,
+      'story_mention' => Icons.alternate_email_rounded,
       'direct_message' => Icons.chat_rounded,
       'announcement' => Icons.campaign_rounded,
       'trip_user_added' ||
@@ -367,7 +370,7 @@ class NotificationTypeLabel {
       'forum_comment' ||
       'forum_post' ||
       'forum_upvote' => 'Forum',
-      'story_post' => 'Stories',
+      'story_post' || 'story_mention' => 'Stories',
       'direct_message' => 'Chat',
       'trip_user_added' ||
       'trip_user_added_others' ||
@@ -402,7 +405,7 @@ class NotificationTypeLabel {
   static String? customDataKey(String type) {
     return switch (type) {
       'forum_reply' || 'forum_comment' || 'forum_post' => 'forumIds',
-      'story_post' => 'userIds',
+      'story_post' || 'story_mention' => 'userIds',
       'direct_message' => 'userIds',
       'poll_invite' ||
       'poll_counter_proposal' ||

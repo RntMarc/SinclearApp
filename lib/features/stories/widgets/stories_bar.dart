@@ -8,6 +8,7 @@ import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_button.dart';
+import '../../../design/widgets/primitives/design_pulse_dot.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
 import '../../home/dashboard_controller.dart';
 import '../models/stories_models.dart';
@@ -165,44 +166,58 @@ class _StoriesBarState extends State<StoriesBar>
     final ownProfile = widget.service.ownProfile;
     final ownName = ownGroup?.displayName ?? ownProfile?.displayName ?? 'Ich';
     final ownAvatar = ownGroup?.avatar ?? ownProfile?.avatar;
+    final notification = AppScope.maybeOf(context)?.notification;
 
-    return SizedBox(
-      height: height,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        padding: EdgeInsets.fromLTRB(
-          tokens.spaceLg,
-          tokens.spaceMd,
-          tokens.spaceLg,
-          tokens.spaceSm,
-        ),
-        children: [
-          _OwnStoryCircle(
-            name: ownName,
-            avatar: ownAvatar,
-            hasStories: ownGroup != null,
-            hasUnviewed:
-                ownGroup != null && widget.service.hasUnviewed(ownGroup),
-            onTap: ownGroup == null
-                ? _createStory
-                : () => _openViewer(
-                    [ownGroup],
-                    0,
-                    autoAdvanceUnreadOnly: false,
-                    allowAddStory: true,
-                  ),
-            onAddTap: ownGroup != null ? _createStory : null,
+    Widget buildList(Set<String> mentionAuthorIds) {
+      return SizedBox(
+        height: height,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          padding: EdgeInsets.fromLTRB(
+            tokens.spaceLg,
+            tokens.spaceMd,
+            tokens.spaceLg,
+            tokens.spaceSm,
           ),
-          for (var i = 0; i < otherGroups.length; i++)
-            _ContactStoryCircle(
-              group: otherGroups[i],
-              unviewed: widget.service.hasUnviewed(otherGroups[i]),
-              onTap: () =>
-                  _openViewer(otherGroups, i, autoAdvanceUnreadOnly: true),
+          children: [
+            _OwnStoryCircle(
+              name: ownName,
+              avatar: ownAvatar,
+              hasStories: ownGroup != null,
+              hasUnviewed:
+                  ownGroup != null && widget.service.hasUnviewed(ownGroup),
+              onTap: ownGroup == null
+                  ? _createStory
+                  : () => _openViewer(
+                      [ownGroup],
+                      0,
+                      autoAdvanceUnreadOnly: false,
+                      allowAddStory: true,
+                    ),
+              onAddTap: ownGroup != null ? _createStory : null,
             ),
-        ],
-      ),
+            for (var i = 0; i < otherGroups.length; i++)
+              _ContactStoryCircle(
+                group: otherGroups[i],
+                unviewed: widget.service.hasUnviewed(otherGroups[i]),
+                hasUnreadMention: mentionAuthorIds.contains(
+                  otherGroups[i].userId,
+                ),
+                onTap: () =>
+                    _openViewer(otherGroups, i, autoAdvanceUnreadOnly: true),
+              ),
+          ],
+        ),
+      );
+    }
+
+    if (notification == null) {
+      return buildList(const <String>{});
+    }
+    return ListenableBuilder(
+      listenable: notification,
+      builder: (context, _) => buildList(notification.unreadMentionAuthorIds),
     );
   }
 }
@@ -319,10 +334,12 @@ class _ContactStoryCircle extends StatelessWidget {
     required this.group,
     required this.unviewed,
     required this.onTap,
+    this.hasUnreadMention = false,
   });
 
   final StoryFeedGroup group;
   final bool unviewed;
+  final bool hasUnreadMention;
   final VoidCallback onTap;
 
   @override
@@ -344,18 +361,32 @@ class _ContactStoryCircle extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              padding: const EdgeInsets.all(_ringPadding),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: ringColor, width: _ringWidth),
-                boxShadow: unviewed ? tokens.glowShadow : null,
-              ),
-              child: DesignAvatar(
-                imageUrl: group.avatar,
-                name: label,
-                size: _avatarSize,
-              ),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(_ringPadding),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ringColor, width: _ringWidth),
+                    boxShadow: unviewed ? tokens.glowShadow : null,
+                  ),
+                  child: DesignAvatar(
+                    imageUrl: group.avatar,
+                    name: label,
+                    size: _avatarSize,
+                  ),
+                ),
+                if (hasUnreadMention)
+                  const Positioned(
+                    top: 0,
+                    right: 0,
+                    child: DesignPulseDot(
+                      size: 10,
+                      semanticLabel: 'Du wurdest erwähnt',
+                    ),
+                  ),
+              ],
             ),
             SizedBox(height: tokens.spaceSm),
             SizedBox(

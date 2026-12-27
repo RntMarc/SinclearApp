@@ -308,11 +308,37 @@ class NotificationService extends ChangeNotifier {
   }
 
   /// Notification-IDs, die eine bestimmte Story betreffen (zum Gelesen-Markieren
-  /// beim Ansehen der Story).
+  /// beim Ansehen der Story — umfasst `story_post` und `story_mention`).
   List<String> unreadIdsForStory(String storyId) {
     final ids = <String>[];
     for (final item in _unreadById.values) {
       if (item.identifierFor('story') == storyId) ids.add(item.id);
+    }
+    return ids;
+  }
+
+  /// Gibt es eine ungelesene `@Mention` in einer Story (`story_mention`)?
+  bool get hasUnreadStoryMention => unreadMentionStoryIds.isNotEmpty;
+
+  /// IDs aller Stories mit einer ungelesenen `@Mention` für den aktuellen Nutzer.
+  Set<String> get unreadMentionStoryIds {
+    final ids = <String>{};
+    for (final item in _unreadById.values) {
+      if (item.type != 'story_mention') continue;
+      final storyId = item.identifierFor('story');
+      if (storyId != null) ids.add(storyId);
+    }
+    return ids;
+  }
+
+  /// Nutzer-IDs der Autoren, in deren Stories eine ungelesene `@Mention` für
+  /// den aktuellen Nutzer vorliegt.
+  Set<String> get unreadMentionAuthorIds {
+    final ids = <String>{};
+    for (final item in _unreadById.values) {
+      if (item.type != 'story_mention') continue;
+      final authorId = item.identifierFor('story_author');
+      if (authorId != null) ids.add(authorId);
     }
     return ids;
   }

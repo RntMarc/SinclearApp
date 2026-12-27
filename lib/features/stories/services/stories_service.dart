@@ -174,6 +174,7 @@ class StoriesService extends ChangeNotifier {
     required String image,
     String? caption,
     String? tripId,
+    List<StoryOverlayInput> overlays = const [],
   }) async {
     await _api.post(
       '/stories',
@@ -181,6 +182,7 @@ class StoriesService extends ChangeNotifier {
         image: image,
         caption: caption,
         tripId: tripId,
+        overlays: overlays,
       ).toJson(),
       token: await _token(),
     );
