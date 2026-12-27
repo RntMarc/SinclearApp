@@ -435,4 +435,75 @@ void main() {
       service.dispose();
     },
   );
+
+  testWidgets(
+    'interaktive StoryOverlay-Hitbox öffnet beim 1. Tap die Bestätigungs-Pill '
+    'ohne weiterzublättern und navigiert beim 2. Tap zum Ziel',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final api = _FakeApi();
+      final service = StoriesService(api: api, auth: _FakeAuth(api));
+      String? navigatedRoute;
+
+      final group = StoryFeedGroup(
+        userId: 'u1',
+        displayName: 'Alice',
+        stories: [
+          const Story(
+            id: 's1',
+            image: _pixelBase64,
+            caption: 'Mit Rezept-Link',
+            overlays: [
+              StoryOverlay(
+                id: 'ov1',
+                type: StoryOverlayType.recipe,
+                targetId: 'rec-42',
+                label: 'Lasagne',
+                x: 0.5,
+                y: 0.5,
+                width: 0.5,
+                height: 0.14,
+              ),
+            ],
+            createdAt: '2026-08-15 10:00:00',
+            expiresAt: '2099-08-22 10:00:00',
+          ),
+          _story('s2', 'Nächste Story', '2026-08-15 11:00:00'),
+        ],
+      );
+
+      await tester.pumpWidget(
+        _host(
+          StoryViewerScreen(
+            groups: [group],
+            initialGroupIndex: 0,
+            service: service,
+            currentUserId: 'me',
+            isAdmin: false,
+            onNavigateToRoute: (route) => navigatedRoute = route,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Tap mittig auf das Overlay: Pill erscheint, Story blättert NICHT weiter.
+      await tester.tapAt(const Offset(200, 400));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mit Rezept-Link'), findsOneWidget);
+      expect(find.text('Rezept ansehen'), findsOneWidget);
+      expect(navigatedRoute, isNull);
+
+      // 2. Tap auf die Pill: navigiert zur Rezept-Route.
+      await tester.tap(find.text('Rezept ansehen'));
+      await tester.pumpAndSettle();
+
+      expect(navigatedRoute, '/rezepte/rec-42');
+      service.dispose();
+    },
+  );
 }

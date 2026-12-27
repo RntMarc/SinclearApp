@@ -3,12 +3,10 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/app_scope.dart';
-import '../../../core/image/cropper_loader.dart';
 import '../../../core/image/image_compressor.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
@@ -16,19 +14,19 @@ import '../../../design/widgets/composite/design_dialog.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_chip.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
 import '../../travel/models/trip_memory_models.dart';
 import '../../travel/services/memory_downloader.dart';
-
-/// Ob Bildzuschnitt auf der aktuellen Plattform unterstützt wird.
-bool get _cropSupported =>
-    kIsWeb ||
-    defaultTargetPlatform == TargetPlatform.android ||
-    defaultTargetPlatform == TargetPlatform.iOS;
+import '../models/stories_models.dart';
+import '../models/story_editor_models.dart';
+import '../services/story_canvas_exporter.dart';
+import 'story_editor_screen.dart';
 
 /// Startet den Story-Erstellungs-Flow: Bildquelle wählen (auf Mobilgeräten per
 /// Sheet, im Web direkt über die Galerie) und anschließend den Vollbild-Composer
@@ -121,12 +119,14 @@ class StoryComposerScreen extends StatefulWidget {
   State<StoryComposerScreen> createState() => _StoryComposerScreenState();
 }
 
+enum _SaveVariantChoice { both, editedOnly, originalOnly }
+
 class _StoryComposerScreenState extends State<StoryComposerScreen> {
   final _captionController = TextEditingController();
+  late StoryEditDocument _document;
   late Uint8List _imageBytes;
-  late String _currentPath;
-  bool _edited = false;
-  bool _cropping = false;
+  List<StoryOverlayInput> _overlays = const [];
+  bool _renderingEdits = false;
   bool _savingToDevice = false;
   bool _submitting = false;
   String? _error;
@@ -139,7 +139,10 @@ class _StoryComposerScreenState extends State<StoryComposerScreen> {
   void initState() {
     super.initState();
     _imageBytes = widget.initialBytes;
-    _currentPath = widget.sourcePath;
+    _document = StoryEditDocument(
+      baseBytes: widget.initialBytes,
+      baseSourcePath: widget.sourcePath,
+    );
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
 
@@ -170,76 +173,118 @@ class _StoryComposerScreenState extends State<StoryComposerScreen> {
     }
   }
 
-  Future<void> _cropImage() async {
-    if (_cropping || _submitting || !_cropSupported) return;
+  Future<void> _openEditor() async {
+    if (_renderingEdits || _submitting) return;
+    final accentColor = DesignTheme.of(context).primary;
+    final updated = await Navigator.of(context, rootNavigator: true)
+        .push<StoryEditDocument>(
+          MaterialPageRoute(
+            builder: (_) => StoryEditorScreen(initialDocument: _document),
+          ),
+        );
+    if (updated == null || !mounted) return;
+
+    if (!updated.hasAnyEdits) {
+      setState(() {
+        _document = StoryEditDocument(
+          baseBytes: widget.initialBytes,
+          baseSourcePath: widget.sourcePath,
+        );
+        _imageBytes = widget.initialBytes;
+        _overlays = const [];
+        _error = null;
+      });
+      return;
+    }
+
+    if (!updated.state.hasEdits) {
+      // Nur Zuschnitt / 90°-Drehung ohne zusätzliche Ebenen oder Filter.
+      setState(() {
+        _document = updated;
+        _imageBytes = updated.baseBytes;
+        _overlays = const [];
+        _error = null;
+      });
+      return;
+    }
+
     setState(() {
-      _cropping = true;
+      _renderingEdits = true;
       _error = null;
     });
     try {
-      if (kIsWeb) {
-        await ensureCropperLoaded();
-      }
-      if (!mounted) return;
-      final cropped = await ImageCropper().cropImage(
-        sourcePath: _currentPath,
-        maxWidth: 2000,
-        maxHeight: 2000,
-        compressFormat: ImageCompressFormat.jpg,
-        compressQuality: 85,
-        uiSettings: [
-          if (kIsWeb) WebUiSettings(context: context),
-          if (defaultTargetPlatform == TargetPlatform.android)
-            AndroidUiSettings(
-              toolbarTitle: 'Story zuschneiden',
-              lockAspectRatio: false,
-            ),
-          if (defaultTargetPlatform == TargetPlatform.iOS)
-            IOSUiSettings(
-              title: 'Story zuschneiden',
-              aspectRatioLockEnabled: false,
-            ),
-        ],
+      final exported = await StoryCanvasExporter.export(
+        baseBytes: updated.baseBytes,
+        state: updated.state,
+        accentColor: accentColor,
       );
-      if (cropped == null || !mounted) return;
-      final bytes = await cropped.readAsBytes();
       if (!mounted) return;
       setState(() {
-        _imageBytes = bytes;
-        _currentPath = cropped.path;
-        _edited = true;
+        _document = updated;
+        _imageBytes = exported.imageBytes;
+        _overlays = exported.overlays;
       });
     } catch (_) {
       if (!mounted) return;
       showDesignToast(
         context,
-        'Bild konnte nicht zugeschnitten werden.',
+        'Bearbeitungen konnten nicht gerendert werden.',
         tone: DesignToastTone.danger,
       );
     } finally {
-      if (mounted) setState(() => _cropping = false);
+      if (mounted) setState(() => _renderingEdits = false);
     }
   }
 
+  Future<void> _saveSingleFile(Uint8List bytes, String stem) async {
+    final format = detectImageFormat(bytes);
+    await saveMemoryImageToDevice(
+      bytes: bytes,
+      filename: '$stem.${format.extension}',
+      mimeType: format.mimeType,
+    );
+  }
+
   Future<void> _saveToDevice() async {
-    if (_savingToDevice || _imageBytes.isEmpty) return;
+    if (_savingToDevice || _renderingEdits || _imageBytes.isEmpty) return;
+
+    var choice = _SaveVariantChoice.originalOnly;
+    if (_document.hasAnyEdits) {
+      final picked = await showDesignSheet<_SaveVariantChoice>(
+        context: context,
+        child: const _SaveImageVariantSheet(),
+      );
+      if (picked == null || !mounted) return;
+      choice = picked;
+    }
+
     setState(() => _savingToDevice = true);
     try {
-      final format = detectImageFormat(_imageBytes);
       final now = DateTime.now();
       String two(int n) => n.toString().padLeft(2, '0');
       final stamp =
           '${now.year}-${two(now.month)}-${two(now.day)}'
           '_${two(now.hour)}${two(now.minute)}${two(now.second)}';
-      await saveMemoryImageToDevice(
-        bytes: _imageBytes,
-        filename: 'story_$stamp.${format.extension}',
-        mimeType: format.mimeType,
-      );
+
+      switch (choice) {
+        case _SaveVariantChoice.both:
+          await _saveSingleFile(widget.initialBytes, 'story_${stamp}_original');
+          await _saveSingleFile(_imageBytes, 'story_${stamp}_bearbeitet');
+        case _SaveVariantChoice.editedOnly:
+          await _saveSingleFile(_imageBytes, 'story_${stamp}_bearbeitet');
+        case _SaveVariantChoice.originalOnly:
+          await _saveSingleFile(
+            _document.hasAnyEdits ? widget.initialBytes : _imageBytes,
+            'story_$stamp',
+          );
+      }
+
       if (!mounted) return;
       showDesignToast(
         context,
-        'Bild auf Gerät gespeichert.',
+        choice == _SaveVariantChoice.both
+            ? 'Original und bearbeitetes Bild gespeichert.'
+            : 'Bild auf Gerät gespeichert.',
         tone: DesignToastTone.success,
       );
     } catch (_) {
@@ -255,9 +300,9 @@ class _StoryComposerScreenState extends State<StoryComposerScreen> {
   }
 
   Future<void> _handleClose() async {
-    if (_submitting) return;
+    if (_submitting || _renderingEdits) return;
     final hasWork =
-        _edited ||
+        _document.hasAnyEdits ||
         _captionController.text.trim().isNotEmpty ||
         _selectedTripId != null;
     if (hasWork) {
@@ -274,7 +319,7 @@ class _StoryComposerScreenState extends State<StoryComposerScreen> {
   }
 
   Future<void> _publish() async {
-    if (_submitting) return;
+    if (_submitting || _renderingEdits) return;
     setState(() {
       _submitting = true;
       _error = null;
@@ -297,6 +342,7 @@ class _StoryComposerScreenState extends State<StoryComposerScreen> {
         image: base64Encode(compressed),
         caption: caption.isEmpty ? null : caption,
         tripId: _selectedTripId,
+        overlays: _overlays,
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -352,29 +398,43 @@ class _StoryComposerScreenState extends State<StoryComposerScreen> {
                       ),
                       SizedBox(width: tokens.spaceMd),
                       Expanded(
-                        child: DesignText(
-                          'Neue Story',
-                          style: DesignTextStyle.subtitle,
-                          color: tokens.mediaForeground,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: DesignText(
+                                'Neue Story',
+                                style: DesignTextStyle.subtitle,
+                                color: tokens.mediaForeground,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (_document.hasAnyEdits) ...[
+                              SizedBox(width: tokens.spaceSm),
+                              DesignBadge(
+                                label: 'Bearbeitet',
+                                color: tokens.primary,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
-                      if (_cropSupported) ...[
-                        SizedBox(width: tokens.spaceSm),
-                        _ComposerIconButton(
-                          icon: Icons.crop_rounded,
-                          semanticLabel: 'Bild zuschneiden',
-                          busy: _cropping,
-                          onTap: (_cropping || _submitting) ? null : _cropImage,
-                        ),
-                      ],
+                      SizedBox(width: tokens.spaceSm),
+                      _ComposerEditPillButton(
+                        busy: _renderingEdits,
+                        active: _document.hasAnyEdits,
+                        onTap: (_renderingEdits || _submitting)
+                            ? null
+                            : _openEditor,
+                      ),
                       SizedBox(width: tokens.spaceSm),
                       _ComposerIconButton(
                         icon: Icons.download_rounded,
                         semanticLabel: 'Foto auf Gerät speichern',
                         busy: _savingToDevice,
-                        onTap: _savingToDevice ? null : _saveToDevice,
+                        onTap: (_savingToDevice || _renderingEdits)
+                            ? null
+                            : _saveToDevice,
                       ),
                     ],
                   ),
@@ -475,7 +535,9 @@ class _StoryComposerScreenState extends State<StoryComposerScreen> {
                         icon: Icons.send_rounded,
                         fullWidth: true,
                         loading: _submitting,
-                        onPressed: _submitting ? null : _publish,
+                        onPressed: (_submitting || _renderingEdits)
+                            ? null
+                            : _publish,
                       ),
                     ],
                   ),
@@ -485,6 +547,108 @@ class _StoryComposerScreenState extends State<StoryComposerScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ComposerEditPillButton extends StatelessWidget {
+  const _ComposerEditPillButton({
+    required this.onTap,
+    this.busy = false,
+    this.active = false,
+  });
+
+  final VoidCallback? onTap;
+  final bool busy;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return PressScale(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(tokens.radiusPill),
+      semanticLabel: 'Story bearbeiten',
+      child: Container(
+        height: 44,
+        padding: EdgeInsets.symmetric(horizontal: tokens.spaceMd),
+        decoration: BoxDecoration(
+          color: tokens.mediaScrim,
+          borderRadius: BorderRadius.circular(tokens.radiusPill),
+          border: Border.all(
+            color: active ? tokens.primary : tokens.mediaForegroundSubtle,
+            width: active ? 1.5 : 1.0,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (busy)
+              DesignSpinner(
+                size: 16,
+                strokeWidth: 2,
+                color: tokens.mediaForeground,
+              )
+            else
+              Icon(
+                Icons.auto_fix_high_rounded,
+                color: tokens.mediaForeground,
+                size: 19,
+              ),
+            SizedBox(width: tokens.spaceXs),
+            DesignText(
+              'Bearbeiten',
+              style: DesignTextStyle.label,
+              color: tokens.mediaForeground,
+              linkify: false,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SaveImageVariantSheet extends StatelessWidget {
+  const _SaveImageVariantSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const DesignText(
+          'Auf Gerät speichern',
+          style: DesignTextStyle.subtitle,
+        ),
+        SizedBox(height: tokens.spaceLg),
+        DesignListTile(
+          padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+          leading: Icon(Icons.collections_rounded, color: tokens.primary),
+          title: 'Beide Bilder speichern',
+          subtitle: 'Unbearbeitetes Original und bearbeitete Story',
+          onTap: () => Navigator.of(context).pop(_SaveVariantChoice.both),
+        ),
+        const DesignDivider(),
+        DesignListTile(
+          padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+          leading: Icon(Icons.auto_fix_high_rounded, color: tokens.primary),
+          title: 'Nur bearbeitetes Bild speichern',
+          subtitle: 'Inklusive aller Texte, Sticker, Filter und Zeichnungen',
+          onTap: () => Navigator.of(context).pop(_SaveVariantChoice.editedOnly),
+        ),
+        const DesignDivider(),
+        DesignListTile(
+          padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+          leading: Icon(Icons.image_outlined, color: tokens.textLow),
+          title: 'Nur Originalbild speichern',
+          subtitle: 'Unverändertes Ausgangsfoto',
+          onTap: () =>
+              Navigator.of(context).pop(_SaveVariantChoice.originalOnly),
+        ),
+      ],
     );
   }
 }

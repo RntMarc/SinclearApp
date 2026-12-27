@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -28,6 +29,7 @@ import '../../travel/services/memory_downloader.dart';
 import '../../travel/travel_error_messages.dart';
 import '../models/stories_models.dart';
 import '../services/stories_service.dart';
+import '../services/story_canvas_exporter.dart';
 import '../widgets/story_insights_sheet.dart';
 import '../widgets/story_pinch_zoom.dart';
 
@@ -63,6 +65,7 @@ class StoryViewerScreen extends StatefulWidget {
     this.isAdmin,
     this.onSendReply,
     this.onMarkNotificationRead,
+    this.onNavigateToRoute,
     super.key,
   });
 
@@ -95,6 +98,7 @@ class StoryViewerScreen extends StatefulWidget {
   final bool? isAdmin;
   final StoryInlineReplySender? onSendReply;
   final ValueChanged<String>? onMarkNotificationRead;
+  final ValueChanged<String>? onNavigateToRoute;
 
   @override
   State<StoryViewerScreen> createState() => _StoryViewerScreenState();
@@ -119,6 +123,15 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
 
   /// Story-IDs, deren Originalbild gerade nachgeladen wird.
   final Set<String> _loadingFullImageIds = {};
+
+  /// Ermitteltes Seitenverhältnis (`width / height`) je Story-ID für die
+  /// pixelgenaue Positionierung interaktiver Hitboxen unter `BoxFit.contain`.
+  final Map<String, double> _aspectRatioByStory = {};
+  final Set<String> _resolvingAspectStoryIds = {};
+
+  /// Aktuell per erstem Tap ausgewählte interaktive Overlay-Hitbox (zeigt die
+  /// schwebende Bestätigungs-Pill).
+  StoryOverlay? _activeOverlay;
 
   final TextEditingController _replyController = TextEditingController();
   final FocusNode _replyFocusNode = FocusNode();
@@ -219,12 +232,69 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
     if (_groups.isEmpty) return;
     final group = _currentGroup;
     final story = _currentStory;
+    if (_activeOverlay != null) {
+      setState(() => _activeOverlay = null);
+    }
+    _resolveStoryAspectRatio(story);
     unawaited(widget.service.markViewed(story.id));
     _markNotificationRead(story.id);
     unawaited(_loadReactions(story.id));
     if (_isOwnGroup(group) || _isAdmin) {
       unawaited(_loadViewCount(story.id));
     }
+  }
+
+  void _resolveStoryAspectRatio(Story story) {
+    if (story.overlays.isEmpty ||
+        _aspectRatioByStory.containsKey(story.id) ||
+        _resolvingAspectStoryIds.contains(story.id)) {
+      return;
+    }
+    final fullBytes = _fullImageBytesByStory[story.id];
+    final ImageProvider? provider = fullBytes != null
+        ? MemoryImage(fullBytes)
+        : resolveImageProvider(story.image);
+    if (provider == null) return;
+
+    _resolvingAspectStoryIds.add(story.id);
+    final stream = provider.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (info, _) {
+        stream.removeListener(listener);
+        _resolvingAspectStoryIds.remove(story.id);
+        final w = info.image.width;
+        final h = info.image.height;
+        if (mounted && w > 0 && h > 0) {
+          setState(() => _aspectRatioByStory[story.id] = w / h);
+        }
+      },
+      onError: (_, _) {
+        stream.removeListener(listener);
+        _resolvingAspectStoryIds.remove(story.id);
+      },
+    );
+    stream.addListener(listener);
+  }
+
+  void _openOverlayTarget(StoryOverlay overlay) {
+    final route = overlay.route;
+    if (route == null) return;
+    setState(() => _activeOverlay = null);
+    final customNav = widget.onNavigateToRoute;
+    if (customNav != null) {
+      customNav(route);
+      return;
+    }
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      if (widget.onClose == null && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+      router.go(route);
+      return;
+    }
+    _dismiss();
   }
 
   void _markNotificationRead(String storyId) {
@@ -394,6 +464,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
     if (event.logicalKey == LogicalKeyboardKey.escape) {
       if (_replyFocusNode.hasFocus) {
         _replyFocusNode.unfocus();
+      } else if (_activeOverlay != null) {
+        setState(() => _activeOverlay = null);
       } else if (_reactionPickerOpen) {
         setState(() => _reactionPickerOpen = false);
       } else {
@@ -883,30 +955,22 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
               overlay: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // Tap-Zonen: linkes Drittel zurück, rechte zwei Drittel weiter
+                  // Tap-Zonen & interaktive Overlay-Hitboxen
                   Positioned.fill(
                     child: _replyFocusNode.hasFocus
                         ? GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: _replyFocusNode.unfocus,
                           )
-                        : Row(
-                            children: [
-                              Expanded(
-                                flex: 1,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: _goBack,
-                                ),
-                              ),
-                              Expanded(
-                                flex: 2,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: _goForward,
-                                ),
-                              ),
-                            ],
+                        : _ViewerTapAndOverlayStage(
+                            overlays: story.overlays,
+                            imageAspectRatio: _aspectRatioByStory[story.id],
+                            activeOverlay: _activeOverlay,
+                            onSelectOverlay: (overlay) =>
+                                setState(() => _activeOverlay = overlay),
+                            onOpenOverlay: _openOverlayTarget,
+                            onTapBack: _goBack,
+                            onTapForward: _goForward,
                           ),
                   ),
 
@@ -984,6 +1048,235 @@ class _StoryViewerScreenState extends State<StoryViewerScreen> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// =============================================================================
+// Interactive tap & overlay hitbox stage
+// =============================================================================
+
+class _ViewerTapAndOverlayStage extends StatelessWidget {
+  const _ViewerTapAndOverlayStage({
+    required this.overlays,
+    required this.imageAspectRatio,
+    required this.activeOverlay,
+    required this.onSelectOverlay,
+    required this.onOpenOverlay,
+    required this.onTapBack,
+    required this.onTapForward,
+  });
+
+  final List<StoryOverlay> overlays;
+  final double? imageAspectRatio;
+  final StoryOverlay? activeOverlay;
+  final ValueChanged<StoryOverlay?> onSelectOverlay;
+  final ValueChanged<StoryOverlay> onOpenOverlay;
+  final VoidCallback onTapBack;
+  final VoidCallback onTapForward;
+
+  static Rect _computeContainedImageRect(Size viewport, double? aspect) {
+    if (viewport.isEmpty) return Rect.zero;
+    if (aspect == null || aspect <= 0 || !aspect.isFinite) {
+      return Offset.zero & viewport;
+    }
+    final src = Size(aspect * 1000.0, 1000.0);
+    final fitted = applyBoxFit(BoxFit.contain, src, viewport);
+    return Alignment.center.inscribe(
+      fitted.destination,
+      Offset.zero & viewport,
+    );
+  }
+
+  void _handleStageTap(TapUpDetails details, Size viewport, Rect imageRect) {
+    final pos = details.localPosition;
+
+    if (overlays.isNotEmpty && imageRect.contains(pos)) {
+      final localInImage = pos - imageRect.topLeft;
+      for (var i = overlays.length - 1; i >= 0; i--) {
+        final candidate = overlays[i];
+        if (hitTestStoryOverlay(
+          overlay: candidate,
+          stageSize: imageRect.size,
+          localPoint: localInImage,
+        )) {
+          if (activeOverlay?.id == candidate.id) {
+            onSelectOverlay(null);
+          } else {
+            onSelectOverlay(candidate);
+          }
+          return;
+        }
+      }
+    }
+
+    if (activeOverlay != null) {
+      onSelectOverlay(null);
+      return;
+    }
+
+    if (pos.dx < viewport.width / 3) {
+      onTapBack();
+    } else {
+      onTapForward();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewport = Size(constraints.maxWidth, constraints.maxHeight);
+        final imageRect = _computeContainedImageRect(
+          viewport,
+          imageAspectRatio,
+        );
+        final current = activeOverlay;
+
+        Widget? pill;
+        if (current != null && !imageRect.isEmpty) {
+          final anchorX = imageRect.left + current.x * imageRect.width;
+          final anchorY = imageRect.top + current.y * imageRect.height;
+          final halfOverlayH = (current.height * imageRect.height) / 2;
+          final showBelow = anchorY < 130;
+          final rawTop = showBelow
+              ? (anchorY + halfOverlayH + tokens.spaceSm)
+              : (anchorY - halfOverlayH - 52);
+          final clampedTop = rawTop.clamp(
+            84.0,
+            (viewport.height - 136.0).clamp(84.0, viewport.height),
+          );
+          final clampedCenterX = anchorX.clamp(
+            tokens.spaceLg,
+            (viewport.width - tokens.spaceLg).clamp(
+              tokens.spaceLg,
+              viewport.width,
+            ),
+          );
+
+          pill = Positioned(
+            top: clampedTop,
+            left: tokens.spaceLg,
+            right: tokens.spaceLg,
+            child: Align(
+              alignment: Alignment(
+                viewport.width > 0
+                    ? ((clampedCenterX / viewport.width) * 2 - 1).clamp(
+                        -1.0,
+                        1.0,
+                      )
+                    : 0.0,
+                0.0,
+              ),
+              child: _OverlayActionPill(
+                overlay: current,
+                onTap: current.route != null
+                    ? () => onOpenOverlay(current)
+                    : null,
+              ),
+            ),
+          );
+        }
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (d) => _handleStageTap(d, viewport, imageRect),
+            ),
+            // Semantisch zugängliche Ziele für Screenreader & Tests
+            for (final overlay in overlays)
+              if (!imageRect.isEmpty)
+                Positioned(
+                  left:
+                      imageRect.left +
+                      (overlay.x - overlay.width / 2) * imageRect.width,
+                  top:
+                      imageRect.top +
+                      (overlay.y - overlay.height / 2) * imageRect.height,
+                  width: (overlay.width * imageRect.width).clamp(
+                    44.0,
+                    viewport.width,
+                  ),
+                  height: (overlay.height * imageRect.height).clamp(
+                    44.0,
+                    viewport.height,
+                  ),
+                  child: IgnorePointer(
+                    child: Semantics(button: true, label: overlay.actionLabel),
+                  ),
+                ),
+            ?pill,
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _OverlayActionPill extends StatelessWidget {
+  const _OverlayActionPill({required this.overlay, required this.onTap});
+
+  final StoryOverlay overlay;
+  final VoidCallback? onTap;
+
+  IconData get _icon => switch (overlay.type) {
+    StoryOverlayType.mention => Icons.alternate_email_rounded,
+    StoryOverlayType.forumPost => Icons.forum_rounded,
+    StoryOverlayType.explorePlace => Icons.place_rounded,
+    StoryOverlayType.recipe => Icons.restaurant_menu_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final available = onTap != null;
+    final bg = available ? tokens.surface : tokens.mediaScrim;
+    final fg = available ? tokens.textHigh : tokens.mediaForegroundMuted;
+
+    return PressScale(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(tokens.radiusPill),
+      semanticLabel: overlay.actionLabel,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44, maxWidth: 280),
+        padding: EdgeInsets.symmetric(
+          horizontal: tokens.spaceMd,
+          vertical: tokens.spaceSm,
+        ),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(tokens.radiusPill),
+          border: Border.all(
+            color: available ? tokens.primary : tokens.mediaForegroundSubtle,
+            width: available ? 1.5 : 1.0,
+          ),
+          boxShadow: tokens.surfaceShadow,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(_icon, size: 18, color: available ? tokens.primary : fg),
+            SizedBox(width: tokens.spaceXs),
+            Flexible(
+              child: DesignText(
+                overlay.actionLabel,
+                style: DesignTextStyle.label,
+                color: fg,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                linkify: false,
+              ),
+            ),
+            if (available) ...[
+              SizedBox(width: tokens.spaceXs),
+              Icon(Icons.chevron_right_rounded, size: 18, color: fg),
+            ],
+          ],
         ),
       ),
     );

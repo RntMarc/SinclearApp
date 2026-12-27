@@ -910,4 +910,51 @@ void main() {
       expect(await service.fetchById('n1', token: 'test-token'), isNull);
     });
   });
+
+  group('story_mention unread registry', () {
+    test(
+      'tracks unreadMentionStoryIds, unreadMentionAuthorIds and clears on markRead',
+      () async {
+        mockApi.responses.add({
+          'notifications': [
+            {
+              'id': 'm1',
+              'type': 'story_mention',
+              'data': [
+                {
+                  'relation': 'story_author',
+                  'object': 'User',
+                  'identifier': 'author-1',
+                },
+                {
+                  'relation': 'story',
+                  'object': 'Story',
+                  'identifier': 'story-99',
+                },
+                {
+                  'relation': 'mentioned_user',
+                  'object': 'User',
+                  'identifier': 'me',
+                },
+              ],
+              'createdAt': '2026-08-10 15:00:00',
+            },
+          ],
+        });
+
+        await service.refreshUnread(token: 'test-token');
+
+        expect(service.hasUnreadStoryMention, isTrue);
+        expect(service.unreadMentionStoryIds, {'story-99'});
+        expect(service.unreadMentionAuthorIds, {'author-1'});
+        expect(service.unreadIdsForStory('story-99'), ['m1']);
+
+        await service.markRead(['m1'], token: 'test-token');
+
+        expect(service.hasUnreadStoryMention, isFalse);
+        expect(service.unreadMentionStoryIds, isEmpty);
+        expect(service.unreadMentionAuthorIds, isEmpty);
+      },
+    );
+  });
 }

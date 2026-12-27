@@ -773,12 +773,36 @@ Media-Overlay-Tokens (`mediaBackdrop`, `mediaScrim`, `mediaForeground`,
   Erstellung, mit aktiver Story öffnet Tap eigene Stories und das `+`-Badge
   fügt direkt nach), danach Kontakte mit ungelesenen Stories (`tokens.primary`
   + `tokens.glowShadow`), ganz rechts komplett gesehene Kontakte
-  (`tokens.border`).
+  (`tokens.border`). Kontakte, in deren Story eine ungelesene `@Mention`
+  (`story_mention`) für den aktuellen Nutzer vorliegt, tragen zusätzlich einen
+  `DesignPulseDot` (analog markiert `Start` in Sidebar und Bottom-Navigation).
 - **`StoryComposerScreen`** (`screens/story_composer_screen.dart`) –
-  Vollbild-Composer nach Bildwahl (`startStoryCreation`) mit unüberlagerter
-  Bildvorschau (`Column`: Kopfzeile, `Expanded`-Bildbühne mit `BoxFit.contain`,
-  Fußbereich), optionalem Zuschnitt (`image_cropper`), Lokal-Speichern,
-  Reise-Erinnerungs-`DesignChip`s und Bildunterschrift (`DesignTextField`).
+  minimalistischer Vollbild-Composer nach Bildwahl (`startStoryCreation`) mit
+  unüberlagerter Bildvorschau (`Column`: Kopfzeile mit `Bearbeiten`-Button und
+  Lokal-Speichern, `Expanded`-Bildbühne mit `BoxFit.contain`, Fußbereich mit
+  Reise-Erinnerungs-`DesignChip`s, optionaler Bildunterschrift `DesignTextField`
+  und direktem `Veröffentlichen`). Hält das nicht-destruktive
+  `StoryEditDocument` für erneutes Bearbeiten im Speicher; sobald Bearbeitungen
+  existieren, bietet „Auf Gerät speichern“ per `showDesignSheet` die Auswahl
+  **Beide Bilder speichern** (Original + Bearbeitet), **Nur bearbeitetes Bild**
+  oder **Nur Originalbild**.
+- **`StoryEditorScreen`** (`screens/story_editor_screen.dart`) +
+  **`StoryTextEditorOverlay`** (`widgets/story_text_editor_sheet.dart`) +
+  **`StoryStickerSheet`** (`widgets/story_sticker_sheet.dart`) – optionaler
+  Vollbild-Editor im Media-Overlay-Design mit Undo/Redo, Mülleimer-Dropzone,
+  Mitten-Hilfslinien und kompakter Desktop-/Web-Steuerleiste bei selektierter
+  Ebene. Bietet frei platzierbare Textboxen (4 Stile inkl. Snapchat-Balken,
+  Ausrichtung, Schnellfarben + `DesignColorPicker`), 4-Tab-Sticker-Menü
+  (`DesignTabBar`: lokale Chat-Sticker, Emojis, eingefrorene Spezial-Snapshots
+  für Uhrzeit/Standort/Wetter sowie interaktive `@Mentions` und App-Links auf
+  öffentliche Foren-Beiträge, Entdecken-Orte und veröffentlichte Rezepte),
+  Freihand-Zeichnen & Unkenntlichmachung (Stift, Marker, Mosaik-Pixel, Blur),
+  9 Farbfilter-Presets mit Intensitäts-`DesignSlider` sowie 90°-Drehen und
+  Zuschnitt (`image_cropper`, mit Positions-Hinweis bei bestehenden Ebenen).
+  Alle Ebenen werden über den gemeinsamen `StoryCanvasPainter` /
+  `StoryCanvasExporter` (`services/story_canvas_exporter.dart`) hochauflösend
+  ins Bild gerendert; interaktive Elemente werden zusätzlich als normalisierte
+  `StoryOverlayInput`-Hitboxen an `POST /stories` übergeben.
 - **`StoryViewerScreen`** (`screens/story_viewer_screen.dart`) – zweistufiger
   Vollbild-Viewer (Personen-`PageView` + chronologische Story-Liste `alt -> neu`
   je Person) mit `StoryPinchZoom` (`widgets/story_pinch_zoom.dart`). Rein
@@ -786,16 +810,20 @@ Media-Overlay-Tokens (`mediaBackdrop`, `mediaScrim`, `mediaForeground`,
   Pfeiltasten/Escape). Jede Person startet bei ihrer ältesten ungelesenen Story
   (erst wenn alle gesehen sind, wieder bei Index `0`). Nach der letzten Story
   einer Person springt der Viewer automatisch zur nächsten ungelesenen Person
-  und schließt, sobald keine ungelesene Person mehr folgt. Reaktionen erscheinen
-  als dezente, horizontal scrollbare Avatar-Leiste mit angeheftetem Emoji;
-  eigene Stories und Admins zeigen einen kompakten Augen-Indikator mit
-  Ansichtenzahl, der beim Antippen das kombinierte **`StoryInsightsSheet`**
-  (`widgets/story_insights_sheet.dart`) öffnet. Fremde aktive Stories bieten
-  unten ein Inline-Antwortfeld (`replyToStoryId` direkt im Hintergrund) plus
-  Emoji-Auswahl. Admin-exklusive Aktionen bei fremden Stories tragen die Krone
-  (`👑 Story löschen`, `👑 Zuschauer & Reaktionen`, `👑 Aus Reise-Erinnerungen
-  entfernen`); das Melde-Flag (`Icons.flag_rounded`) ist auf jeder Story
-  sichtbar.
+  und schließt, sobald keine ungelesene Person mehr folgt. Interaktive
+  `StoryOverlay`-Hitboxen liegen unter Berücksichtigung des `BoxFit.contain`-
+  Bildrechtecks vor den Blatt-Zonen: der erste Tap öffnet eine schwebende
+  Bestätigungs-Pill (`@Name · Profil öffnen`, `Beitrag öffnen`, `Ort ansehen`,
+  `Rezept ansehen` bzw. `Inhalt nicht mehr verfügbar`), der zweite Tap navigiert
+  zum Ziel. Reaktionen erscheinen als dezente, horizontal scrollbare
+  Avatar-Leiste mit angeheftetem Emoji; eigene Stories und Admins zeigen einen
+  kompakten Augen-Indikator mit Ansichtenzahl, der beim Antippen das kombinierte
+  **`StoryInsightsSheet`** (`widgets/story_insights_sheet.dart`) öffnet. Fremde
+  aktive Stories bieten unten ein Inline-Antwortfeld (`replyToStoryId` direkt im
+  Hintergrund) plus Emoji-Auswahl. Admin-exklusive Aktionen bei fremden Stories
+  tragen die Krone (`👑 Story löschen`, `👑 Zuschauer & Reaktionen`,
+  `👑 Aus Reise-Erinnerungen entfernen`); das Melde-Flag (`Icons.flag_rounded`)
+  ist auf jeder Story sichtbar.
 - **`StoryDeepLinkScreen`** (`screens/story_deep_link_screen.dart`) – löst
   `/stories/:id` zunächst aus dem aktiven Feed und fällt für abgelaufene
   Moderations- oder Erinnerungs-Stories auf `GET /stories/{id}` zurück.

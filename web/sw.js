@@ -24,6 +24,10 @@ const CONTENT_BY_TYPE = {
     title: 'Neue Story',
     body: 'Jemand hat eine neue Story veröffentlicht.',
   },
+  story_mention: {
+    title: 'Du wurdest in einer Story erwähnt',
+    body: 'Jemand hat dich in einer Story erwähnt.',
+  },
   announcement: {
     title: 'Neue Ankündigung',
     body: 'Es gibt eine neue Ankündigung der Administration.',
@@ -237,7 +241,7 @@ function resolveRoute(type, data) {
     const postId = relationId(data, 'parent_post');
     if (forumId && postId) return `/forum/${forumId}/beitrag/${postId}`;
   }
-  if (type === 'story_post') {
+  if (type === 'story_post' || type === 'story_mention') {
     const storyId = relationId(data, 'story');
     if (storyId) return `/stories/${storyId}`;
   }

@@ -57,6 +57,147 @@ class StoryReactionsResponse {
   }
 }
 
+/// Typ eines interaktiven Story-Overlays (`StoryOverlay`).
+enum StoryOverlayType {
+  mention('mention'),
+  forumPost('forum_post'),
+  explorePlace('explore_place'),
+  recipe('recipe');
+
+  const StoryOverlayType(this.apiValue);
+
+  final String apiValue;
+
+  static StoryOverlayType? fromApi(String? raw) {
+    return switch (raw) {
+      'mention' => StoryOverlayType.mention,
+      'forum_post' => StoryOverlayType.forumPost,
+      'explore_place' => StoryOverlayType.explorePlace,
+      'recipe' => StoryOverlayType.recipe,
+      _ => null,
+    };
+  }
+}
+
+/// Eingabe-DTO eines interaktiven Overlays für `POST /stories`.
+///
+/// Alle Koordinaten sind normalisiert relativ zum finalen Bild (`0..1`),
+/// [rotation] ist im Bogenmaß (Radiant).
+class StoryOverlayInput {
+  final StoryOverlayType type;
+  final String targetId;
+  final double x;
+  final double y;
+  final double width;
+  final double height;
+  final double rotation;
+
+  const StoryOverlayInput({
+    required this.type,
+    required this.targetId,
+    required this.x,
+    required this.y,
+    required this.width,
+    required this.height,
+    this.rotation = 0.0,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'type': type.apiValue,
+    'targetId': targetId,
+    'x': x,
+    'y': y,
+    'width': width,
+    'height': height,
+    'rotation': rotation,
+  };
+}
+
+/// Serverseitig gespeichertes und aufgelöstes interaktives Story-Overlay
+/// aus `GET /stories` bzw. `GET /stories/{id}`.
+class StoryOverlay {
+  final String id;
+  final StoryOverlayType type;
+  final String targetId;
+  final String? parentId;
+  final String label;
+  final double x;
+  final double y;
+  final double width;
+  final double height;
+  final double rotation;
+  final bool available;
+
+  const StoryOverlay({
+    required this.id,
+    required this.type,
+    required this.targetId,
+    this.parentId,
+    required this.label,
+    required this.x,
+    required this.y,
+    required this.width,
+    required this.height,
+    this.rotation = 0.0,
+    this.available = true,
+  });
+
+  /// Ziel-Route in `go_router`, oder `null`, wenn nicht auflösbar.
+  String? get route {
+    if (!available || targetId.isEmpty) return null;
+    return switch (type) {
+      StoryOverlayType.mention => '/kontakte/$targetId',
+      StoryOverlayType.forumPost =>
+        (parentId != null && parentId!.isNotEmpty)
+            ? '/forum/$parentId/beitrag/$targetId'
+            : null,
+      StoryOverlayType.explorePlace => '/entdecken/$targetId',
+      StoryOverlayType.recipe => '/rezepte/$targetId',
+    };
+  }
+
+  /// Kurzer Text für die Bestätigungs-Pill im Story-Viewer.
+  String get actionLabel {
+    if (!available) return 'Inhalt nicht mehr verfügbar';
+    final clean = label.trim();
+    return switch (type) {
+      StoryOverlayType.mention =>
+        clean.isEmpty
+            ? 'Profil öffnen'
+            : '${clean.startsWith('@') ? clean : '@$clean'} · Profil öffnen',
+      StoryOverlayType.forumPost => 'Beitrag öffnen',
+      StoryOverlayType.explorePlace => 'Ort ansehen',
+      StoryOverlayType.recipe => 'Rezept ansehen',
+    };
+  }
+
+  static StoryOverlay? tryFromJson(Map<String, dynamic> json) {
+    final parsedType = StoryOverlayType.fromApi(json['type'] as String?);
+    if (parsedType == null) return null;
+    return StoryOverlay(
+      id: json['id'] as String? ?? '',
+      type: parsedType,
+      targetId: json['targetId'] as String? ?? '',
+      parentId: json['parentId'] as String?,
+      label: json['label'] as String? ?? '',
+      x: (json['x'] as num?)?.toDouble() ?? 0.5,
+      y: (json['y'] as num?)?.toDouble() ?? 0.5,
+      width: (json['width'] as num?)?.toDouble() ?? 0.2,
+      height: (json['height'] as num?)?.toDouble() ?? 0.08,
+      rotation: (json['rotation'] as num?)?.toDouble() ?? 0.0,
+      available: json['available'] as bool? ?? true,
+    );
+  }
+}
+
+List<StoryOverlay> _parseOverlays(Object? raw) {
+  if (raw is! List) return const [];
+  return [
+    for (final entry in raw)
+      if (entry is Map<String, dynamic>) ?StoryOverlay.tryFromJson(entry),
+  ];
+}
+
 /// Eine einzelne Story eines Nutzers.
 ///
 /// `image` ist Base64 (ggf. mit `data:`-Präfix) oder eine Low-Data-Vorschau-URL
@@ -66,6 +207,7 @@ class Story {
   final String? tripId;
   final String image;
   final String? caption;
+  final List<StoryOverlay> overlays;
   final String createdAt;
   final String expiresAt;
   final bool viewed;
@@ -75,6 +217,7 @@ class Story {
     this.tripId,
     required this.image,
     this.caption,
+    this.overlays = const [],
     required this.createdAt,
     required this.expiresAt,
     this.viewed = false,
@@ -87,6 +230,7 @@ class Story {
       tripId: clearTripId ? null : (tripId ?? this.tripId),
       image: image,
       caption: caption,
+      overlays: overlays,
       createdAt: createdAt,
       expiresAt: expiresAt,
       viewed: viewed ?? this.viewed,
@@ -109,6 +253,7 @@ class Story {
       tripId: json['tripId'] as String?,
       image: json['image'] as String,
       caption: json['caption'] as String?,
+      overlays: _parseOverlays(json['overlays']),
       createdAt: json['createdAt'] as String,
       expiresAt: json['expiresAt'] as String,
       viewed: json['viewed'] as bool? ?? false,
@@ -155,6 +300,7 @@ class StoryFeedGroup {
           tripId: detail.tripId,
           image: detail.image,
           caption: detail.caption,
+          overlays: detail.overlays,
           createdAt: detail.createdAt,
           expiresAt: detail.expiresAt,
           viewed: detail.viewed,
@@ -214,13 +360,22 @@ class StoryCreateRequest {
   final String image;
   final String? caption;
   final String? tripId;
+  final List<StoryOverlayInput> overlays;
 
-  const StoryCreateRequest({required this.image, this.caption, this.tripId});
+  const StoryCreateRequest({
+    required this.image,
+    this.caption,
+    this.tripId,
+    this.overlays = const [],
+  });
 
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{'image': image};
     if (caption != null) map['caption'] = caption;
     if (tripId != null && tripId!.isNotEmpty) map['tripId'] = tripId;
+    if (overlays.isNotEmpty) {
+      map['overlays'] = [for (final o in overlays) o.toJson()];
+    }
     return map;
   }
 }
@@ -235,6 +390,7 @@ class StoryDetail {
   final String? tripName;
   final String image;
   final String? caption;
+  final List<StoryOverlay> overlays;
   final String createdAt;
   final String expiresAt;
   final bool viewed;
@@ -247,6 +403,7 @@ class StoryDetail {
     this.tripName,
     required this.image,
     this.caption,
+    this.overlays = const [],
     required this.createdAt,
     required this.expiresAt,
     this.viewed = false,
@@ -265,6 +422,7 @@ class StoryDetail {
       tripName: json['tripName'] as String?,
       image: json['image'] as String,
       caption: json['caption'] as String?,
+      overlays: _parseOverlays(json['overlays']),
       createdAt: json['createdAt'] as String,
       expiresAt: json['expiresAt'] as String,
       viewed: json['viewed'] as bool? ?? false,
