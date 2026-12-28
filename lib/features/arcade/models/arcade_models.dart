@@ -34,6 +34,18 @@ enum ScoreDirection {
       value == 'asc' ? ScoreDirection.asc : ScoreDirection.desc;
 }
 
+/// Der Wertungsmodus eines Arcade-Spiels.
+enum ScoringMode {
+  /// Klassische Bestenliste über alle Versuche.
+  allTime,
+
+  /// Tägliche Challenge: ein Versuch je UTC-Tag.
+  daily;
+
+  static ScoringMode fromJson(Object? value) =>
+      value == 'daily' ? ScoringMode.daily : ScoringMode.allTime;
+}
+
 /// Ein aktives, selbst gehostetes Arcade-Browser-Spiel aus dem Katalog
 /// (`GET /arcade/games`).
 class ArcadeGame {
@@ -44,6 +56,7 @@ class ArcadeGame {
     this.description,
     this.thumbnailUrl,
     required this.scoreDirection,
+    required this.scoringMode,
     required this.playUrl,
   });
 
@@ -53,9 +66,12 @@ class ArcadeGame {
   final String? description;
   final String? thumbnailUrl;
   final ScoreDirection scoreDirection;
+  final ScoringMode scoringMode;
 
   /// Basis-Play-URL ohne Session-Token.
   final String playUrl;
+
+  bool get isDaily => scoringMode == ScoringMode.daily;
 
   factory ArcadeGame.fromJson(Map<String, dynamic> json) {
     return ArcadeGame(
@@ -65,6 +81,7 @@ class ArcadeGame {
       description: json['description'] as String?,
       thumbnailUrl: json['thumbnailUrl'] as String?,
       scoreDirection: ScoreDirection.fromJson(json['scoreDirection']),
+      scoringMode: ScoringMode.fromJson(json['scoringMode']),
       playUrl: json['playUrl'] as String? ?? '',
     );
   }
@@ -140,12 +157,14 @@ class ArcadeLeaderboard {
     required this.entries,
     required this.meta,
     required this.scoreDirection,
+    this.challengeDate,
     this.me,
   });
 
   final List<ArcadeLeaderboardEntry> entries;
   final ArcadePaginationMeta meta;
   final ScoreDirection scoreDirection;
+  final String? challengeDate;
   final ArcadeLeaderboardEntry? me;
 
   factory ArcadeLeaderboard.fromJson(Map<String, dynamic> json) {
@@ -165,6 +184,7 @@ class ArcadeLeaderboard {
           : const <ArcadeLeaderboardEntry>[],
       meta: ArcadePaginationMeta.fromJson(metaMap),
       scoreDirection: ScoreDirection.fromJson(metaMap['scoreDirection']),
+      challengeDate: metaMap['challengeDate'] as String?,
       me: rawMe is Map<String, dynamic>
           ? ArcadeLeaderboardEntry.fromJson(rawMe)
           : null,
@@ -179,6 +199,7 @@ class ArcadeScore {
     required this.userId,
     required this.gameId,
     required this.score,
+    this.challengeDate,
     this.meta,
     this.createdAt,
   });
@@ -187,6 +208,7 @@ class ArcadeScore {
   final String userId;
   final String gameId;
   final int score;
+  final String? challengeDate;
   final Map<String, dynamic>? meta;
   final String? createdAt;
 
@@ -196,6 +218,7 @@ class ArcadeScore {
       userId: json['userId'] as String? ?? '',
       gameId: json['gameId'] as String? ?? '',
       score: (json['score'] as num?)?.toInt() ?? 0,
+      challengeDate: json['challengeDate'] as String?,
       meta: _parseMeta(json['meta']),
       createdAt: json['createdAt'] as String?,
     );
@@ -267,6 +290,136 @@ class ArcadeSession {
       token: json['token'] as String? ?? '',
       playUrl: json['playUrl'] as String? ?? '',
       expiresAt: json['expiresAt'] as String?,
+    );
+  }
+}
+
+/// Ein gelöster Free-Play-Level samt Bestwerten.
+class ArcadeLevelProgress {
+  const ArcadeLevelProgress({
+    required this.boardSize,
+    required this.levelNumber,
+    required this.bestTimeMs,
+    this.bestMoves,
+    this.hintsUsed = 0,
+    this.updatedAt,
+  });
+
+  final int boardSize;
+  final int levelNumber;
+  final int bestTimeMs;
+  final int? bestMoves;
+  final int hintsUsed;
+  final String? updatedAt;
+
+  factory ArcadeLevelProgress.fromJson(Map<String, dynamic> json) {
+    return ArcadeLevelProgress(
+      boardSize: (json['boardSize'] as num?)?.toInt() ?? 0,
+      levelNumber: (json['levelNumber'] as num?)?.toInt() ?? 0,
+      bestTimeMs: (json['bestTimeMs'] as num?)?.toInt() ?? 0,
+      bestMoves: (json['bestMoves'] as num?)?.toInt(),
+      hintsUsed: (json['hintsUsed'] as num?)?.toInt() ?? 0,
+      updatedAt: json['updatedAt'] as String?,
+    );
+  }
+}
+
+/// Free-Play-Fortschritt des anfragenden Nutzers.
+class ArcadeProgress {
+  const ArcadeProgress({required this.solvedLevels, required this.levels});
+
+  final int solvedLevels;
+  final List<ArcadeLevelProgress> levels;
+
+  factory ArcadeProgress.fromJson(Map<String, dynamic> json) {
+    final raw = json['data'];
+    final data = raw is Map<String, dynamic> ? raw : const <String, dynamic>{};
+    final rawLevels = data['levels'];
+    return ArcadeProgress(
+      solvedLevels: (data['solvedLevels'] as num?)?.toInt() ?? 0,
+      levels: rawLevels is List
+          ? rawLevels
+                .whereType<Map<String, dynamic>>()
+                .map(ArcadeLevelProgress.fromJson)
+                .toList()
+          : const <ArcadeLevelProgress>[],
+    );
+  }
+}
+
+/// Tagesstatus eines Daily-Kalendertags.
+enum ArcadeDailyStatus {
+  completed,
+  inProgress,
+  failed,
+  missed,
+  available,
+  locked;
+
+  static ArcadeDailyStatus fromJson(Object? value) {
+    return switch (value) {
+      'completed' => ArcadeDailyStatus.completed,
+      'in_progress' => ArcadeDailyStatus.inProgress,
+      'failed' => ArcadeDailyStatus.failed,
+      'missed' => ArcadeDailyStatus.missed,
+      'available' => ArcadeDailyStatus.available,
+      _ => ArcadeDailyStatus.locked,
+    };
+  }
+}
+
+/// Ein einzelner Tag der Daily-Übersicht.
+class ArcadeDailyDay {
+  const ArcadeDailyDay({
+    required this.date,
+    required this.status,
+    this.durationMs,
+  });
+
+  final String date;
+  final ArcadeDailyStatus status;
+  final int? durationMs;
+
+  factory ArcadeDailyDay.fromJson(Map<String, dynamic> json) {
+    return ArcadeDailyDay(
+      date: json['date'] as String? ?? '',
+      status: ArcadeDailyStatus.fromJson(json['status']),
+      durationMs: (json['durationMs'] as num?)?.toInt(),
+    );
+  }
+}
+
+/// Daily-Übersicht mit Streak und Tagesstatus.
+class ArcadeDailyOverview {
+  const ArcadeDailyOverview({
+    required this.today,
+    required this.startDate,
+    required this.currentStreak,
+    required this.longestStreak,
+    required this.days,
+  });
+
+  final String today;
+  final String startDate;
+  final int currentStreak;
+  final int longestStreak;
+  final List<ArcadeDailyDay> days;
+
+  factory ArcadeDailyOverview.fromJson(Map<String, dynamic> json) {
+    final raw = json['data'];
+    final data = raw is Map<String, dynamic> ? raw : const <String, dynamic>{};
+    final rawDays = data['days'];
+    return ArcadeDailyOverview(
+      today: data['today'] as String? ?? '',
+      startDate: data['startDate'] as String? ?? '',
+      currentStreak: (data['currentStreak'] as num?)?.toInt() ?? 0,
+      longestStreak: (data['longestStreak'] as num?)?.toInt() ?? 0,
+      days: rawDays is List
+          ? rawDays
+                .whereType<Map<String, dynamic>>()
+                .map(ArcadeDailyDay.fromJson)
+                .toList()
+          : const <ArcadeDailyDay>[],
     );
   }
 }

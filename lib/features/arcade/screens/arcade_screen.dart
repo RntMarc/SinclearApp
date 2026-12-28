@@ -12,6 +12,7 @@ import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
+import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
@@ -82,6 +83,9 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   List<ArcadeGame> _games = const <ArcadeGame>[];
   Map<String, ArcadeLeaderboard> _previews =
       const <String, ArcadeLeaderboard>{};
+  Map<String, ArcadeProgress> _progress = const <String, ArcadeProgress>{};
+  Map<String, ArcadeDailyOverview> _daily =
+      const <String, ArcadeDailyOverview>{};
   final Set<String> _starting = <String>{};
   bool _loading = true;
   String? _error;
@@ -110,6 +114,7 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
         _loading = false;
       });
       await _loadPreviews(games);
+      await _loadExtras(games);
     } catch (e, st) {
       developer.log(
         'Failed to load arcade games',
@@ -160,6 +165,65 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
           if (entry != null) entry.key: entry.value,
       };
     });
+  }
+
+  Future<void> _loadExtras(List<ArcadeGame> games) async {
+    final dailyGames = games.where((g) => g.isDaily).toList();
+    if (dailyGames.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _progress = const <String, ArcadeProgress>{};
+          _daily = const <String, ArcadeDailyOverview>{};
+        });
+      }
+      return;
+    }
+
+    final arcade = AppScope.of(context).arcade;
+    final today = _todayDateString();
+
+    final results = await Future.wait<MapEntry<String, Object>?>(
+      dailyGames.map((game) async {
+        try {
+          final progress = await arcade.getProgress(game.slug);
+          final daily = await arcade.getDailyOverview(
+            game.slug,
+            from: today,
+            to: today,
+          );
+          return MapEntry<String, Object>(game.slug, <Object>[progress, daily]);
+        } catch (e, st) {
+          developer.log(
+            'Failed to load arcade extras for ${game.slug}',
+            error: e,
+            stackTrace: st,
+            name: 'arcade',
+          );
+          return null;
+        }
+      }),
+    );
+
+    if (!mounted) return;
+    setState(() {
+      final progress = <String, ArcadeProgress>{};
+      final daily = <String, ArcadeDailyOverview>{};
+      for (final entry in results) {
+        if (entry == null) continue;
+        final pair = entry.value as List<Object>;
+        progress[entry.key] = pair[0] as ArcadeProgress;
+        daily[entry.key] = pair[1] as ArcadeDailyOverview;
+      }
+      _progress = progress;
+      _daily = daily;
+    });
+  }
+
+  static String _todayDateString() {
+    final now = DateTime.now().toUtc();
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    return '${now.year}-$m-$d';
   }
 
   Future<void> _play(ArcadeGame game) async {
@@ -245,6 +309,8 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
                 _GameCard(
                   game: game,
                   preview: _previews[game.slug],
+                  progress: _progress[game.slug],
+                  daily: _daily[game.slug],
                   starting: _starting.contains(game.slug),
                   onPlay: () => _play(game),
                   onOpenScoreboard: () => _openScoreboard(game),
@@ -260,6 +326,8 @@ class _GameCard extends StatelessWidget {
   const _GameCard({
     required this.game,
     required this.preview,
+    required this.progress,
+    required this.daily,
     required this.starting,
     required this.onPlay,
     required this.onOpenScoreboard,
@@ -267,6 +335,8 @@ class _GameCard extends StatelessWidget {
 
   final ArcadeGame game;
   final ArcadeLeaderboard? preview;
+  final ArcadeProgress? progress;
+  final ArcadeDailyOverview? daily;
   final bool starting;
   final VoidCallback onPlay;
   final VoidCallback onOpenScoreboard;
@@ -308,6 +378,18 @@ class _GameCard extends StatelessWidget {
             style: DesignTextStyle.label,
             color: tokens.textLow,
           ),
+          if (game.isDaily) ...<Widget>[
+            SizedBox(height: tokens.spaceXs),
+            _DailyStatusLine(daily: daily, progress: progress),
+          ] else if (progress != null &&
+              progress!.solvedLevels > 0) ...<Widget>[
+            SizedBox(height: tokens.spaceXs),
+            DesignText(
+              '${progress!.solvedLevels} Level gelöst',
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
+            ),
+          ],
           if (topEntries.isNotEmpty) ...<Widget>[
             SizedBox(height: tokens.spaceMd),
             const DesignDivider(),
@@ -401,6 +483,54 @@ class _PreviewRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DailyStatusLine extends StatelessWidget {
+  const _DailyStatusLine({required this.daily, required this.progress});
+
+  final ArcadeDailyOverview? daily;
+  final ArcadeProgress? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final overview = daily;
+    if (overview == null || overview.days.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final today = overview.days.first.status;
+    final (label, color) = switch (today) {
+      ArcadeDailyStatus.completed => ('Heute geschafft', tokens.success),
+      ArcadeDailyStatus.inProgress => ('Heute läuft', tokens.warning),
+      ArcadeDailyStatus.failed => ('Heute verbraucht', tokens.danger),
+      _ => ('Heute offen', tokens.primary),
+    };
+
+    final trailing = <String>[
+      if (overview.currentStreak > 0) 'Serie ${overview.currentStreak}',
+      if (progress != null && progress!.solvedLevels > 0)
+        '${progress!.solvedLevels} Level',
+    ];
+
+    return Row(
+      children: <Widget>[
+        DesignBadge(label: label, color: color),
+        if (trailing.isNotEmpty) ...<Widget>[
+          SizedBox(width: tokens.spaceSm),
+          Expanded(
+            child: DesignText(
+              trailing.join(' · '),
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

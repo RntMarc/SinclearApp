@@ -41,20 +41,23 @@ class _FakeAuth extends AuthService {
   Future<String> getAccessToken() async => 'test-token';
 }
 
-Map<String, dynamic> _gameJson({String scoreDirection = 'desc'}) =>
-    <String, dynamic>{
-      'id': 'g1',
-      'slug': 'rocket-boost',
-      'title': 'Rocket Boost',
-      'description': 'Flieg die Rakete durch die Korridore.',
-      'thumbnailUrl': null,
-      'scoreDirection': scoreDirection,
-      'isActive': true,
-      'sortOrder': 1,
-      'playUrl': 'https://example.com/arcade/rocket-boost/index.html',
-      'createdAt': '2026-11-01T16:00:00Z',
-      'updatedAt': '2026-11-01T16:00:00Z',
-    };
+Map<String, dynamic> _gameJson({
+  String scoreDirection = 'desc',
+  String scoringMode = 'all_time',
+}) => <String, dynamic>{
+  'id': 'g1',
+  'slug': 'rocket-boost',
+  'title': 'Rocket Boost',
+  'description': 'Flieg die Rakete durch die Korridore.',
+  'thumbnailUrl': null,
+  'scoreDirection': scoreDirection,
+  'scoringMode': scoringMode,
+  'isActive': true,
+  'sortOrder': 1,
+  'playUrl': 'https://example.com/arcade/rocket-boost/index.html',
+  'createdAt': '2026-11-01T16:00:00Z',
+  'updatedAt': '2026-11-01T16:00:00Z',
+};
 
 void main() {
   late _MockApiClient api;
@@ -82,6 +85,15 @@ void main() {
     };
     final games = await service.listGames();
     expect(games.single.scoreDirection, ScoreDirection.asc);
+  });
+
+  test('listGames parst den Daily-Wertungsmodus', () async {
+    api.response = <String, dynamic>{
+      'data': <dynamic>[_gameJson(scoringMode: 'daily')],
+    };
+    final games = await service.listGames();
+    expect(games.single.scoringMode, ScoringMode.daily);
+    expect(games.single.isDaily, isTrue);
   });
 
   test('startSession stellt ein Token aus', () async {
@@ -207,6 +219,88 @@ void main() {
     expect(history.meta.hasMore, isFalse);
     expect(history.scores, hasLength(2));
     expect(history.scores.first.score, 42);
+  });
+
+  test('getLeaderboard leitet das Datum an die Daily-Wertung weiter', () async {
+    api.response = <String, dynamic>{
+      'data': <dynamic>[],
+      'meta': <String, dynamic>{
+        'page': 1,
+        'limit': 20,
+        'total': 0,
+        'totalPages': 0,
+        'scoreDirection': 'asc',
+        'challengeDate': '2026-12-28',
+      },
+      'me': null,
+    };
+    final board = await service.getLeaderboard(
+      'pathfinder',
+      date: '2026-12-28',
+    );
+    expect(api.queries.single, <String, String>{
+      'page': '1',
+      'limit': '20',
+      'date': '2026-12-28',
+    });
+    expect(board.challengeDate, '2026-12-28');
+    expect(board.scoreDirection, ScoreDirection.asc);
+  });
+
+  test('getProgress parst gelöste Level', () async {
+    api.response = <String, dynamic>{
+      'data': <String, dynamic>{
+        'solvedLevels': 3,
+        'levels': <dynamic>[
+          <String, dynamic>{
+            'boardSize': 5,
+            'levelNumber': 1,
+            'bestTimeMs': 12345,
+            'bestMoves': 4,
+            'hintsUsed': 0,
+            'updatedAt': '2026-12-28T10:00:00Z',
+          },
+        ],
+      },
+    };
+    final progress = await service.getProgress('pathfinder');
+    expect(api.paths.single, 'GET /arcade/games/pathfinder/progress');
+    expect(progress.solvedLevels, 3);
+    expect(progress.levels.single.bestTimeMs, 12345);
+  });
+
+  test('getDailyOverview parst Streak und Tagesstatus', () async {
+    api.response = <String, dynamic>{
+      'data': <String, dynamic>{
+        'today': '2026-12-28',
+        'startDate': '2026-12-01',
+        'currentStreak': 3,
+        'longestStreak': 9,
+        'days': <dynamic>[
+          <String, dynamic>{
+            'date': '2026-12-28',
+            'status': 'completed',
+            'durationMs': 125000,
+          },
+          <String, dynamic>{'date': '2026-12-27', 'status': 'missed'},
+        ],
+      },
+    };
+    final overview = await service.getDailyOverview(
+      'pathfinder',
+      from: '2026-12-01',
+      to: '2026-12-28',
+    );
+    expect(api.paths.single, 'GET /arcade/games/pathfinder/daily');
+    expect(api.queries.single, <String, String>{
+      'from': '2026-12-01',
+      'to': '2026-12-28',
+    });
+    expect(overview.currentStreak, 3);
+    expect(overview.longestStreak, 9);
+    expect(overview.days, hasLength(2));
+    expect(overview.days.first.status, ArcadeDailyStatus.completed);
+    expect(overview.days.last.status, ArcadeDailyStatus.missed);
   });
 
   test('formatArcadeScore und formatArcadeDurationMs', () {

@@ -45,13 +45,41 @@ class ArcadeService {
     String slug, {
     int page = 1,
     int limit = 20,
+    String? date,
   }) async {
     final data = await _api.get(
       '/arcade/games/$slug/leaderboard',
-      queryParams: <String, String>{'page': '$page', 'limit': '$limit'},
+      queryParams: <String, String>{
+        'page': '$page',
+        'limit': '$limit',
+        'date': ?date,
+      },
       token: await _token(),
     );
     return ArcadeLeaderboard.fromJson(data);
+  }
+
+  /// Free-Play-Fortschritt des anfragenden Nutzers.
+  Future<ArcadeProgress> getProgress(String slug) async {
+    final data = await _api.get(
+      '/arcade/games/$slug/progress',
+      token: await _token(),
+    );
+    return ArcadeProgress.fromJson(data);
+  }
+
+  /// Daily-Übersicht (Tagesstatus + Streak) für einen Datumsbereich.
+  Future<ArcadeDailyOverview> getDailyOverview(
+    String slug, {
+    String? from,
+    String? to,
+  }) async {
+    final data = await _api.get(
+      '/arcade/games/$slug/daily',
+      queryParams: <String, String>{'from': ?from, 'to': ?to},
+      token: await _token(),
+    );
+    return ArcadeDailyOverview.fromJson(data);
   }
 
   /// Paginierte Score-Historie eines Spielers für ein Spiel.
