@@ -6,9 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/image/image_compressor.dart';
-import '../../../core/image/image_provider_helper.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../../design/widgets/primitives/design_switch.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
@@ -37,6 +37,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _hasLoaded = false;
   String? _birthday;
 
+  String? _userId;
   String? _existingImage;
   Uint8List? _imageBytes;
   bool _removeImage = false;
@@ -78,6 +79,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         );
       }
       setState(() {
+        _userId = user.id;
         _displayNameController.text = user.displayName;
         _birthday = normalized;
         _existingImage = user.image;
@@ -290,10 +292,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     });
   }
 
-  ImageProvider? _resolvePreview() {
-    if (_imageBytes != null) return MemoryImage(_imageBytes!);
+  String? _resolvePreviewSource() {
+    if (_imageBytes != null) {
+      return 'data:image/jpeg;base64,${base64Encode(_imageBytes!)}';
+    }
     if (!_removeImage && _existingImage != null) {
-      return resolveImageProvider(_existingImage);
+      return _existingImage;
     }
     return null;
   }
@@ -308,7 +312,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
     }
 
-    final preview = _resolvePreview();
+    final previewSource = _resolvePreviewSource();
     final hasImage =
         _imageBytes != null || (_existingImage != null && !_removeImage);
 
@@ -331,18 +335,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   Center(
                     child: Stack(
                       children: [
-                        CircleAvatar(
-                          radius: 56,
-                          backgroundImage: preview,
-                          child: preview == null
-                              ? DesignText(
-                                  _displayNameController.text.isNotEmpty
-                                      ? _displayNameController.text[0]
-                                            .toUpperCase()
-                                      : '?',
-                                  style: DesignTextStyle.display,
-                                )
-                              : null,
+                        DesignAvatar(
+                          imageUrl: previewSource,
+                          name: _displayNameController.text,
+                          userId: _userId,
+                          size: 112,
                         ),
                         Positioned(
                           bottom: 0,

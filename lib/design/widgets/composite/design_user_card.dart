@@ -16,6 +16,7 @@ class DesignUserCard extends StatelessWidget {
   const DesignUserCard({
     this.imageUrl,
     required this.name,
+    this.userId,
     this.subtitle,
     this.isSelf = false,
     this.isCloseFriend = false,
@@ -28,6 +29,7 @@ class DesignUserCard extends StatelessWidget {
 
   final String? imageUrl;
   final String name;
+  final String? userId;
   final String? subtitle;
   final bool isSelf;
   final bool isCloseFriend;
@@ -47,7 +49,12 @@ class DesignUserCard extends StatelessWidget {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          DesignAvatar(imageUrl: imageUrl, name: name, size: avatarSize ?? 32),
+          DesignAvatar(
+            imageUrl: imageUrl,
+            name: name,
+            userId: userId,
+            size: avatarSize ?? 32,
+          ),
           SizedBox(width: tokens.spaceSm),
           Flexible(
             child: DesignText(
@@ -71,7 +78,12 @@ class DesignUserCard extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          DesignAvatar(imageUrl: imageUrl, name: name, size: avatarSize ?? 48),
+          DesignAvatar(
+            imageUrl: imageUrl,
+            name: name,
+            userId: userId,
+            size: avatarSize ?? 48,
+          ),
           SizedBox(width: tokens.spaceLg),
           Expanded(
             child: Column(

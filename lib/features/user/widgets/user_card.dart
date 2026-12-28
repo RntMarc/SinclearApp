@@ -24,6 +24,7 @@ class UserCard extends StatelessWidget {
     return DesignUserCard(
       imageUrl: user.image,
       name: user.displayName,
+      userId: user.id,
       isSelf: isSelf,
       isCloseFriend: isCloseFriend,
       onToggleCloseFriend: onToggleCloseFriend,

@@ -104,6 +104,14 @@ enum DashboardWidgetType {
     emptyText: 'Kein Deadlock-Account verknüpft.',
     countFixed: 1,
     emptyDefault: WidgetEmptyState.hide,
+  ),
+  onFire(
+    'On Fire',
+    Icons.local_fire_department_rounded,
+    'Deine aktuelle Flammen-Stufe und dein Tagesfortschritt.',
+    emptyText: 'On Fire ist derzeit nicht aktiv.',
+    countFixed: 1,
+    emptyDefault: WidgetEmptyState.hide,
   );
 
   const DashboardWidgetType(

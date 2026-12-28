@@ -14,6 +14,7 @@ import '../primitives/design_pulse_dot.dart';
 class DesignConversationTile extends StatelessWidget {
   final String name;
   final String? avatarUrl;
+  final String? userId;
   final String? lastMessage;
 
   /// Zeit der letzten Nachricht; `null` wenn noch keine Nachricht.
@@ -39,6 +40,7 @@ class DesignConversationTile extends StatelessWidget {
   const DesignConversationTile({
     required this.name,
     this.avatarUrl,
+    this.userId,
     this.lastMessage,
     this.lastMessageAt,
     this.unreadCount = 0,
@@ -69,7 +71,12 @@ class DesignConversationTile extends StatelessWidget {
           Stack(
             clipBehavior: Clip.none,
             children: [
-              DesignAvatar(imageUrl: avatarUrl, name: name, size: 48),
+              DesignAvatar(
+                imageUrl: avatarUrl,
+                name: name,
+                userId: userId,
+                size: 48,
+              ),
               if (isOnline)
                 Positioned(
                   right: 0,

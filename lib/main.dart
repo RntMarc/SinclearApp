@@ -30,6 +30,7 @@ import 'features/auth/services/auth_service.dart';
 import 'features/admin/services/admin_service.dart';
 import 'features/admin/services/admin_session_service.dart';
 import 'features/announcements/services/announcement_service.dart';
+import 'features/on_fire/services/on_fire_service.dart';
 import 'features/calendar/services/calendar_service.dart';
 import 'features/explore/services/explore_service.dart';
 import 'features/feedback/services/feedback_service.dart';
@@ -207,6 +208,14 @@ Future<void> _bootstrap() async {
   final adminSession = AdminSessionService(api: api, auth: auth);
   final admin = AdminService(api: api, auth: auth);
   final announcements = AnnouncementService(api: api, auth: auth);
+  final onFire = OnFireService(api: api, auth: auth);
+  auth.addListener(() {
+    if (!auth.isLoggedIn) {
+      onFire.clear();
+    } else {
+      unawaited(onFire.recordVisit());
+    }
+  });
 
   // Lädt volle Bildqualität für Vorschaubild-Hashes nach (lokal gecacht).
   final media = MediaService(api: api, auth: auth);
@@ -471,6 +480,7 @@ Future<void> _bootstrap() async {
       adminSession: adminSession,
       admin: admin,
       announcements: announcements,
+      onFire: onFire,
       explore: explore,
       travel: travel,
       planning: planning,

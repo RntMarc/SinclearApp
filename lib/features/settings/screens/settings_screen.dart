@@ -6,6 +6,7 @@ import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import '../../on_fire/widgets/on_fire_progress_card.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -69,6 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         unawaited(scope.admin.refreshWorkCountsSilently());
       }
       final user = await scope.user.getMe();
+      scope.onFire.setCurrentUserId(user.base.id);
       const definedVer = String.fromEnvironment('APP_VERSION');
       const definedBuild = String.fromEnvironment('APP_BUILD_NUMBER');
       final packageInfo = definedVer.isNotEmpty && definedBuild.isNotEmpty
@@ -155,6 +157,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       DesignAvatar(
                         imageUrl: user.base.image,
                         name: user.base.displayName,
+                        userId: user.base.id,
                         size: 64,
                       ),
                       const SizedBox(width: 16),
@@ -174,6 +177,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
 
                 const DesignDivider(),
+
+                OnFireProgressCard(
+                  avatarUrl: user.base.image,
+                  displayName: user.base.displayName,
+                ),
 
                 // Profile & account section
                 const _SectionLabel('Profil & Konto'),

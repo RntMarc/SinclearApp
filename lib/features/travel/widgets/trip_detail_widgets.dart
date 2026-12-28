@@ -237,6 +237,7 @@ class TripOverviewSection extends StatelessWidget {
                         DesignUserCard(
                           name: p.displayName,
                           imageUrl: p.image,
+                          userId: p.id,
                           compact: true,
                         ),
                       ],

@@ -15,6 +15,7 @@ import 'package:sinclear_beyond/features/auth/services/auth_service.dart';
 import 'package:sinclear_beyond/features/admin/services/admin_service.dart';
 import 'package:sinclear_beyond/features/admin/services/admin_session_service.dart';
 import 'package:sinclear_beyond/features/announcements/services/announcement_service.dart';
+import 'package:sinclear_beyond/features/on_fire/services/on_fire_service.dart';
 import 'package:sinclear_beyond/features/calendar/services/calendar_service.dart';
 import 'package:sinclear_beyond/features/chat/services/chat_service.dart';
 import 'package:sinclear_beyond/features/explore/services/explore_service.dart';
@@ -139,6 +140,7 @@ AppScope _buildScope({
     adminSession: adminSession,
     admin: admin,
     announcements: AnnouncementService(api: api, auth: auth),
+    onFire: OnFireService(api: api, auth: auth),
     explore: ExploreService(api: api, auth: auth),
     travel: travel,
     planning: planning,
@@ -183,6 +185,7 @@ AppScope _buildScope({
       games: games,
       announcements: AnnouncementService(api: api, auth: auth),
       admin: admin,
+      onFire: OnFireService(api: api, auth: auth),
     ),
     notification: notification,
     weather: weather,

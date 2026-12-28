@@ -412,7 +412,12 @@ class _UserCard extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          DesignAvatar(imageUrl: user.image, name: user.displayName, size: 44),
+          DesignAvatar(
+            imageUrl: user.image,
+            name: user.displayName,
+            userId: user.id,
+            size: 44,
+          ),
           SizedBox(width: tokens.spaceMd),
           Expanded(
             child: Column(

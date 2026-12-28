@@ -179,6 +179,7 @@ class _HeaderCard extends StatelessWidget {
               DesignAvatar(
                 imageUrl: user.image,
                 name: user.displayName,
+                userId: user.id,
                 size: 48,
               ),
               SizedBox(width: tokens.spaceMd),
