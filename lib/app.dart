@@ -15,6 +15,8 @@ import 'features/auth/services/auth_service.dart';
 import 'features/admin/services/admin_service.dart';
 import 'features/admin/services/admin_session_service.dart';
 import 'features/announcements/services/announcement_service.dart';
+import 'features/on_fire/services/on_fire_service.dart';
+import 'core/on_fire/on_fire_lifecycle_observer.dart';
 import 'features/calendar/services/calendar_service.dart';
 import 'features/explore/services/explore_service.dart';
 import 'features/feedback/services/feedback_service.dart';
@@ -68,6 +70,7 @@ class SinclearApp extends StatelessWidget {
   final AdminSessionService adminSession;
   final AdminService admin;
   final AnnouncementService announcements;
+  final OnFireService onFire;
   final ExploreService explore;
   final TravelService travel;
   final TravelPlanningService planning;
@@ -177,6 +180,7 @@ class SinclearApp extends StatelessWidget {
     required this.adminSession,
     required this.admin,
     required this.announcements,
+    required this.onFire,
     required this.explore,
     required this.travel,
     required this.planning,
@@ -231,6 +235,7 @@ class SinclearApp extends StatelessWidget {
          games: games,
          announcements: announcements,
          admin: admin,
+         onFire: onFire,
        ),
        designVariant = DesignController(initialDesignVariant),
        grainOpacity = GrainController(initialGrainOpacity),
@@ -258,6 +263,7 @@ class SinclearApp extends StatelessWidget {
       adminSession: adminSession,
       admin: admin,
       announcements: announcements,
+      onFire: onFire,
       explore: explore,
       travel: travel,
       planning: planning,
@@ -309,42 +315,47 @@ class SinclearApp extends StatelessWidget {
           themeMode: themeMode,
           customAccent: customAccent,
           mediaLoader: media.loadFullQuality,
-          child: NotificationLifecycleObserver(
-            notificationService: notification,
-            getToken: () => auth.getAccessToken(),
-            getNotificationMethod: () => notificationMethod.value,
-            isForegroundPollingActive: () => foregroundPolling.isActive,
-            child: ListenableBuilder(
-              listenable: Listenable.merge([
-                designVariant,
-                grainOpacity,
-                themeMode,
-                customAccent,
-              ]),
-              builder: (context, _) {
-                final tokens = DesignTheme.of(context);
-                return MaterialApp.router(
-                  title: 'Sinclear Beyond',
-                  scaffoldMessengerKey: appScaffoldMessengerKey,
-                  debugShowCheckedModeBanner: false,
-                  theme: ThemeData(
-                    useMaterial3: true,
-                    colorScheme: ColorScheme.fromSeed(
-                      seedColor: tokens.primary,
-                      brightness: Brightness.light,
+          onFireLevelLookup: onFire.levelFor,
+          onFireListenable: onFire,
+          child: OnFireLifecycleObserver(
+            onFireService: onFire,
+            child: NotificationLifecycleObserver(
+              notificationService: notification,
+              getToken: () => auth.getAccessToken(),
+              getNotificationMethod: () => notificationMethod.value,
+              isForegroundPollingActive: () => foregroundPolling.isActive,
+              child: ListenableBuilder(
+                listenable: Listenable.merge([
+                  designVariant,
+                  grainOpacity,
+                  themeMode,
+                  customAccent,
+                ]),
+                builder: (context, _) {
+                  final tokens = DesignTheme.of(context);
+                  return MaterialApp.router(
+                    title: 'Sinclear Beyond',
+                    scaffoldMessengerKey: appScaffoldMessengerKey,
+                    debugShowCheckedModeBanner: false,
+                    theme: ThemeData(
+                      useMaterial3: true,
+                      colorScheme: ColorScheme.fromSeed(
+                        seedColor: tokens.primary,
+                        brightness: Brightness.light,
+                      ),
                     ),
-                  ),
-                  darkTheme: ThemeData(
-                    useMaterial3: true,
-                    colorScheme: ColorScheme.fromSeed(
-                      seedColor: tokens.primary,
-                      brightness: Brightness.dark,
-                    ).copyWith(surface: tokens.background),
-                  ),
-                  themeMode: themeMode.value,
-                  routerConfig: router,
-                );
-              },
+                    darkTheme: ThemeData(
+                      useMaterial3: true,
+                      colorScheme: ColorScheme.fromSeed(
+                        seedColor: tokens.primary,
+                        brightness: Brightness.dark,
+                      ).copyWith(surface: tokens.background),
+                    ),
+                    themeMode: themeMode.value,
+                    routerConfig: router,
+                  );
+                },
+              ),
             ),
           ),
         ),

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/date_utils.dart' as app_date;
 import '../../announcements/models/announcement.dart';
+import '../../on_fire/models/on_fire_models.dart';
 import '../../auth/services/auth_service.dart';
 import '../../explore/models/explore_models.dart';
 import '../../moderation/models/moderation_models.dart';
@@ -464,5 +465,34 @@ class AdminService {
       '/admin-api/forums/$forumId/members/$userId',
       token: stepUpToken,
     );
+  }
+
+  Future<OnFireAdminOverview> onFireOverview() async {
+    final data = await _api.get('/admin-api/on-fire', token: await _token());
+    return OnFireAdminOverview.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
+  Future<OnFireConfig> updateOnFireConfig(
+    OnFireConfig config, {
+    required String stepUpToken,
+  }) async {
+    final data = await _api.put(
+      '/admin-api/on-fire/config',
+      body: config.toJson(),
+      token: stepUpToken,
+    );
+    return OnFireConfig.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
+  Future<OnFireRule> updateOnFireRule(
+    OnFireRule rule, {
+    required String stepUpToken,
+  }) async {
+    final data = await _api.put(
+      '/admin-api/on-fire/rules/${Uri.encodeComponent(rule.actionKey)}',
+      body: rule.toAdminUpdateJson(),
+      token: stepUpToken,
+    );
+    return OnFireRule.fromJson(data['data'] as Map<String, dynamic>);
   }
 }

@@ -1397,6 +1397,7 @@ class _ViewerHeader extends StatelessWidget {
                   DesignAvatar(
                     imageUrl: group.avatar,
                     name: group.displayName,
+                    userId: group.userId,
                     size: 36,
                   ),
                   SizedBox(width: tokens.spaceSm),

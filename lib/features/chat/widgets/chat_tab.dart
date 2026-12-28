@@ -129,6 +129,7 @@ class _ChatTabState extends State<ChatTab> {
                           return DesignConversationTile(
                             name: displayName,
                             avatarUrl: other?.avatar ?? conversation.image,
+                            userId: isGroup ? null : other?.id,
                             lastMessage: _previewText(conversation.lastMessage),
                             lastMessageAt: conversation.lastMessage?.createdAt,
                             unreadCount: conversation.unreadCount,

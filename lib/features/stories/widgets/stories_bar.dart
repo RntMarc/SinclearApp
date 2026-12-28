@@ -374,6 +374,7 @@ class _ContactStoryCircle extends StatelessWidget {
                   child: DesignAvatar(
                     imageUrl: group.avatar,
                     name: label,
+                    userId: group.userId,
                     size: _avatarSize,
                   ),
                 ),

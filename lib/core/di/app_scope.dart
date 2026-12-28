@@ -9,6 +9,7 @@ import '../../features/auth/services/auth_service.dart';
 import '../../features/admin/services/admin_service.dart';
 import '../../features/admin/services/admin_session_service.dart';
 import '../../features/announcements/services/announcement_service.dart';
+import '../../features/on_fire/services/on_fire_service.dart';
 import '../../features/calendar/services/calendar_service.dart';
 import '../../features/explore/services/explore_service.dart';
 import '../../features/feedback/services/feedback_service.dart';
@@ -55,6 +56,7 @@ class AppScope extends InheritedWidget {
   final AdminSessionService adminSession;
   final AdminService admin;
   final AnnouncementService announcements;
+  final OnFireService onFire;
   final ExploreService explore;
   final TravelService travel;
   final TravelPlanningService planning;
@@ -128,6 +130,7 @@ class AppScope extends InheritedWidget {
     required this.adminSession,
     required this.admin,
     required this.announcements,
+    required this.onFire,
     required this.explore,
     required this.travel,
     required this.planning,

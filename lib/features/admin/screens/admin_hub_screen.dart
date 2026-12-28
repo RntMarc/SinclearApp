@@ -194,6 +194,12 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                   countLabel: 'aktiv',
                   onTap: () => context.push('/admin/ankuendigungen'),
                 ),
+                _AdminModuleCard(
+                  icon: Icons.local_fire_department_rounded,
+                  title: 'On Fire',
+                  subtitle: 'Regeln, Punkte und Stufen (1–10) konfigurieren',
+                  onTap: () => context.push('/admin/on-fire'),
+                ),
               ],
             );
           },

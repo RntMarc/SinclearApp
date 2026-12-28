@@ -11,6 +11,10 @@ export '../tokens/design_tokens.dart';
 /// importing feature/DI code into `lib/design/`.
 typedef DesignMediaLoader = Future<Uint8List?> Function(String hash);
 
+/// Optional callback supplied by the host app so [DesignAvatar] can read a
+/// user's active On Fire level (`0..10`) without importing feature/DI code.
+typedef DesignOnFireLevelLookup = int Function(String userId);
+
 /// Provides the active [DesignVariant], resolved [DesignTokens], grain overlay
 /// intensity, theme mode and custom accent color to the widget catalog.
 /// Changing any notifier rebuilds every catalog widget that depends on it.
@@ -25,6 +29,8 @@ class DesignScope extends StatefulWidget {
     this.themeMode,
     this.customAccent,
     this.mediaLoader,
+    this.onFireLevelLookup,
+    this.onFireListenable,
     required this.child,
     super.key,
   });
@@ -48,6 +54,12 @@ class DesignScope extends StatefulWidget {
   /// Optional host callback to fetch full-quality media bytes by hash.
   final DesignMediaLoader? mediaLoader;
 
+  /// Optional host callback returning a user's active On Fire level (`0..10`).
+  final DesignOnFireLevelLookup? onFireLevelLookup;
+
+  /// Optional listenable notified whenever cached On Fire levels change.
+  final Listenable? onFireListenable;
+
   /// The widget tree that should consume the active design.
   final Widget child;
 
@@ -56,6 +68,20 @@ class DesignScope extends StatefulWidget {
     return context
         .dependOnInheritedWidgetOfExactType<_DesignInherited>()
         ?.mediaLoader;
+  }
+
+  /// Returns the optional On Fire level lookup callback.
+  static DesignOnFireLevelLookup? onFireLevelLookupOf(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<_DesignInherited>()
+        ?.onFireLevelLookup;
+  }
+
+  /// Returns the optional On Fire listenable.
+  static Listenable? onFireListenableOf(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<_DesignInherited>()
+        ?.onFireListenable;
   }
 
   /// The active variant (call inside build / from descendants).
@@ -235,6 +261,8 @@ class _DesignScopeState extends State<DesignScope> {
       customAccent: _customAccent.value,
       customAccentNotifier: _customAccent,
       mediaLoader: widget.mediaLoader,
+      onFireLevelLookup: widget.onFireLevelLookup,
+      onFireListenable: widget.onFireListenable,
       child: widget.child,
     );
   }
@@ -251,6 +279,8 @@ class _DesignInherited extends InheritedWidget {
     required this.customAccent,
     required this.customAccentNotifier,
     required this.mediaLoader,
+    required this.onFireLevelLookup,
+    required this.onFireListenable,
     required super.child,
   });
 
@@ -263,6 +293,8 @@ class _DesignInherited extends InheritedWidget {
   final Color customAccent;
   final ValueNotifier<Color> customAccentNotifier;
   final DesignMediaLoader? mediaLoader;
+  final DesignOnFireLevelLookup? onFireLevelLookup;
+  final Listenable? onFireListenable;
 
   @override
   bool updateShouldNotify(covariant _DesignInherited old) =>
@@ -270,7 +302,9 @@ class _DesignInherited extends InheritedWidget {
       old.grainOpacity != grainOpacity ||
       old.themeMode != themeMode ||
       old.customAccent != customAccent ||
-      old.mediaLoader != mediaLoader;
+      old.mediaLoader != mediaLoader ||
+      old.onFireLevelLookup != onFireLevelLookup ||
+      old.onFireListenable != onFireListenable;
 }
 
 /// Convenience alias. Catalog widgets read the active design via

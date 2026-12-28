@@ -154,6 +154,7 @@ class PostDetailCard extends StatelessWidget {
         DesignAvatar(
           imageUrl: post.userImage,
           name: post.userName ?? post.userId,
+          userId: post.userId,
           size: 32,
         ),
         SizedBox(width: tokens.spaceSm),
@@ -478,7 +479,12 @@ class PostCommentTile extends StatelessWidget {
     final adminOnly = isAdmin && !isOwner;
     return Row(
       children: [
-        DesignAvatar(imageUrl: comment.userImage, name: userName, size: 20),
+        DesignAvatar(
+          imageUrl: comment.userImage,
+          name: userName,
+          userId: comment.userId,
+          size: 20,
+        ),
         SizedBox(width: tokens.spaceSm),
         DesignText(
           userName,

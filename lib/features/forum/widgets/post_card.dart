@@ -73,6 +73,7 @@ class PostCard extends StatelessWidget {
               DesignAvatar(
                 imageUrl: post.userImage,
                 name: post.userName ?? post.userId,
+                userId: post.userId,
                 size: 32,
               ),
               SizedBox(width: tokens.spaceSm),

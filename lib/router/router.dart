@@ -8,6 +8,7 @@ import '../design/widgets/foundation/design_text.dart';
 import '../design/widgets/primitives/design_button.dart';
 import '../features/auth/services/auth_service.dart';
 import '../features/admin/screens/admin_hub_screen.dart';
+import '../features/admin/screens/admin_on_fire_screen.dart';
 import '../features/admin/screens/admin_announcements_screen.dart';
 import '../features/admin/screens/admin_forum_detail_screen.dart';
 import '../features/admin/screens/admin_forums_screen.dart';
@@ -761,6 +762,10 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
                     AdminForumDetailScreen(id: state.pathParameters['id']!),
               ),
             ],
+          ),
+          GoRoute(
+            path: 'on-fire',
+            builder: (context, state) => const AdminOnFireScreen(),
           ),
           GoRoute(
             path: 'ankuendigungen',

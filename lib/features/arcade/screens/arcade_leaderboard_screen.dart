@@ -487,7 +487,12 @@ class _OwnPlacementCard extends StatelessWidget {
         children: <Widget>[
           _RankMarker(rank: entry.rank),
           SizedBox(width: tokens.spaceSm),
-          DesignAvatar(imageUrl: entry.image, name: entry.name, size: 40),
+          DesignAvatar(
+            imageUrl: entry.image,
+            name: entry.name,
+            userId: entry.userId,
+            size: 40,
+          ),
           SizedBox(width: tokens.spaceSm),
           Expanded(
             child: Column(
@@ -562,7 +567,12 @@ class _LeaderboardRow extends StatelessWidget {
           children: <Widget>[
             _RankMarker(rank: entry.rank),
             SizedBox(width: tokens.spaceSm),
-            DesignAvatar(imageUrl: entry.image, name: entry.name, size: 36),
+            DesignAvatar(
+              imageUrl: entry.image,
+              name: entry.name,
+              userId: entry.userId,
+              size: 36,
+            ),
             SizedBox(width: tokens.spaceSm),
             Expanded(
               child: Column(
