@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/app_update_info.dart';
@@ -6,6 +7,133 @@ import '../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../design/widgets/foundation/design_text.dart';
 import '../../design/widgets/primitives/design_button.dart';
 import '../../design/widgets/primitives/design_progress_bar.dart';
+
+class _ChangelogBullets extends StatelessWidget {
+  final List<String> entries;
+
+  const _ChangelogBullets({required this.entries});
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: entries
+          .map(
+            (entry) => Padding(
+              padding: EdgeInsets.only(bottom: tokens.spaceXs),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DesignText(
+                    '• ',
+                    style: DesignTextStyle.body,
+                    color: tokens.textHigh,
+                  ),
+                  Expanded(
+                    child: DesignText(
+                      entry,
+                      style: DesignTextStyle.body,
+                      color: tokens.textHigh,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+    );
+  }
+}
+
+/// Bottom sheet displaying one or more release changelogs.
+class ChangelogSheet extends StatelessWidget {
+  final List<AppChangelogEntry> entries;
+  final bool isWhatsNew;
+
+  const ChangelogSheet({
+    super.key,
+    required this.entries,
+    this.isWhatsNew = false,
+  });
+
+  /// Opens the changelog sheet via [showDesignSheet].
+  static Future<void> show(
+    BuildContext context, {
+    required List<AppChangelogEntry> entries,
+    bool isWhatsNew = false,
+  }) {
+    return showDesignSheet<void>(
+      context: context,
+      child: ChangelogSheet(entries: entries, isWhatsNew: isWhatsNew),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final dateFormat = DateFormat('dd.MM.yyyy');
+    final maxListHeight = MediaQuery.sizeOf(context).height * 0.55;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DesignText(
+          isWhatsNew ? 'Was ist neu' : 'Changelog',
+          style: DesignTextStyle.subtitle,
+          color: tokens.textHigh,
+        ),
+        SizedBox(height: tokens.spaceMd),
+        if (entries.isEmpty)
+          DesignText(
+            'Noch keine Changelog-Einträge vorhanden.',
+            style: DesignTextStyle.body,
+            color: tokens.textLow,
+          )
+        else
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxListHeight),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < entries.length; i++) ...[
+                    if (i > 0) SizedBox(height: tokens.spaceMd),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DesignText(
+                            'Version ${entries[i].version}',
+                            style: DesignTextStyle.body,
+                            color: tokens.primary,
+                          ),
+                        ),
+                        if (entries[i].releasedAt != null)
+                          DesignText(
+                            dateFormat.format(entries[i].releasedAt!),
+                            style: DesignTextStyle.label,
+                            color: tokens.textLow,
+                          ),
+                      ],
+                    ),
+                    SizedBox(height: tokens.spaceXs),
+                    _ChangelogBullets(entries: entries[i].changelog),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        SizedBox(height: tokens.spaceLg),
+        DesignButton(
+          variant: DesignButtonVariant.filled,
+          label: isWhatsNew ? 'Verstanden' : 'Schließen',
+          onPressed: () => Navigator.pop(context),
+        ),
+      ],
+    );
+  }
+}
 
 class UpdateDialog extends StatefulWidget {
   final AppUpdateInfo updateInfo;
@@ -78,28 +206,7 @@ class UpdateDialogState extends State<UpdateDialog> {
             color: tokens.textHigh,
           ),
           SizedBox(height: tokens.spaceSm),
-          ...widget.updateInfo.changelog.map(
-            (entry) => Padding(
-              padding: EdgeInsets.only(bottom: tokens.spaceXs),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DesignText(
-                    '• ',
-                    style: DesignTextStyle.body,
-                    color: tokens.textHigh,
-                  ),
-                  Expanded(
-                    child: DesignText(
-                      entry,
-                      style: DesignTextStyle.body,
-                      color: tokens.textHigh,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          _ChangelogBullets(entries: widget.updateInfo.changelog),
           if (_downloading) ...[
             SizedBox(height: tokens.spaceMd),
             if (_progress != null)

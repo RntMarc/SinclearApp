@@ -50,6 +50,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   PackageInfo? _packageInfo;
   ApiEnvironment? _apiEnvironment;
   bool _checkingUpdate = false;
+  bool _loadingChangelog = false;
   String? _updateError;
 
   @override
@@ -458,6 +459,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       subtitle: _packageInfo != null
                           ? '${_packageInfo!.version} (${_packageInfo!.buildNumber})'
                           : 'Wird geladen...',
+                      trailing: _loadingChangelog
+                          ? SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: DesignSpinner(
+                                strokeWidth: 2,
+                                color: tokens.primary,
+                              ),
+                            )
+                          : const Icon(Icons.chevron_right_rounded),
+                      onTap: _loadingChangelog ? null : _showChangelogHistory,
                     ),
                     if (apiEnvironmentSwitchEnabled)
                       DesignListTile(
@@ -715,6 +727,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _checkingUpdate = false;
         _updateError = message;
       });
+    }
+  }
+
+  Future<void> _showChangelogHistory() async {
+    final changelog = AppScope.of(context).changelog;
+    if (changelog == null) return;
+    setState(() => _loadingChangelog = true);
+    try {
+      final entries = await changelog.fetchChangelogs();
+      if (!mounted) return;
+      setState(() => _loadingChangelog = false);
+      await ChangelogSheet.show(context, entries: entries);
+    } catch (e) {
+      developer.log('Settings: changelog load failed: $e');
+      if (!mounted) return;
+      setState(() => _loadingChangelog = false);
+      showDesignToast(
+        context,
+        'Changelog konnte nicht geladen werden.',
+        tone: DesignToastTone.danger,
+      );
     }
   }
 

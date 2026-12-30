@@ -58,8 +58,8 @@ Required checks in order:
    `dart format --output=none --set-exit-if-changed lib test` (must exit 0).
 2. **Analyze** (must run after formatting, **0 issues**):
    `flutter analyze`
-3. **Dart/Flutter tests** (must pass 100%):
-   `flutter test`
+3. **Dart/Flutter tests** (NOT ALWAYS; must pass 100%):
+   `flutter test`. Only run this if che task you were working on did change the project significantly, not on minor changes. If in doubt, ask the user if you should run it or skip it.
 4. **Python script tests** (when `deploy.py`, `tool/`, or `test/*_test.py` was
    changed; requires `pillow`, must pass 100%):
    `python3 -m unittest discover -s test -p "*_test.py" -v`

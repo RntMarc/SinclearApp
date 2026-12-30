@@ -3,6 +3,7 @@ import '../network/api_client.dart';
 import '../network/network_quality_service.dart';
 import '../media/media_service.dart';
 import '../services/android_update_service.dart';
+import '../services/changelog_service.dart';
 import '../services/web_update_service.dart';
 import '../services/time_zone_service.dart';
 import '../../features/auth/services/auth_service.dart';
@@ -82,6 +83,7 @@ class AppScope extends InheritedWidget {
   final DavSyncService davSync;
   final LaMetricTokenService lametricToken;
   final AndroidUpdateService androidUpdate;
+  final ChangelogService? changelog;
   final WebUpdateService? webUpdate;
   final DashboardController dashboard;
   final DashboardWidgetRepository dashboardWidgets;
@@ -157,6 +159,7 @@ class AppScope extends InheritedWidget {
     required this.davSync,
     required this.lametricToken,
     required this.androidUpdate,
+    this.changelog,
     required this.dashboard,
     required this.dashboardWidgets,
     required this.notification,

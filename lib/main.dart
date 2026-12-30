@@ -23,6 +23,7 @@ import 'core/network/api_client.dart';
 import 'core/network/network_quality_service.dart';
 import 'core/media/media_service.dart';
 import 'core/services/android_update_service.dart';
+import 'core/services/changelog_service.dart';
 import 'core/services/web_update_service.dart';
 import 'core/services/time_zone_service.dart';
 import 'core/storage/token_storage.dart';
@@ -302,6 +303,11 @@ Future<void> _bootstrap() async {
   );
   final webPush = WebPushService(api: api);
   final androidUpdate = AndroidUpdateService(baseUrl: baseUrl);
+  final changelog = ChangelogService(
+    baseUrl: baseUrl,
+    currentVersionCode: int.tryParse(appBuildNumber) ?? 0,
+    prefs: prefs,
+  );
   final webUpdate = WebUpdateService(currentBuildNumber: appBuildNumber);
   if (kIsWeb) {
     unawaited(webUpdate.init());
@@ -510,6 +516,7 @@ Future<void> _bootstrap() async {
       davSync: davSync,
       lametricToken: lametricToken,
       androidUpdate: androidUpdate,
+      changelog: changelog,
       webUpdate: webUpdate,
       dashboardController: dashboardController,
       notification: notification,

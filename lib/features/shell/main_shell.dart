@@ -35,28 +35,43 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _checkForUpdate() async {
-    developer.log('MainShell._checkForUpdate — kReleaseMode=$kReleaseMode');
-    if (!kReleaseMode) return;
-    final androidUpdate = AppScope.of(context).androidUpdate;
-    developer.log('isSupported=${androidUpdate.isSupported}');
-    if (!androidUpdate.isSupported) return;
+    final scope = AppScope.of(context);
+    final androidUpdate = scope.androidUpdate;
+    final changelog = scope.changelog;
+    developer.log(
+      'MainShell._checkForUpdate — kReleaseMode=$kReleaseMode, '
+      'isSupported=${androidUpdate.isSupported}',
+    );
 
-    AppUpdateInfo? updateInfo;
-    try {
-      updateInfo = await androidUpdate.checkForUpdate();
-    } catch (e) {
-      developer.log('Update check threw: $e');
+    if (kReleaseMode && androidUpdate.isSupported) {
+      AppUpdateInfo? updateInfo;
+      try {
+        updateInfo = await androidUpdate.checkForUpdate();
+      } catch (e) {
+        developer.log('Update check threw: $e');
+      }
+
+      if (!mounted) return;
+      if (updateInfo != null) {
+        await UpdateDialog.show(
+          context,
+          updateInfo: updateInfo,
+          onDownload: (dialog) =>
+              _downloadAndInstall(dialog, androidUpdate, updateInfo!),
+        );
+        return;
+      }
     }
 
-    developer.log('updateInfo=$updateInfo, mounted=$mounted');
-    if (!mounted || updateInfo == null) return;
-
-    await UpdateDialog.show(
-      context,
-      updateInfo: updateInfo,
-      onDownload: (dialog) =>
-          _downloadAndInstall(dialog, androidUpdate, updateInfo!),
-    );
+    if (changelog == null) return;
+    try {
+      final unseen = await changelog.fetchUnseenChangelogs();
+      if (!mounted || unseen.isEmpty) return;
+      unawaited(changelog.markCurrentVersionSeen());
+      await ChangelogSheet.show(context, entries: unseen, isWhatsNew: true);
+    } catch (e) {
+      developer.log('Changelog check threw: $e');
+    }
   }
 
   Future<void> _downloadAndInstall(

@@ -419,6 +419,94 @@ def prompt_changelog(old_data):
     return lines
 
 
+MAX_CHANGELOG_HISTORY = 50
+
+
+def merge_changelog_history(
+    history_data,
+    version,
+    version_code,
+    changelog,
+    old_version_data=None,
+    released_at=None,
+    max_entries=MAX_CHANGELOG_HISTORY,
+):
+    """Führt den neuen Release-Eintrag in `changelog_history.json` ein.
+
+    - Akzeptiert `{"entries": [...]}` oder eine rohe Liste (bzw. `None`).
+    - Übernimmt beim allerersten Umstieg optional `old_version_data` als Start.
+    - Ersetzt bestehende Einträge mit gleichem `versionCode` (idempotent).
+    - Sortiert absteigend nach `versionCode` und begrenzt auf `max_entries`.
+    """
+    existing = []
+    if isinstance(history_data, dict) and isinstance(history_data.get('entries'), list):
+        existing = list(history_data['entries'])
+    elif isinstance(history_data, list):
+        existing = list(history_data)
+    elif isinstance(old_version_data, dict):
+        old_lines = [
+            line.strip()
+            for line in (old_version_data.get('changelog') or [])
+            if isinstance(line, str) and line.strip()
+        ]
+        old_ver = old_version_data.get('version')
+        old_code = old_version_data.get('versionCode')
+        if old_lines and isinstance(old_ver, str) and isinstance(old_code, int):
+            existing.append({
+                'version': old_ver.strip(),
+                'versionCode': old_code,
+                'releasedAt': None,
+                'changelog': old_lines,
+            })
+
+    by_code = {}
+    for item in existing:
+        if not isinstance(item, dict):
+            continue
+        ver = item.get('version')
+        code = item.get('versionCode')
+        lines = [
+            line.strip()
+            for line in (item.get('changelog') or [])
+            if isinstance(line, str) and line.strip()
+        ]
+        if not isinstance(ver, str) or not ver.strip() or not isinstance(code, int) or not lines:
+            continue
+        by_code[code] = {
+            'version': ver.strip(),
+            'versionCode': code,
+            'releasedAt': item.get('releasedAt'),
+            'changelog': lines,
+        }
+
+    new_lines = [
+        line.strip()
+        for line in (changelog or [])
+        if isinstance(line, str) and line.strip()
+    ]
+    if new_lines:
+        timestamp = released_at or (
+            datetime.now(timezone.utc)
+            .replace(microsecond=0)
+            .isoformat()
+            .replace('+00:00', 'Z')
+        )
+        by_code[int(version_code)] = {
+            'version': str(version).strip(),
+            'versionCode': int(version_code),
+            'releasedAt': timestamp,
+            'changelog': new_lines,
+        }
+
+    entries = sorted(
+        by_code.values(),
+        key=lambda e: e['versionCode'],
+        reverse=True,
+    )[:max_entries]
+
+    return {'entries': entries}
+
+
 # ══════════════════════════════════════════════════════════════════════════
 #  FTP-HELFER
 # ══════════════════════════════════════════════════════════════════════════
@@ -972,9 +1060,11 @@ def main():
 
     # ── 2. Alte Version vom Server holen ──────────────────────────────
     step('🌐  Alte Version vom Server')
+    old_history = None
     try:
         ftp_temp = ftp_connect(env, remote_root)
         old_data = ftp_fetch_json(ftp_temp, 'api/app_version.json')
+        old_history = ftp_fetch_json(ftp_temp, 'api/changelog_history.json')
         if ftp_temp:
             ftp_temp.quit()
     except Exception as e:
@@ -986,6 +1076,8 @@ def main():
               f'(Code {old_data.get("versionCode")}){R}')
     else:
         print(f'    {Y}⚠  Keine alte Version gefunden (oder Server nicht erreichbar){R}')
+    if isinstance(old_history, dict) and isinstance(old_history.get('entries'), list):
+        print(f'    {GR}Changelog-Historie: {len(old_history["entries"])} Releases{R}')
 
     # ── 3. Changelog eingeben ─────────────────────────────────────────
     step('📝  Changelog')
@@ -1062,6 +1154,13 @@ def main():
         'apkFile': apk_name,
         'changelog': changelog,
     }
+    history_data = merge_changelog_history(
+        old_history,
+        version,
+        version_code,
+        changelog,
+        old_version_data=old_data,
+    )
 
     if DRY_RUN:
         print(f'    {GR}→ Verbinde zu {env["FTP_HOST"]} …{R}')
@@ -1075,6 +1174,11 @@ def main():
         if updated_mc_assets:
             print(f'    {GR}→ Lade Minecraft-Icon-Atlanten → api/public/minecraft-assets/ hoch{R}')
         print(f'    {GR}→ Schreibe api/app_version.json erst nach Web + APK{R}')
+        if history_data['entries']:
+            print(
+                f'    {GR}→ Schreibe api/changelog_history.json '
+                f'({len(history_data["entries"])} Releases){R}'
+            )
         print(f'    {GR}→ Bereinige verwaiste Hashes/Versionen (> 30 Tage){R}')
         print(json.dumps(vj_data, indent=4, ensure_ascii=False))
         ok('Dry-Run erfolgreich')
@@ -1161,11 +1265,15 @@ def main():
             print(f'    {GR}Minecraft-Icon-Atlanten hochladen …{R}')
             upload_minecraft_assets_ftp(ftp)
 
-        # 7f. app_version.json erst schreiben, wenn Web und APK erfolgreich sind.
-        print(f'    {GR}app_version.json aktualisieren …{R}')
+        # 7f. app_version.json & changelog_history.json erst schreiben, wenn Web
+        # und APK erfolgreich sind.
+        print(f'    {GR}app_version.json & changelog_history.json aktualisieren …{R}')
         ftp_mkdir(ftp, 'api')
         ftp_write_json(ftp, 'api/app_version.json', vj_data)
         ftp_verify_files(ftp, ['api/app_version.json'])
+        if history_data['entries']:
+            ftp_write_json(ftp, 'api/changelog_history.json', history_data)
+            ftp_verify_files(ftp, ['api/changelog_history.json'])
 
         # 7g. Verwaiste alte Hashes, Engine-Revisionen und Legacy-Ordner
         # (> 30 Tage alt) ganz zum Schluss bereinigen.

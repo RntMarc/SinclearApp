@@ -8,6 +8,7 @@ import 'core/network/api_client.dart';
 import 'core/network/network_quality_service.dart';
 import 'core/media/media_service.dart';
 import 'core/services/android_update_service.dart';
+import 'core/services/changelog_service.dart';
 import 'core/services/web_update_service.dart';
 import 'core/services/time_zone_service.dart';
 import 'core/widgets/web_update_banner.dart';
@@ -96,6 +97,7 @@ class SinclearApp extends StatelessWidget {
   final DavSyncService davSync;
   final LaMetricTokenService lametricToken;
   final AndroidUpdateService androidUpdate;
+  final ChangelogService changelog;
   final WebUpdateService webUpdate;
   final DashboardController dashboardController;
   final DashboardWidgetRepository dashboardWidgets;
@@ -207,6 +209,7 @@ class SinclearApp extends StatelessWidget {
     required this.davSync,
     required this.lametricToken,
     required this.androidUpdate,
+    required this.changelog,
     required this.webUpdate,
     required this.dashboardController,
     required this.notification,
@@ -291,6 +294,7 @@ class SinclearApp extends StatelessWidget {
       davSync: davSync,
       lametricToken: lametricToken,
       androidUpdate: androidUpdate,
+      changelog: changelog,
       dashboard: dashboardController,
       dashboardWidgets: dashboardWidgets,
       notification: notification,
