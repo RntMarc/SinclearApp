@@ -88,6 +88,7 @@ class LicensePlateCatalogItem {
     required this.countryCode,
     required this.code,
     required this.regionName,
+    this.originName,
     required this.subdivision,
     required this.category,
     this.myCatchId,
@@ -99,6 +100,7 @@ class LicensePlateCatalogItem {
   final String countryCode;
   final String code;
   final String regionName;
+  final String? originName;
   final String subdivision;
   final LicensePlateCategory category;
   final String? myCatchId;
@@ -108,12 +110,25 @@ class LicensePlateCatalogItem {
   bool get isCaughtByMe => myCatchId != null;
   bool get isCaughtByCommunity => communityFinderCount > 0;
 
+  /// Kombinierte Unterzeile: bei Altkennzeichen mit historischer Herkunft.
+  String get subtitleWithOrigin {
+    final origin = originName?.trim();
+    if (origin != null && origin.isNotEmpty) {
+      return 'ehem. $origin · $subdivision';
+    }
+    return '$subdivision · ${category.label}';
+  }
+
   factory LicensePlateCatalogItem.fromJson(Map<String, dynamic> json) {
+    final originRaw = json['originName'] as String?;
     return LicensePlateCatalogItem(
       id: json['id'] as String,
       countryCode: json['countryCode'] as String,
       code: json['code'] as String,
       regionName: json['regionName'] as String,
+      originName: originRaw != null && originRaw.trim().isNotEmpty
+          ? originRaw.trim()
+          : null,
       subdivision: json['subdivision'] as String,
       category: LicensePlateCategory.fromApi(json['category']),
       myCatchId: json['myCatchId'] as String?,
@@ -204,6 +219,7 @@ class LicensePlateMeta {
     required this.countryCode,
     required this.code,
     required this.regionName,
+    this.originName,
     required this.subdivision,
     required this.category,
   });
@@ -212,15 +228,20 @@ class LicensePlateMeta {
   final String countryCode;
   final String code;
   final String regionName;
+  final String? originName;
   final String subdivision;
   final LicensePlateCategory category;
 
   factory LicensePlateMeta.fromJson(Map<String, dynamic> json) {
+    final originRaw = json['originName'] as String?;
     return LicensePlateMeta(
       id: json['id'] as String,
       countryCode: json['countryCode'] as String,
       code: json['code'] as String,
       regionName: json['regionName'] as String,
+      originName: originRaw != null && originRaw.trim().isNotEmpty
+          ? originRaw.trim()
+          : null,
       subdivision: json['subdivision'] as String,
       category: LicensePlateCategory.fromApi(json['category']),
     );
@@ -289,6 +310,7 @@ class LicensePlateMapPin {
     required this.countryCode,
     required this.code,
     required this.regionName,
+    this.originName,
     required this.subdivision,
     required this.category,
     required this.user,
@@ -305,6 +327,7 @@ class LicensePlateMapPin {
   final String countryCode;
   final String code;
   final String regionName;
+  final String? originName;
   final String subdivision;
   final LicensePlateCategory category;
   final LicensePlateUser user;
@@ -316,12 +339,16 @@ class LicensePlateMapPin {
   final bool isOwn;
 
   factory LicensePlateMapPin.fromJson(Map<String, dynamic> json) {
+    final originRaw = json['originName'] as String?;
     return LicensePlateMapPin(
       catchId: json['catchId'] as String,
       plateId: json['plateId'] as String,
       countryCode: json['countryCode'] as String,
       code: json['code'] as String,
       regionName: json['regionName'] as String,
+      originName: originRaw != null && originRaw.trim().isNotEmpty
+          ? originRaw.trim()
+          : null,
       subdivision: json['subdivision'] as String,
       category: LicensePlateCategory.fromApi(json['category']),
       user: LicensePlateUser.fromJson(json['user'] as Map<String, dynamic>),
@@ -420,17 +447,76 @@ class LicensePlateSettings {
     required this.gpsMode,
     required this.gpsVisibility,
     required this.onboardingCompleted,
+    this.ocrAvailable = false,
   });
 
   final LicensePlateGpsMode gpsMode;
   final LicensePlateGpsVisibility gpsVisibility;
   final bool onboardingCompleted;
+  final bool ocrAvailable;
 
   factory LicensePlateSettings.fromJson(Map<String, dynamic> json) {
     return LicensePlateSettings(
       gpsMode: LicensePlateGpsMode.fromApi(json['gpsMode']),
       gpsVisibility: LicensePlateGpsVisibility.fromApi(json['gpsVisibility']),
       onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
+      ocrAvailable: json['ocrAvailable'] as bool? ?? false,
+    );
+  }
+}
+
+/// OCR-Vorschlag aus `POST /arcade/license-plates/recognize`.
+class LicensePlateOcrCandidate {
+  const LicensePlateOcrCandidate({
+    required this.plateId,
+    required this.code,
+    required this.regionName,
+    this.originName,
+    required this.subdivision,
+    required this.score,
+    required this.alreadyCaught,
+  });
+
+  final String plateId;
+  final String code;
+  final String regionName;
+  final String? originName;
+  final String subdivision;
+  final double score;
+  final bool alreadyCaught;
+
+  factory LicensePlateOcrCandidate.fromJson(Map<String, dynamic> json) {
+    final originRaw = json['originName'] as String?;
+    return LicensePlateOcrCandidate(
+      plateId: json['plateId'] as String,
+      code: json['code'] as String,
+      regionName: json['regionName'] as String,
+      originName: originRaw != null && originRaw.trim().isNotEmpty
+          ? originRaw.trim()
+          : null,
+      subdivision: json['subdivision'] as String? ?? '',
+      score: (json['score'] as num?)?.toDouble() ?? 0.0,
+      alreadyCaught: json['alreadyCaught'] as bool? ?? false,
+    );
+  }
+}
+
+/// Ergebnis eines on-demand OCR-Aufrufs.
+class LicensePlateOcrResult {
+  const LicensePlateOcrResult({this.rawPlate, required this.candidates});
+
+  final String? rawPlate;
+  final List<LicensePlateOcrCandidate> candidates;
+
+  factory LicensePlateOcrResult.fromJson(Map<String, dynamic> json) {
+    final raw = json['candidates'] as List<dynamic>? ?? const <dynamic>[];
+    return LicensePlateOcrResult(
+      rawPlate: json['rawPlate'] as String?,
+      candidates: raw
+          .map(
+            (e) => LicensePlateOcrCandidate.fromJson(e as Map<String, dynamic>),
+          )
+          .toList(),
     );
   }
 }
@@ -488,6 +574,7 @@ class LicensePlateUserCatch {
     required this.countryCode,
     required this.code,
     required this.regionName,
+    this.originName,
     required this.subdivision,
     required this.category,
     required this.caughtAt,
@@ -500,6 +587,7 @@ class LicensePlateUserCatch {
   final String countryCode;
   final String code;
   final String regionName;
+  final String? originName;
   final String subdivision;
   final LicensePlateCategory category;
   final String caughtAt;
@@ -507,12 +595,16 @@ class LicensePlateUserCatch {
   final bool hasCoordinates;
 
   factory LicensePlateUserCatch.fromJson(Map<String, dynamic> json) {
+    final originRaw = json['originName'] as String?;
     return LicensePlateUserCatch(
       id: json['id'] as String,
       plateId: json['plateId'] as String,
       countryCode: json['countryCode'] as String,
       code: json['code'] as String,
       regionName: json['regionName'] as String,
+      originName: originRaw != null && originRaw.trim().isNotEmpty
+          ? originRaw.trim()
+          : null,
       subdivision: json['subdivision'] as String,
       category: LicensePlateCategory.fromApi(json['category']),
       caughtAt: json['caughtAt'] as String,

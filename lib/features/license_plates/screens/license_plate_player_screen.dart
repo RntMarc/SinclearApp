@@ -383,9 +383,9 @@ class _LicensePlatePlayerScreenState extends State<LicensePlatePlayerScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        LicensePlateStreakRow(stats: stats),
+                        LicensePlateHighlightsRow(stats: stats),
                         SizedBox(height: tokens.spaceMd),
-                        LicensePlateProgressCard(stats: stats, geo: _geo),
+                        LicensePlateProgressCard(stats: stats),
                       ],
                     ),
                   ),
@@ -550,7 +550,7 @@ class _LicensePlatePlayerScreenState extends State<LicensePlatePlayerScreen> {
                                           linkify: false,
                                         ),
                                         DesignText(
-                                          '${item.subdivision} · ${item.category.label}',
+                                          item.subtitleWithOrigin,
                                           style: DesignTextStyle.label,
                                           color: tokens.textLow,
                                           maxLines: 1,

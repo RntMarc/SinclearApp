@@ -617,8 +617,10 @@ class _MapProjection {
 
   OffsetPoint toGeo(Offset p) {
     final lng = (p.dx - offsetX) / scale + minLng;
-    final my = (height - p.dy - offsetY) / scale + minMy;
-    final lat = (2 * math.atan(math.exp(my)) - math.pi / 2) * 180.0 / math.pi;
+    final myDeg = (height - p.dy - offsetY) / scale + minMy;
+    final myRad = myDeg * math.pi / 180.0;
+    final lat =
+        (2 * math.atan(math.exp(myRad)) - math.pi / 2) * 180.0 / math.pi;
     return OffsetPoint(lng, lat);
   }
 }

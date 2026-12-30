@@ -2,12 +2,10 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/app_scope.dart';
-import '../../../core/image/cropper_loader.dart';
 import '../../../core/image/image_compressor.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
@@ -23,6 +21,7 @@ import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/license_plate_models.dart';
 import '../utils/license_plate_search.dart';
 import '../widgets/license_plate_badge.dart';
+import '../widgets/license_plate_crop_screen.dart';
 import '../widgets/license_plate_gps_settings_dialog.dart';
 
 const int _plateMaxDimension = 480;
@@ -31,19 +30,17 @@ const int _plateHardApiBytes = 30 * 1024;
 
 /// Zentraler Kamera-Erfassungsflow für den Kennzeichensammler.
 ///
-/// Unterstützt sowohl die Schnellerfassung über den Button/FAB (ohne
-/// [preselectedPlate]) als auch den direkten Start aus der Detailansicht (mit
-/// [preselectedPlate]). Es wird ausschließlich die Kamera erlaubt — niemals ein
-/// Galerie-Upload.
-///
-/// Das zugeschnittene Foto bleibt während der gesamten Kennzeichen-Suche
-/// sichtbar angeheftet, damit es bequem abgelesen werden kann.
+/// Nutzt den eigenen plattformübergreifenden Cropper mit fester Box und
+/// umschaltbarem Seitenverhältnis, zeigt während der Suche das angeheftete
+/// Foto sowie bereits gesammelte Kennzeichen, und bietet optional auf
+/// Knopfdruck eine OCR-Erkennung über die SinclearAPI an.
 ///
 /// Gibt `true` zurück, wenn ein neuer Fund gespeichert wurde.
 Future<bool> captureLicensePlate(
   BuildContext context, {
   LicensePlateMeta? preselectedPlate,
-  List<LicensePlateCatalogItem>? uncaughtCatalog,
+  List<LicensePlateCatalogItem>? catalog,
+  String countryCode = 'DE',
 }) async {
   final scope = AppScope.of(context);
   final service = scope.licensePlates;
@@ -78,56 +75,19 @@ Future<bool> captureLicensePlate(
   }
   if (captured == null || !context.mounted) return false;
 
-  // 2) Pflicht-Zuschnitt auf das Ortskennzeichen.
-  if (kIsWeb) {
-    await ensureCropperLoaded();
-  }
+  // 2) Eigener, einfacher Cropper (identisch auf Android, iOS & Web).
+  final capturedBytes = await captured.readAsBytes();
   if (!context.mounted) return false;
 
-  CroppedFile? cropped;
-  try {
-    cropped = await ImageCropper().cropImage(
-      sourcePath: captured.path,
-      maxWidth: 1000,
-      maxHeight: 1000,
-      compressFormat: ImageCompressFormat.jpg,
-      compressQuality: 80,
-      uiSettings: <PlatformUiSettings>[
-        if (kIsWeb) WebUiSettings(context: context),
-        if (defaultTargetPlatform == TargetPlatform.android)
-          AndroidUiSettings(
-            toolbarTitle: 'Nur Ortskennzeichen zuschneiden',
-            lockAspectRatio: false,
-          ),
-        if (defaultTargetPlatform == TargetPlatform.iOS)
-          IOSUiSettings(
-            title: 'Nur Ortskennzeichen zuschneiden',
-            aspectRatioLockEnabled: false,
-          ),
-      ],
-    );
-  } catch (e, st) {
-    developer.log(
-      'Image crop failed',
-      error: e,
-      stackTrace: st,
-      name: 'license_plates',
-    );
-    if (context.mounted) {
-      showDesignToast(
-        context,
-        'Zuschnitt fehlgeschlagen.',
-        tone: DesignToastTone.danger,
-      );
-    }
-    return false;
-  }
-  if (cropped == null || !context.mounted) return false;
+  final croppedBytes = await showLicensePlateCropScreen(
+    context,
+    imageBytes: capturedBytes,
+  );
+  if (croppedBytes == null || !context.mounted) return false;
 
   // 3) Starke Komprimierung (max 480 px, Ziel <= 20 KB JPEG).
-  final rawBytes = await cropped.readAsBytes();
   final compressed = compressImage(
-    rawBytes,
+    croppedBytes,
     maxDimension: _plateMaxDimension,
     maxBytes: _plateTargetBytes,
     initialQuality: 70,
@@ -137,7 +97,7 @@ Future<bool> captureLicensePlate(
     if (context.mounted) {
       showDesignToast(
         context,
-        'Foto konnte nicht stark genug komprimiert werden. Bitte enger zuschneiden.',
+        'Foto konnte nicht stark genug komprimiert werden. Bitte enger einpassen.',
         tone: DesignToastTone.warning,
       );
     }
@@ -145,7 +105,7 @@ Future<bool> captureLicensePlate(
   }
   if (!context.mounted) return false;
 
-  // 4) Einmaliger GPS-Einrichtungs-Dialog beim ersten Fund.
+  // 4) Einmaliger GPS-Einrichtungs-Dialog + OCR-Verfügbarkeit prüfen.
   LicensePlateSettings settings;
   try {
     settings = await service.getSettings();
@@ -154,6 +114,7 @@ Future<bool> captureLicensePlate(
       gpsMode: LicensePlateGpsMode.approx,
       gpsVisibility: LicensePlateGpsVisibility.all,
       onboardingCompleted: false,
+      ocrAvailable: false,
     );
   }
   if (!context.mounted) return false;
@@ -165,28 +126,41 @@ Future<bool> captureLicensePlate(
       isOnboarding: true,
     );
     if (chosen == null || !context.mounted) return false;
-    settings = chosen;
+    settings = LicensePlateSettings(
+      gpsMode: chosen.gpsMode,
+      gpsVisibility: chosen.gpsVisibility,
+      onboardingCompleted: chosen.onboardingCompleted,
+      ocrAvailable: settings.ocrAvailable,
+    );
   }
 
-  // 5) Kennzeichen auswählen (Foto bleibt dabei oben sichtbar!).
+  // 5) Kennzeichen auswählen (kompletter Katalog, Foto bleibt angeheftet,
+  //    bereits gesammelte klar markiert, OCR nur auf Knopfdruck).
   var plate = preselectedPlate;
   if (plate == null) {
-    final candidates = uncaughtCatalog ?? const <LicensePlateCatalogItem>[];
-    if (candidates.isEmpty) {
+    final allItems = catalog ?? const <LicensePlateCatalogItem>[];
+    if (allItems.isEmpty) {
       showDesignToast(
         context,
-        'Keine offenen Kennzeichen mehr verfügbar.',
+        'Kein Kennzeichen-Katalog geladen.',
         tone: DesignToastTone.info,
       );
       return false;
     }
-    final picked = await _showPlatePickerSheet(context, candidates, compressed);
+    final picked = await _showPlatePickerSheet(
+      context,
+      items: allItems,
+      photoBytes: compressed,
+      ocrAvailable: settings.ocrAvailable,
+      countryCode: countryCode,
+    );
     if (picked == null || !context.mounted) return false;
     plate = LicensePlateMeta(
       id: picked.id,
       countryCode: picked.countryCode,
       code: picked.code,
       regionName: picked.regionName,
+      originName: picked.originName,
       subdivision: picked.subdivision,
       category: picked.category,
     );
@@ -285,21 +259,35 @@ Future<void> _showCameraRequiredDialog(BuildContext context) {
 }
 
 Future<LicensePlateCatalogItem?> _showPlatePickerSheet(
-  BuildContext context,
-  List<LicensePlateCatalogItem> items,
-  Uint8List photoBytes,
-) {
+  BuildContext context, {
+  required List<LicensePlateCatalogItem> items,
+  required Uint8List photoBytes,
+  required bool ocrAvailable,
+  required String countryCode,
+}) {
   return showDesignSheet<LicensePlateCatalogItem>(
     context: context,
-    child: _PlatePickerSheet(items: items, photoBytes: photoBytes),
+    child: _PlatePickerSheet(
+      items: items,
+      photoBytes: photoBytes,
+      ocrAvailable: ocrAvailable,
+      countryCode: countryCode,
+    ),
   );
 }
 
 class _PlatePickerSheet extends StatefulWidget {
-  const _PlatePickerSheet({required this.items, required this.photoBytes});
+  const _PlatePickerSheet({
+    required this.items,
+    required this.photoBytes,
+    required this.ocrAvailable,
+    required this.countryCode,
+  });
 
   final List<LicensePlateCatalogItem> items;
   final Uint8List photoBytes;
+  final bool ocrAvailable;
+  final String countryCode;
 
   @override
   State<_PlatePickerSheet> createState() => _PlatePickerSheetState();
@@ -308,11 +296,57 @@ class _PlatePickerSheet extends StatefulWidget {
 class _PlatePickerSheetState extends State<_PlatePickerSheet> {
   final TextEditingController _query = TextEditingController();
   bool _photoExpanded = false;
+  bool _ocrLoading = false;
+  LicensePlateOcrResult? _ocrResult;
 
   @override
   void dispose() {
     _query.dispose();
     super.dispose();
+  }
+
+  Future<void> _runOcr() async {
+    if (_ocrLoading) return;
+    setState(() => _ocrLoading = true);
+    try {
+      final result = await AppScope.of(context).licensePlates.recognizePlate(
+        photoBytes: widget.photoBytes,
+        country: widget.countryCode,
+      );
+      if (!mounted) return;
+      setState(() {
+        _ocrResult = result;
+        _ocrLoading = false;
+      });
+      if (result.candidates.isEmpty) {
+        showDesignToast(
+          context,
+          'Kein Ortskürzel eindeutig erkannt – bitte manuell suchen.',
+          tone: DesignToastTone.info,
+        );
+      }
+    } catch (e, st) {
+      developer.log(
+        'OCR recognize failed',
+        error: e,
+        stackTrace: st,
+        name: 'license_plates',
+      );
+      if (!mounted) return;
+      setState(() => _ocrLoading = false);
+      showDesignToast(
+        context,
+        'Erkennung derzeit nicht verfügbar.',
+        tone: DesignToastTone.danger,
+      );
+    }
+  }
+
+  LicensePlateCatalogItem? _findItem(String plateId) {
+    for (final item in widget.items) {
+      if (item.id == plateId) return item;
+    }
+    return null;
   }
 
   @override
@@ -322,11 +356,14 @@ class _PlatePickerSheetState extends State<_PlatePickerSheet> {
     final filtered = filterAndSortLicensePlates(widget.items, query);
     final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
     final availableHeight = MediaQuery.sizeOf(context).height - viewInsets;
+    final openCount = widget.items.where((i) => !i.isCaughtByMe).length;
+    final ocrCandidates =
+        _ocrResult?.candidates ?? const <LicensePlateOcrCandidate>[];
 
     return Padding(
       padding: EdgeInsets.only(bottom: viewInsets),
       child: SizedBox(
-        height: (availableHeight * 0.78).clamp(320.0, 620.0),
+        height: (availableHeight * 0.80).clamp(320.0, 660.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -335,8 +372,7 @@ class _PlatePickerSheetState extends State<_PlatePickerSheet> {
               style: DesignTextStyle.subtitle,
             ),
             SizedBox(height: tokens.spaceSm),
-            // Das fotografierte Kennzeichen bleibt dauerhaft sichtbar,
-            // bis das passende Kennzeichen gefunden wurde.
+            // Das fotografierte Kennzeichen bleibt dauerhaft sichtbar.
             PressScale(
               onTap: () => setState(() => _photoExpanded = !_photoExpanded),
               borderRadius: BorderRadius.circular(tokens.radiusMd),
@@ -395,17 +431,70 @@ class _PlatePickerSheetState extends State<_PlatePickerSheet> {
                 ),
               ),
             ),
+            if (widget.ocrAvailable) ...<Widget>[
+              SizedBox(height: tokens.spaceSm),
+              DesignButton(
+                label: _ocrLoading ? 'Erkenne…' : 'Kürzel erkennen',
+                icon: Icons.document_scanner_rounded,
+                variant: DesignButtonVariant.outlined,
+                loading: _ocrLoading,
+                fullWidth: true,
+                onPressed: _ocrLoading ? null : _runOcr,
+              ),
+              if (ocrCandidates.isNotEmpty) ...<Widget>[
+                SizedBox(height: tokens.spaceSm),
+                DesignText(
+                  _ocrResult?.rawPlate != null
+                      ? 'Vorschläge (erkannt: ${_ocrResult!.rawPlate}):'
+                      : 'Vorschläge:',
+                  style: DesignTextStyle.label,
+                  color: tokens.primary,
+                ),
+                SizedBox(height: tokens.spaceXs),
+                Wrap(
+                  spacing: tokens.spaceXs,
+                  runSpacing: tokens.spaceXs,
+                  children: <Widget>[
+                    for (final cand in ocrCandidates)
+                      PressScale(
+                        onTap: () {
+                          final item = _findItem(cand.plateId);
+                          if (item == null) return;
+                          if (item.isCaughtByMe) {
+                            showDesignToast(
+                              context,
+                              '${item.code} hast du bereits gesammelt.',
+                              tone: DesignToastTone.info,
+                            );
+                            return;
+                          }
+                          Navigator.of(context).pop(item);
+                        },
+                        borderRadius: BorderRadius.circular(tokens.radiusPill),
+                        child: DesignBadge(
+                          label: cand.alreadyCaught
+                              ? '${cand.code} (vorhanden)'
+                              : cand.code,
+                          color: cand.alreadyCaught
+                              ? tokens.success
+                              : tokens.primary,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
             SizedBox(height: tokens.spaceMd),
             DesignTextField(
               controller: _query,
-              hint: 'Kürzel eingeben (z. B. B, AC, MON)…',
+              hint: 'Kürzel, Ort oder Altkennzeichen-Herkunft…',
               prefixIcon: Icons.search_rounded,
               onChanged: (_) => setState(() {}),
             ),
             SizedBox(height: tokens.spaceSm),
             DesignText(
               query.isEmpty
-                  ? '${filtered.length} offene Kennzeichen'
+                  ? '${widget.items.length} Kennzeichen ($openCount offen)'
                   : '${filtered.length} Treffer (exakte Kürzel zuerst)',
               style: DesignTextStyle.label,
               color: tokens.textLow,
@@ -415,7 +504,7 @@ class _PlatePickerSheetState extends State<_PlatePickerSheet> {
               child: filtered.isEmpty
                   ? Center(
                       child: DesignText(
-                        'Kein passendes offenes Kennzeichen gefunden.',
+                        'Kein passendes Kennzeichen gefunden.',
                         style: DesignTextStyle.body,
                         color: tokens.textLow,
                         textAlign: TextAlign.center,
@@ -426,6 +515,7 @@ class _PlatePickerSheetState extends State<_PlatePickerSheet> {
                       separatorBuilder: (_, _) => const DesignDivider(),
                       itemBuilder: (ctx, idx) {
                         final item = filtered[idx];
+                        final alreadyCaught = item.isCaughtByMe;
                         final isExact =
                             query.isNotEmpty &&
                             item.code.toUpperCase() ==
@@ -433,26 +523,44 @@ class _PlatePickerSheetState extends State<_PlatePickerSheet> {
                                   RegExp(r'\s+'),
                                   '',
                                 );
-                        return DesignListTile(
-                          padding: EdgeInsets.symmetric(
-                            vertical: tokens.spaceSm,
+                        return Opacity(
+                          opacity: alreadyCaught ? 0.65 : 1.0,
+                          child: DesignListTile(
+                            padding: EdgeInsets.symmetric(
+                              vertical: tokens.spaceSm,
+                            ),
+                            leading: LicensePlateMiniBadge(
+                              code: item.code,
+                              countryCode: item.countryCode,
+                              caught: alreadyCaught,
+                              width: 68,
+                              height: 34,
+                            ),
+                            title: item.regionName,
+                            subtitle: item.subtitleWithOrigin,
+                            trailing: alreadyCaught
+                                ? DesignBadge(
+                                    label: 'Gesammelt',
+                                    color: tokens.success,
+                                  )
+                                : isExact
+                                ? DesignBadge(
+                                    label: 'Exakt',
+                                    color: tokens.primary,
+                                  )
+                                : null,
+                            onTap: () {
+                              if (alreadyCaught) {
+                                showDesignToast(
+                                  ctx,
+                                  '${item.code} ist bereits in deiner Sammlung.',
+                                  tone: DesignToastTone.info,
+                                );
+                                return;
+                              }
+                              Navigator.of(ctx).pop(item);
+                            },
                           ),
-                          leading: LicensePlateMiniBadge(
-                            code: item.code,
-                            countryCode: item.countryCode,
-                            width: 68,
-                            height: 34,
-                          ),
-                          title: item.regionName,
-                          subtitle:
-                              '${item.subdivision} · ${item.category.label}',
-                          trailing: isExact
-                              ? DesignBadge(
-                                  label: 'Exakt',
-                                  color: tokens.primary,
-                                )
-                              : null,
-                          onTap: () => Navigator.of(ctx).pop(item),
                         );
                       },
                     ),
@@ -496,7 +604,9 @@ class _ConfirmCatchSheet extends StatelessWidget {
         DesignText(plate.regionName, style: DesignTextStyle.subtitle),
         SizedBox(height: tokens.spaceXs),
         DesignText(
-          '${plate.subdivision} · ${plate.category.label}',
+          plate.originName != null && plate.originName!.isNotEmpty
+              ? 'ehem. ${plate.originName} · ${plate.subdivision}'
+              : '${plate.subdivision} · ${plate.category.label}',
           style: DesignTextStyle.label,
           color: tokens.textLow,
         ),

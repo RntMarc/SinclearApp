@@ -1,25 +1,19 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_activity_heatmap.dart';
 import '../../../design/widgets/composite/design_bar_chart.dart';
-import '../../../design/widgets/composite/design_donut_chart.dart';
-import '../../../design/widgets/composite/design_stat_tile.dart';
 import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_progress_bar.dart';
 import '../models/license_plate_models.dart';
-import '../utils/license_plate_geo.dart';
 import '../utils/license_plate_stats.dart';
-import 'germany_region_map.dart';
 import 'license_plate_badge.dart';
 
-/// Hero-Karte im Übersicht-Tab (inspiriert vom Sammler-Home-Screen):
+/// Hero-Karte im Übersicht-Tab:
 /// Flagge, großer Zähler, Fortschritt zum nächsten Meilenstein und Bundesländer.
 class LicensePlateHeroCard extends StatelessWidget {
   const LicensePlateHeroCard({
@@ -161,26 +155,18 @@ class _InlineMetric extends StatelessWidget {
   }
 }
 
-/// Zwei Nebeneinander-Karten: Serie & „Am aktivsten“ (letzte 30 Tage).
-class LicensePlateStreakRow extends StatelessWidget {
-  const LicensePlateStreakRow({required this.stats, super.key});
+/// Kompakte Highlights-Zeile: „Am aktivsten (30 Tage)“ & „Bundesländer“.
+class LicensePlateHighlightsRow extends StatelessWidget {
+  const LicensePlateHighlightsRow({required this.stats, super.key});
 
   final LicensePlateStats stats;
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final streakTarget = stats.currentStreakDays < 3
-        ? 3
-        : stats.currentStreakDays < 7
-        ? 7
-        : stats.currentStreakDays < 14
-        ? 14
-        : 30;
-    final streakFrac = (stats.currentStreakDays / streakTarget).clamp(0.0, 1.0);
-    final streakLabel = stats.currentStreakDays == 1
-        ? '1 Tag in Serie'
-        : '${stats.currentStreakDays} Tage in Serie';
+    final subFrac = stats.totalSubdivisions > 0
+        ? (stats.startedSubdivisions / stats.totalSubdivisions).clamp(0.0, 1.0)
+        : 0.0;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -194,19 +180,12 @@ class LicensePlateStreakRow extends StatelessWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Icon(
-                      Icons.local_fire_department_rounded,
-                      size: 18,
-                      color: stats.currentStreakDays > 0
-                          ? tokens.warning
-                          : tokens.textLow,
-                    ),
+                    Icon(Icons.map_rounded, size: 18, color: tokens.primary),
                     SizedBox(width: tokens.spaceXs),
-                    Expanded(
+                    const Expanded(
                       child: DesignText(
-                        streakLabel,
+                        'Bundesländer',
                         style: DesignTextStyle.label,
-                        color: tokens.textHigh,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -214,12 +193,21 @@ class LicensePlateStreakRow extends StatelessWidget {
                   ],
                 ),
                 SizedBox(height: tokens.spaceSm),
-                DesignProgressBar(value: streakFrac, color: tokens.warning),
+                DesignProgressBar(
+                  value: subFrac,
+                  color:
+                      stats.completedSubdivisions == stats.totalSubdivisions &&
+                          stats.totalSubdivisions > 0
+                      ? tokens.success
+                      : tokens.primary,
+                ),
                 SizedBox(height: tokens.spaceXs),
                 DesignText(
-                  'Rekord: ${stats.bestStreakDays} T.',
+                  '${stats.startedSubdivisions}/${stats.totalSubdivisions} · ${stats.completedSubdivisions} komplett',
                   style: DesignTextStyle.label,
                   color: tokens.textLow,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -274,12 +262,11 @@ class LicensePlateStreakRow extends StatelessWidget {
   }
 }
 
-/// Fortschritts-Ring mit Deutschland-Silhouette + Kategorie-Donut.
+/// Schlanke Fortschritts-Karte mit Balken (ohne Kreisdiagramm / Ring).
 class LicensePlateProgressCard extends StatelessWidget {
-  const LicensePlateProgressCard({required this.stats, this.geo, super.key});
+  const LicensePlateProgressCard({required this.stats, super.key});
 
   final LicensePlateStats stats;
-  final GermanyGeoData? geo;
 
   @override
   Widget build(BuildContext context) {
@@ -291,146 +278,57 @@ class LicensePlateProgressCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Expanded(
-                child: Column(
-                  children: <Widget>[
-                    DesignStatTile(
-                      label: 'Regulär',
-                      value: '${stats.regularCaught} / ${stats.regularTotal}',
-                      icon: Icons.directions_car_rounded,
-                    ),
-                    SizedBox(height: tokens.spaceSm),
-                    DesignStatTile(
-                      label: 'Altkennzeichen',
-                      value: '${stats.altCaught} / ${stats.altTotal}',
-                      icon: Icons.history_rounded,
-                    ),
-                  ],
+              const Expanded(
+                child: DesignText(
+                  'Fortschritt',
+                  style: DesignTextStyle.subtitle,
                 ),
               ),
-              SizedBox(width: tokens.spaceMd),
-              SizedBox(
-                width: 132,
-                height: 132,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: <Widget>[
-                    if (geo != null)
-                      GermanyMiniSilhouette(geo: geo!, stats: stats, size: 98),
-                    CustomPaint(
-                      size: const Size.square(132),
-                      painter: _RingProgressPainter(
-                        fraction: stats.fraction,
-                        trackColor: tokens.surfaceVariant,
-                        fillColor:
-                            stats.fraction >= 1.0 && stats.totalPlates > 0
-                            ? tokens.success
-                            : tokens.primary,
-                      ),
-                    ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        DesignText(
-                          '${stats.caughtCount}',
-                          style: DesignTextStyle.display,
-                          color: tokens.primary,
-                        ),
-                        DesignText(
-                          'von ${stats.totalPlates}',
-                          style: DesignTextStyle.label,
-                          color: tokens.textLow,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+              DesignText(
+                '${stats.caughtCount} / ${stats.totalPlates} (${stats.percent} %)',
+                style: DesignTextStyle.label,
+                color: tokens.textLow,
               ),
             ],
           ),
-          if (stats.caughtCount > 0) ...<Widget>[
-            SizedBox(height: tokens.spaceLg),
-            const DesignDivider(),
-            SizedBox(height: tokens.spaceMd),
-            const DesignText(
-              'Verteilung nach Kategorie',
-              style: DesignTextStyle.label,
-            ),
-            SizedBox(height: tokens.spaceSm),
-            DesignDonutChart(
-              size: 124,
-              strokeWidth: 18,
-              centerTitle: '${stats.caughtCount}',
-              centerSubtitle: 'Funde',
-              slices: <DesignDonutSlice>[
-                DesignDonutSlice(
-                  label: 'Regulär',
-                  value: stats.regularCaught.toDouble(),
-                  valueText: '${stats.regularCaught}',
-                  color: tokens.primary,
-                ),
-                DesignDonutSlice(
-                  label: 'Altkennzeichen',
-                  value: stats.altCaught.toDouble(),
-                  valueText: '${stats.altCaught}',
-                  color: tokens.accentB,
-                ),
-              ],
-            ),
-          ],
+          SizedBox(height: tokens.spaceSm),
+          DesignProgressBar(
+            value: stats.fraction,
+            height: 8,
+            color: stats.fraction >= 1.0 && stats.totalPlates > 0
+                ? tokens.success
+                : tokens.primary,
+          ),
+          SizedBox(height: tokens.spaceMd),
+          Wrap(
+            spacing: tokens.spaceLg,
+            runSpacing: tokens.spaceXs,
+            children: <Widget>[
+              _InlineMetric(
+                icon: Icons.directions_car_rounded,
+                color: tokens.primary,
+                value: '${stats.regularCaught}/${stats.regularTotal}',
+                label: 'Regulär',
+              ),
+              _InlineMetric(
+                icon: Icons.history_rounded,
+                color: tokens.accentB,
+                value: '${stats.altCaught}/${stats.altTotal}',
+                label: 'Altkennzeichen',
+              ),
+              _InlineMetric(
+                icon: Icons.verified_rounded,
+                color: tokens.success,
+                value:
+                    '${stats.completedSubdivisions}/${stats.totalSubdivisions}',
+                label: 'Bundesländer komplett',
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
-}
-
-class _RingProgressPainter extends CustomPainter {
-  const _RingProgressPainter({
-    required this.fraction,
-    required this.trackColor,
-    required this.fillColor,
-  });
-
-  final double fraction;
-  final Color trackColor;
-  final Color fillColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 10.0;
-    final rect =
-        const Offset(stroke / 2, stroke / 2) &
-        Size(size.width - stroke, size.height - stroke);
-    canvas.drawArc(
-      rect,
-      0,
-      math.pi * 2,
-      false,
-      Paint()
-        ..color = trackColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke,
-    );
-    if (fraction > 0) {
-      canvas.drawArc(
-        rect,
-        -math.pi / 2,
-        math.pi * 2 * fraction.clamp(0.0, 1.0),
-        false,
-        Paint()
-          ..color = fillColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _RingProgressPainter oldDelegate) =>
-      oldDelegate.fraction != fraction ||
-      oldDelegate.trackColor != trackColor ||
-      oldDelegate.fillColor != fillColor;
 }
 
 /// Horizontal scrollbare Abzeichen-/Meilenstein-Karten (mit Shadow-Schutz).
@@ -540,7 +438,6 @@ class LicensePlateBadgesRow extends StatelessWidget {
     'map' => Icons.map_rounded,
     'workspace_premium' => Icons.workspace_premium_rounded,
     'military_tech' => Icons.military_tech_rounded,
-    'flame' => Icons.local_fire_department_rounded,
     'history' => Icons.history_rounded,
     'verified' => Icons.verified_rounded,
     'explore' => Icons.explore_rounded,
@@ -549,7 +446,7 @@ class LicensePlateBadgesRow extends StatelessWidget {
   };
 }
 
-/// Aktivitäts-Heatmap & Monats-Balkendiagramm (umschaltbar wie in Minecraft).
+/// Aktivitäts-Heatmap & Monats-Balkendiagramm.
 class LicensePlateActivityCard extends StatefulWidget {
   const LicensePlateActivityCard({required this.stats, super.key});
 
@@ -561,7 +458,7 @@ class LicensePlateActivityCard extends StatefulWidget {
 }
 
 class _LicensePlateActivityCardState extends State<LicensePlateActivityCard> {
-  int _mode = 0; // 0 = Heatmap, 1 = Monate
+  int _mode = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -615,7 +512,7 @@ class _LicensePlateActivityCardState extends State<LicensePlateActivityCard> {
   }
 }
 
-/// „Kürzlich erfasst“-Sektion mit realistischen Mini-Kennzeichen.
+/// „Kürzlich erfasst“-Sektion mit realistischen Mini-Kennzeichen & Herkunft.
 class LicensePlateRecentSection extends StatelessWidget {
   const LicensePlateRecentSection({
     required this.catches,
@@ -675,7 +572,9 @@ class LicensePlateRecentSection extends StatelessWidget {
                         linkify: false,
                       ),
                       DesignText(
-                        item.subdivision,
+                        item.originName != null && item.originName!.isNotEmpty
+                            ? 'ehem. ${item.originName} · ${item.subdivision}'
+                            : item.subdivision,
                         style: DesignTextStyle.label,
                         color: tokens.textLow,
                         maxLines: 1,

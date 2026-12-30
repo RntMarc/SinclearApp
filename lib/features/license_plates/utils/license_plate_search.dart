@@ -2,21 +2,25 @@ import '../models/license_plate_models.dart';
 
 /// Berechnet die Sortier-Priorität eines Suchtreffers.
 ///
-/// Kennzeichen-Kürzel haben immer Vorrang vor Regions- oder Bundeslandnamen:
+/// Kennzeichen-Kürzel haben immer Vorrang vor Regions-, Herkunfts- oder
+/// Bundeslandnamen:
 /// 0 = exaktes Kürzel, 1 = Kürzel beginnt mit Suche, 2 = Kürzel enthält Suche,
 /// 3 = Region beginnt mit Suche, 4 = Wortanfang in Region, 5 = Region enthält
-/// Suche, 6 = Bundesland enthält Suche, -1 = kein Treffer.
+/// Suche, 6 = historischer Name (Altkennzeichen) enthält Suche,
+/// 7 = Bundesland enthält Suche, -1 = kein Treffer.
 int licensePlateSearchRank({
   required String code,
   required String regionName,
   required String subdivision,
   required String query,
+  String? originName,
 }) {
   final q = query.trim().toUpperCase().replaceAll(RegExp(r'\s+'), '');
   if (q.isEmpty) return 0;
 
   final c = code.trim().toUpperCase();
   final r = regionName.toUpperCase();
+  final o = originName?.toUpperCase() ?? '';
   final s = subdivision.toUpperCase();
 
   if (c == q) return 0;
@@ -28,7 +32,8 @@ int licensePlateSearchRank({
   final words = r.split(RegExp(r'[\s\-/,()]+'));
   if (words.any((w) => w.startsWith(qRaw))) return 4;
   if (r.contains(qRaw)) return 5;
-  if (s.contains(qRaw)) return 6;
+  if (o.isNotEmpty && o.contains(qRaw)) return 6;
+  if (s.contains(qRaw)) return 7;
   return -1;
 }
 
@@ -43,6 +48,7 @@ List<LicensePlateCatalogItem> filterAndSortLicensePlates(
     codeOf: (i) => i.code,
     regionOf: (i) => i.regionName,
     subdivisionOf: (i) => i.subdivision,
+    originOf: (i) => i.originName,
   );
 }
 
@@ -53,6 +59,7 @@ List<T> filterAndSortByPlate<T>(
   required String Function(T item) codeOf,
   required String Function(T item) regionOf,
   required String Function(T item) subdivisionOf,
+  String? Function(T item)? originOf,
 }) {
   final trimmed = query.trim();
   if (trimmed.isEmpty) {
@@ -72,6 +79,7 @@ List<T> filterAndSortByPlate<T>(
       code: code,
       regionName: regionOf(item),
       subdivision: subdivisionOf(item),
+      originName: originOf?.call(item),
       query: trimmed,
     );
     if (rank >= 0) {

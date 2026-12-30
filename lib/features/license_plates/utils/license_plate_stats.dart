@@ -64,8 +64,6 @@ class LicensePlateStats {
     required this.subdivisions,
     required this.completedSubdivisions,
     required this.startedSubdivisions,
-    required this.currentStreakDays,
-    required this.bestStreakDays,
     required this.mostActiveSubdivision,
     required this.mostActiveCount30d,
     required this.gpsCatchCount,
@@ -90,8 +88,6 @@ class LicensePlateStats {
   final List<SubdivisionProgress> subdivisions;
   final int completedSubdivisions;
   final int startedSubdivisions;
-  final int currentStreakDays;
-  final int bestStreakDays;
   final String? mostActiveSubdivision;
   final int mostActiveCount30d;
   final int gpsCatchCount;
@@ -120,8 +116,6 @@ class LicensePlateStats {
   }
 
   /// Berechnet alle Kennzahlen aus Katalog + Fundliste eines Spielers.
-  ///
-  /// [now] kann für deterministische Tests übergeben werden.
   static LicensePlateStats compute({
     required List<LicensePlateCatalogItem> catalog,
     required List<LicensePlateUserCatch> catches,
@@ -186,7 +180,6 @@ class LicensePlateStats {
     final completedSub = subdivisions.where((s) => s.isComplete).length;
     final startedSub = subdivisions.where((s) => s.isStarted).length;
 
-    // Sort catches newest first for recent/last/first calculation.
     final sortedCatches = List<LicensePlateUserCatch>.from(catches);
     sortedCatches.sort((a, b) {
       final da = parseApiInstant(a.caughtAt);
@@ -224,8 +217,6 @@ class LicensePlateStats {
         mostActiveSub = entry.key;
       }
     }
-
-    final streaks = _computeStreaks(dayCounts.keys.toList(), todayLocal);
 
     final heatmapStart = todayLocal.subtract(const Duration(days: 111));
     final heatmapDays = <DesignHeatmapDay>[
@@ -327,22 +318,6 @@ class LicensePlateStats {
         iconName: 'military_tech',
       ),
       LicensePlateBadge(
-        id: 'streak_3',
-        title: '3-Tage-Serie',
-        subtitle: 'Dranbleiben',
-        current: streaks.best,
-        target: 3,
-        iconName: 'flame',
-      ),
-      LicensePlateBadge(
-        id: 'streak_7',
-        title: 'Wochen-Serie',
-        subtitle: '7 Tage in Folge',
-        current: streaks.best,
-        target: 7,
-        iconName: 'flame',
-      ),
-      LicensePlateBadge(
         id: 'alt_10',
         title: 'Nostalgiker',
         subtitle: '10 Altkennzeichen',
@@ -403,8 +378,6 @@ class LicensePlateStats {
       subdivisions: subdivisions,
       completedSubdivisions: completedSub,
       startedSubdivisions: startedSub,
-      currentStreakDays: streaks.current,
-      bestStreakDays: streaks.best,
       mostActiveSubdivision: mostActiveSub,
       mostActiveCount30d: mostActiveCount,
       gpsCatchCount: gpsCount,
@@ -421,8 +394,7 @@ class LicensePlateStats {
     );
   }
 
-  /// Baut synthetische [LicensePlateUserCatch]-Objekte aus dem eigenen Katalog,
-  /// um Stats sofort anzeigen zu können bevor `/users/{me}` antwortet.
+  /// Baut synthetische [LicensePlateUserCatch]-Objekte aus dem eigenen Katalog.
   static List<LicensePlateUserCatch> catchesFromCatalog(
     List<LicensePlateCatalogItem> catalog,
   ) {
@@ -435,6 +407,7 @@ class LicensePlateStats {
             countryCode: item.countryCode,
             code: item.code,
             regionName: item.regionName,
+            originName: item.originName,
             subdivision: item.subdivision,
             category: item.category,
             caughtAt:
@@ -445,41 +418,4 @@ class LicensePlateStats {
   }
 
   static DateTime _localDay(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
-
-  static ({int current, int best}) _computeStreaks(
-    List<DateTime> uniqueDays,
-    DateTime today,
-  ) {
-    if (uniqueDays.isEmpty) return (current: 0, best: 0);
-    final sorted = List<DateTime>.from(uniqueDays)..sort();
-
-    var best = 1;
-    var run = 1;
-    for (var i = 1; i < sorted.length; i++) {
-      final diff = sorted[i].difference(sorted[i - 1]).inDays;
-      if (diff == 1) {
-        run++;
-        if (run > best) best = run;
-      } else if (diff > 1) {
-        run = 1;
-      }
-    }
-
-    final daySet = sorted.toSet();
-    final yesterday = today.subtract(const Duration(days: 1));
-    DateTime? cursor;
-    if (daySet.contains(today)) {
-      cursor = today;
-    } else if (daySet.contains(yesterday)) {
-      cursor = yesterday;
-    }
-
-    var current = 0;
-    while (cursor != null && daySet.contains(cursor)) {
-      current++;
-      cursor = cursor.subtract(const Duration(days: 1));
-    }
-
-    return (current: current, best: best);
-  }
 }

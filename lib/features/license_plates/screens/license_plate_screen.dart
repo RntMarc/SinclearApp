@@ -312,8 +312,11 @@ class _LicensePlateScreenState extends State<LicensePlateScreen> {
   }
 
   Future<void> _quickCapture() async {
-    final uncaught = _catalog.where((i) => !i.isCaughtByMe).toList();
-    final saved = await captureLicensePlate(context, uncaughtCatalog: uncaught);
+    final saved = await captureLicensePlate(
+      context,
+      catalog: _catalog,
+      countryCode: _selectedCountry,
+    );
     if (saved && mounted) {
       await _loadAll();
     }
@@ -750,7 +753,7 @@ class _OverviewTab extends StatelessWidget {
                   onTapProgress: onOpenCollection,
                 ),
                 SizedBox(height: tokens.spaceMd),
-                LicensePlateStreakRow(stats: stats),
+                LicensePlateHighlightsRow(stats: stats),
                 SizedBox(height: tokens.spaceMd),
                 Row(
                   children: <Widget>[
@@ -831,7 +834,7 @@ class _OverviewTab extends StatelessWidget {
                   onTapPlate: onOpenPlate,
                 ),
                 SizedBox(height: tokens.spaceLg),
-                LicensePlateProgressCard(stats: stats, geo: geo),
+                LicensePlateProgressCard(stats: stats),
                 SizedBox(height: tokens.spaceLg),
                 LicensePlateActivityCard(stats: stats),
               ],
@@ -1151,7 +1154,7 @@ class _CollectionTab extends StatelessWidget {
                                     linkify: false,
                                   ),
                                   DesignText(
-                                    '${item.subdivision} · ${item.category.label}',
+                                    item.subtitleWithOrigin,
                                     style: DesignTextStyle.label,
                                     color: tokens.textLow,
                                     maxLines: 1,
@@ -1513,7 +1516,9 @@ void _showPinSheet(
                     maxLines: 2,
                   ),
                   DesignText(
-                    pin.subdivision,
+                    pin.originName != null && pin.originName!.isNotEmpty
+                        ? 'ehem. ${pin.originName} · ${pin.subdivision}'
+                        : pin.subdivision,
                     style: DesignTextStyle.label,
                     color: tokens.textLow,
                   ),

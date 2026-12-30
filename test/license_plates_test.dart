@@ -389,10 +389,75 @@ void main() {
       expect(stats.altCaught, 1);
       expect(stats.completedSubdivisions, 1); // Berlin 1/1
       expect(stats.startedSubdivisions, 2); // Berlin + NRW
-      expect(stats.currentStreakDays, 2);
-      expect(stats.bestStreakDays, 2);
       expect(stats.gpsCatchCount, 1);
       expect(stats.badges.any((b) => b.id == 'state_1' && b.unlocked), isTrue);
+      expect(stats.badges.any((b) => b.id.startsWith('streak_')), isFalse);
+    });
+  });
+
+  group('Vector map projection aspect ratio', () {
+    test(
+      'mercatorY uses degrees so Germany keeps realistic portrait ratio',
+      () {
+        const minLng = 5.87;
+        const maxLng = 15.04;
+        const minLat = 47.27;
+        const maxLat = 55.06;
+        final geoW = maxLng - minLng;
+        final geoH = mercatorY(maxLat) - mercatorY(minLat);
+        final ratio = geoW / geoH;
+        // Real Germany width/height in Web Mercator is ~0.73 (portrait).
+        expect(ratio, greaterThan(0.6));
+        expect(ratio, lessThan(0.9));
+      },
+    );
+  });
+
+  group('originName & OCR models', () {
+    test('includes historical origin in subtitle and search ranking', () {
+      const item = LicensePlateCatalogItem(
+        id: 'p-mon',
+        countryCode: 'DE',
+        code: 'MON',
+        regionName: 'Städteregion Aachen',
+        originName: 'Monschau',
+        subdivision: 'Nordrhein-Westfalen',
+        category: LicensePlateCategory.altkennzeichen,
+        communityFinderCount: 0,
+      );
+      expect(item.subtitleWithOrigin, 'ehem. Monschau · Nordrhein-Westfalen');
+      expect(
+        filterAndSortLicensePlates(<LicensePlateCatalogItem>[item], 'monschau'),
+        equals(<LicensePlateCatalogItem>[item]),
+      );
+    });
+
+    test('parses OCR response and ocrAvailable flag', () {
+      final settings = LicensePlateSettings.fromJson(<String, dynamic>{
+        'gpsMode': 'approx',
+        'gpsVisibility': 'all',
+        'onboardingCompleted': true,
+        'ocrAvailable': true,
+      });
+      expect(settings.ocrAvailable, isTrue);
+
+      final ocr = LicensePlateOcrResult.fromJson(<String, dynamic>{
+        'rawPlate': 'MON AB 12',
+        'candidates': <dynamic>[
+          <String, dynamic>{
+            'plateId': 'p-mon',
+            'code': 'MON',
+            'regionName': 'Städteregion Aachen',
+            'originName': 'Monschau',
+            'subdivision': 'Nordrhein-Westfalen',
+            'score': 0.94,
+            'alreadyCaught': false,
+          },
+        ],
+      });
+      expect(ocr.rawPlate, 'MON AB 12');
+      expect(ocr.candidates.single.code, 'MON');
+      expect(ocr.candidates.single.originName, 'Monschau');
     });
   });
 

@@ -318,6 +318,15 @@ class _PlateHeaderCard extends StatelessWidget {
           ),
           SizedBox(height: tokens.spaceMd),
           DesignText(plate.regionName, style: DesignTextStyle.subtitle),
+          if (plate.originName != null &&
+              plate.originName!.isNotEmpty) ...<Widget>[
+            SizedBox(height: tokens.spaceXs),
+            DesignText(
+              'Ursprünglich: ${plate.originName}',
+              style: DesignTextStyle.body,
+              color: tokens.textLow,
+            ),
+          ],
           SizedBox(height: tokens.spaceXs),
           Wrap(
             spacing: tokens.spaceSm,

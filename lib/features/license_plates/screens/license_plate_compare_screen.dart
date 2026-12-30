@@ -320,28 +320,6 @@ class _LicensePlateCompareScreenState extends State<LicensePlateCompareScreen> {
         ],
       ),
       DesignComparisonRow(
-        label: 'Aktuelle Serie',
-        values: <String>[
-          '${leftStats.currentStreakDays} T.',
-          '${rightStats.currentStreakDays} T.',
-        ],
-        sortValues: <double?>[
-          leftStats.currentStreakDays.toDouble(),
-          rightStats.currentStreakDays.toDouble(),
-        ],
-      ),
-      DesignComparisonRow(
-        label: 'Beste Serie',
-        values: <String>[
-          '${leftStats.bestStreakDays} T.',
-          '${rightStats.bestStreakDays} T.',
-        ],
-        sortValues: <double?>[
-          leftStats.bestStreakDays.toDouble(),
-          rightStats.bestStreakDays.toDouble(),
-        ],
-      ),
-      DesignComparisonRow(
         label: 'Abzeichen',
         values: <String>[
           '${leftStats.unlockedBadgesCount}',
@@ -591,7 +569,7 @@ class _LicensePlateCompareScreenState extends State<LicensePlateCompareScreen> {
                                 linkify: false,
                               ),
                               DesignText(
-                                '${item.subdivision} · ${item.category.label}',
+                                item.subtitleWithOrigin,
                                 style: DesignTextStyle.label,
                                 color: tokens.textLow,
                                 maxLines: 1,

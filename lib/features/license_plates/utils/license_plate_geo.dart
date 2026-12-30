@@ -417,8 +417,9 @@ List<String> matchRegionToDistricts(
   return matched.toList();
 }
 
-/// Mercator-Hilfsprojektion für unverzerrte Deutschland-Darstellung.
+/// Mercator-Hilfsprojektion in Grad (passend zu `lng` in Grad) für unverzerrte
+/// Deutschland-Darstellung.
 double mercatorY(double latDeg) {
   final rad = latDeg.clamp(-85.0, 85.0) * math.pi / 180.0;
-  return math.log(math.tan(math.pi / 4.0 + rad / 2.0));
+  return math.log(math.tan(math.pi / 4.0 + rad / 2.0)) * 180.0 / math.pi;
 }

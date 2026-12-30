@@ -184,6 +184,22 @@ class LicensePlateService {
     return LicensePlateSettings.fromJson(json['data'] as Map<String, dynamic>);
   }
 
+  /// Fragt auf expliziten Nutzer-Knopfdruck OCR-Kürzelvorschläge an.
+  Future<LicensePlateOcrResult> recognizePlate({
+    required Uint8List photoBytes,
+    String country = 'DE',
+  }) async {
+    final json = await _api.post(
+      '/arcade/license-plates/recognize',
+      body: <String, dynamic>{
+        'image': base64Encode(photoBytes),
+        'country': country,
+      },
+      token: await _token(),
+    );
+    return LicensePlateOcrResult.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
   Future<LicensePlateSettings> updateSettings({
     required LicensePlateGpsMode gpsMode,
     required LicensePlateGpsVisibility gpsVisibility,
