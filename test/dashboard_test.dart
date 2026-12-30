@@ -28,6 +28,7 @@ import 'package:sinclear_beyond/features/feedback/services/feedback_service.dart
 import 'package:sinclear_beyond/features/forum/services/forum_service.dart';
 import 'package:sinclear_beyond/features/games/services/games_service.dart';
 import 'package:sinclear_beyond/features/arcade/services/arcade_service.dart';
+import 'package:sinclear_beyond/features/license_plates/services/license_plate_service.dart';
 import 'package:sinclear_beyond/features/home/dashboard_cache.dart';
 import 'package:sinclear_beyond/features/home/dashboard_controller.dart';
 import 'package:sinclear_beyond/features/home/dashboard_layout_store.dart';
@@ -814,6 +815,7 @@ AppScope _buildScope({
     forum: forum,
     games: games,
     arcade: arcade,
+    licensePlates: LicensePlateService(api: api, auth: auth),
     chat: chat,
     locationSharing: locationSharing,
     recipes: recipes,

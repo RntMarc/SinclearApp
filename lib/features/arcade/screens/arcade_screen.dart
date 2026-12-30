@@ -227,6 +227,10 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   }
 
   Future<void> _play(ArcadeGame game) async {
+    if (game.isFlutter) {
+      context.push(game.flutterRoute ?? '/arcade/${game.slug}');
+      return;
+    }
     if (_starting.contains(game.slug)) return;
     setState(() => _starting.add(game.slug));
     try {
@@ -374,7 +378,9 @@ class _GameCard extends StatelessWidget {
           ],
           SizedBox(height: tokens.spaceSm),
           DesignText(
-            'Wertung: $better',
+            game.isFlutter
+                ? 'App-Spiel · Wertung: $better'
+                : 'Wertung: $better',
             style: DesignTextStyle.label,
             color: tokens.textLow,
           ),

@@ -24,6 +24,8 @@ Uint8List? compressImage(
   Uint8List bytes, {
   int maxDimension = _defaultMaxDimension,
   int maxBytes = _maxBytes,
+  int initialQuality = _initialQuality,
+  int minQuality = _minQuality,
 }) {
   final decoded = img.decodeImage(bytes);
   if (decoded == null) {
@@ -48,10 +50,10 @@ Uint8List? compressImage(
     _log.fine('compressImage: resized to ${resized.width}x${resized.height}');
   }
 
-  var quality = _initialQuality;
+  var quality = initialQuality;
   Uint8List? lastEncoded;
 
-  while (quality >= _minQuality) {
+  while (quality >= minQuality) {
     final encoded = Uint8List.fromList(
       img.encodeJpg(resized, quality: quality),
     );
@@ -72,7 +74,7 @@ Uint8List? compressImage(
       interpolation: img.Interpolation.linear,
     );
     final encoded = Uint8List.fromList(
-      img.encodeJpg(downscaled, quality: _minQuality),
+      img.encodeJpg(downscaled, quality: minQuality),
     );
     _log.fine(
       'compressImage: aggressive scale ${downscaled.width}x'

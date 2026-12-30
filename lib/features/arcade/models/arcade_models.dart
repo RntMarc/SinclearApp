@@ -46,8 +46,20 @@ enum ScoringMode {
       value == 'daily' ? ScoringMode.daily : ScoringMode.allTime;
 }
 
-/// Ein aktives, selbst gehostetes Arcade-Browser-Spiel aus dem Katalog
-/// (`GET /arcade/games`).
+/// Start-Modus eines Arcade-Spiels.
+enum ArcadeLaunchMode {
+  /// Selbst gehostetes Browser-Spiel (`playUrl`).
+  web,
+
+  /// Natives Flutter-Spiel innerhalb der App (`flutterRoute`).
+  flutter;
+
+  static ArcadeLaunchMode fromJson(Object? value) =>
+      value == 'flutter' ? ArcadeLaunchMode.flutter : ArcadeLaunchMode.web;
+}
+
+/// Ein aktives, selbst gehostetes Arcade-Browser-Spiel oder natives
+/// Flutter-Spiel aus dem Katalog (`GET /arcade/games`).
 class ArcadeGame {
   const ArcadeGame({
     required this.id,
@@ -57,6 +69,8 @@ class ArcadeGame {
     this.thumbnailUrl,
     required this.scoreDirection,
     required this.scoringMode,
+    this.launchMode = ArcadeLaunchMode.web,
+    this.flutterRoute,
     required this.playUrl,
   });
 
@@ -67,11 +81,14 @@ class ArcadeGame {
   final String? thumbnailUrl;
   final ScoreDirection scoreDirection;
   final ScoringMode scoringMode;
+  final ArcadeLaunchMode launchMode;
+  final String? flutterRoute;
 
-  /// Basis-Play-URL ohne Session-Token.
+  /// Basis-Play-URL ohne Session-Token (leer bei `flutter`-Spielen).
   final String playUrl;
 
   bool get isDaily => scoringMode == ScoringMode.daily;
+  bool get isFlutter => launchMode == ArcadeLaunchMode.flutter;
 
   factory ArcadeGame.fromJson(Map<String, dynamic> json) {
     return ArcadeGame(
@@ -82,6 +99,8 @@ class ArcadeGame {
       thumbnailUrl: json['thumbnailUrl'] as String?,
       scoreDirection: ScoreDirection.fromJson(json['scoreDirection']),
       scoringMode: ScoringMode.fromJson(json['scoringMode']),
+      launchMode: ArcadeLaunchMode.fromJson(json['launchMode']),
+      flutterRoute: json['flutterRoute'] as String?,
       playUrl: json['playUrl'] as String? ?? '',
     );
   }

@@ -103,6 +103,8 @@ import '../features/games/screens/manage_games_screen.dart';
 import '../features/arcade/models/arcade_models.dart';
 import '../features/arcade/screens/arcade_leaderboard_screen.dart';
 import '../features/arcade/screens/arcade_screen.dart';
+import '../features/license_plates/screens/license_plate_detail_screen.dart';
+import '../features/license_plates/screens/license_plate_screen.dart';
 
 GoRouter createRouter(AuthService auth, {String? initialLocation}) {
   return GoRouter(
@@ -515,6 +517,18 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
             path: '/arcade',
             builder: (context, state) => const ArcadeScreen(),
             routes: [
+              GoRoute(
+                path: 'kennzeichensammler',
+                builder: (context, state) => const LicensePlateScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'plate/:plateId',
+                    builder: (context, state) => LicensePlateDetailScreen(
+                      plateId: state.pathParameters['plateId']!,
+                    ),
+                  ),
+                ],
+              ),
               GoRoute(
                 path: ':slug',
                 builder: (context, state) => ArcadeLeaderboardScreen(

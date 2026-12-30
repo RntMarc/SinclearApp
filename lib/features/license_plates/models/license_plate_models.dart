@@ -1,0 +1,436 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+/// GPS-Genauigkeitsstufe für den Kennzeichensammler.
+enum LicensePlateGpsMode {
+  none('none', 'Aus'),
+  approx('approx', 'Vergröbert (~1 km)'),
+  exact('exact', 'Exakt');
+
+  const LicensePlateGpsMode(this.apiValue, this.label);
+
+  final String apiValue;
+  final String label;
+
+  static LicensePlateGpsMode fromApi(Object? value) => switch (value) {
+    'none' => LicensePlateGpsMode.none,
+    'exact' => LicensePlateGpsMode.exact,
+    _ => LicensePlateGpsMode.approx,
+  };
+}
+
+/// Sichtbarkeit von GPS-Koordinaten anderer Nutzer.
+enum LicensePlateGpsVisibility {
+  private('private', 'Nur ich'),
+  closeFriends('close_friends', 'Enge Freunde'),
+  all('all', 'Alle');
+
+  const LicensePlateGpsVisibility(this.apiValue, this.label);
+
+  final String apiValue;
+  final String label;
+
+  static LicensePlateGpsVisibility fromApi(Object? value) => switch (value) {
+    'private' => LicensePlateGpsVisibility.private,
+    'close_friends' => LicensePlateGpsVisibility.closeFriends,
+    _ => LicensePlateGpsVisibility.all,
+  };
+}
+
+/// Kategorie eines Kennzeichens im Katalog.
+enum LicensePlateCategory {
+  regular('regular', 'Regulär'),
+  altkennzeichen('altkennzeichen', 'Altkennzeichen');
+
+  const LicensePlateCategory(this.apiValue, this.label);
+
+  final String apiValue;
+  final String label;
+
+  static LicensePlateCategory fromApi(Object? value) =>
+      value == 'altkennzeichen'
+      ? LicensePlateCategory.altkennzeichen
+      : LicensePlateCategory.regular;
+}
+
+/// Land im Kennzeichensammler inkl. Fortschrittszählern.
+class LicensePlateCountry {
+  const LicensePlateCountry({
+    required this.code,
+    required this.name,
+    required this.totalPlates,
+    required this.myCaughtCount,
+    required this.communityCaughtCount,
+  });
+
+  final String code;
+  final String name;
+  final int totalPlates;
+  final int myCaughtCount;
+  final int communityCaughtCount;
+
+  factory LicensePlateCountry.fromJson(Map<String, dynamic> json) {
+    return LicensePlateCountry(
+      code: json['code'] as String,
+      name: json['name'] as String,
+      totalPlates: (json['totalPlates'] as num?)?.toInt() ?? 0,
+      myCaughtCount: (json['myCaughtCount'] as num?)?.toInt() ?? 0,
+      communityCaughtCount:
+          (json['communityCaughtCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Kompakter Katalogeintrag (ohne Beweisfoto).
+class LicensePlateCatalogItem {
+  const LicensePlateCatalogItem({
+    required this.id,
+    required this.countryCode,
+    required this.code,
+    required this.regionName,
+    required this.subdivision,
+    required this.category,
+    this.myCatchId,
+    this.myCaughtAt,
+    required this.communityFinderCount,
+  });
+
+  final String id;
+  final String countryCode;
+  final String code;
+  final String regionName;
+  final String subdivision;
+  final LicensePlateCategory category;
+  final String? myCatchId;
+  final String? myCaughtAt;
+  final int communityFinderCount;
+
+  bool get isCaughtByMe => myCatchId != null;
+  bool get isCaughtByCommunity => communityFinderCount > 0;
+
+  factory LicensePlateCatalogItem.fromJson(Map<String, dynamic> json) {
+    return LicensePlateCatalogItem(
+      id: json['id'] as String,
+      countryCode: json['countryCode'] as String,
+      code: json['code'] as String,
+      regionName: json['regionName'] as String,
+      subdivision: json['subdivision'] as String,
+      category: LicensePlateCategory.fromApi(json['category']),
+      myCatchId: json['myCatchId'] as String?,
+      myCaughtAt: json['myCaughtAt'] as String?,
+      communityFinderCount:
+          (json['communityFinderCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Katalog-Antwort inkl. Bundesländer-/Regionsliste für Filter.
+class LicensePlateCatalogResponse {
+  const LicensePlateCatalogResponse({
+    required this.items,
+    required this.subdivisions,
+  });
+
+  final List<LicensePlateCatalogItem> items;
+  final List<String> subdivisions;
+}
+
+/// Kompakter Nutzerbezug für Finder und Karten-Pins.
+class LicensePlateUser {
+  const LicensePlateUser({
+    required this.id,
+    required this.displayName,
+    this.image,
+  });
+
+  final String id;
+  final String displayName;
+  final String? image;
+
+  factory LicensePlateUser.fromJson(Map<String, dynamic> json) {
+    return LicensePlateUser(
+      id: json['id'] as String,
+      displayName: json['displayName'] as String? ?? '',
+      image: json['image'] as String?,
+    );
+  }
+}
+
+/// Ein einzelner Fund in der Detailansicht (ohne Foto).
+class LicensePlateFinder {
+  const LicensePlateFinder({
+    required this.catchId,
+    required this.user,
+    required this.caughtAt,
+    required this.timezone,
+    this.latitude,
+    this.longitude,
+    required this.gpsPrecision,
+    required this.isOwn,
+  });
+
+  final String catchId;
+  final LicensePlateUser user;
+  final String caughtAt;
+  final String timezone;
+  final double? latitude;
+  final double? longitude;
+  final LicensePlateGpsMode gpsPrecision;
+  final bool isOwn;
+
+  bool get hasCoordinates =>
+      latitude != null &&
+      longitude != null &&
+      gpsPrecision != LicensePlateGpsMode.none;
+
+  factory LicensePlateFinder.fromJson(Map<String, dynamic> json) {
+    return LicensePlateFinder(
+      catchId: json['catchId'] as String,
+      user: LicensePlateUser.fromJson(json['user'] as Map<String, dynamic>),
+      caughtAt: json['caughtAt'] as String,
+      timezone: json['timezone'] as String? ?? 'Europe/Berlin',
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      gpsPrecision: LicensePlateGpsMode.fromApi(json['gpsPrecision']),
+      isOwn: json['isOwn'] as bool? ?? false,
+    );
+  }
+}
+
+/// Stammdaten eines Kennzeichens in der Detailansicht.
+class LicensePlateMeta {
+  const LicensePlateMeta({
+    required this.id,
+    required this.countryCode,
+    required this.code,
+    required this.regionName,
+    required this.subdivision,
+    required this.category,
+  });
+
+  final String id;
+  final String countryCode;
+  final String code;
+  final String regionName;
+  final String subdivision;
+  final LicensePlateCategory category;
+
+  factory LicensePlateMeta.fromJson(Map<String, dynamic> json) {
+    return LicensePlateMeta(
+      id: json['id'] as String,
+      countryCode: json['countryCode'] as String,
+      code: json['code'] as String,
+      regionName: json['regionName'] as String,
+      subdivision: json['subdivision'] as String,
+      category: LicensePlateCategory.fromApi(json['category']),
+    );
+  }
+}
+
+/// Vollständige Detailansicht eines Kennzeichens inkl. Finder-Liste.
+class LicensePlateDetail {
+  const LicensePlateDetail({
+    required this.plate,
+    this.myCatch,
+    required this.finders,
+  });
+
+  final LicensePlateMeta plate;
+  final LicensePlateFinder? myCatch;
+  final List<LicensePlateFinder> finders;
+
+  factory LicensePlateDetail.fromJson(Map<String, dynamic> json) {
+    final myCatchRaw = json['myCatch'];
+    final findersRaw = json['finders'] as List<dynamic>? ?? const <dynamic>[];
+    return LicensePlateDetail(
+      plate: LicensePlateMeta.fromJson(json['plate'] as Map<String, dynamic>),
+      myCatch: myCatchRaw is Map<String, dynamic>
+          ? LicensePlateFinder.fromJson(myCatchRaw)
+          : null,
+      finders: findersRaw
+          .map((e) => LicensePlateFinder.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+/// On-demand geladenes Beweisfoto.
+class LicensePlateCatchPhoto {
+  const LicensePlateCatchPhoto({
+    required this.bytes,
+    required this.mimeType,
+    required this.width,
+    required this.height,
+    required this.sizeBytes,
+  });
+
+  final Uint8List bytes;
+  final String mimeType;
+  final int width;
+  final int height;
+  final int sizeBytes;
+
+  factory LicensePlateCatchPhoto.fromJson(Map<String, dynamic> json) {
+    return LicensePlateCatchPhoto(
+      bytes: base64Decode(json['image'] as String),
+      mimeType: json['mimeType'] as String? ?? 'image/jpeg',
+      width: (json['width'] as num?)?.toInt() ?? 0,
+      height: (json['height'] as num?)?.toInt() ?? 0,
+      sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Pin auf der Fund-Karte.
+class LicensePlateMapPin {
+  const LicensePlateMapPin({
+    required this.catchId,
+    required this.plateId,
+    required this.countryCode,
+    required this.code,
+    required this.regionName,
+    required this.subdivision,
+    required this.category,
+    required this.user,
+    required this.caughtAt,
+    required this.timezone,
+    required this.latitude,
+    required this.longitude,
+    required this.gpsPrecision,
+    required this.isOwn,
+  });
+
+  final String catchId;
+  final String plateId;
+  final String countryCode;
+  final String code;
+  final String regionName;
+  final String subdivision;
+  final LicensePlateCategory category;
+  final LicensePlateUser user;
+  final String caughtAt;
+  final String timezone;
+  final double latitude;
+  final double longitude;
+  final LicensePlateGpsMode gpsPrecision;
+  final bool isOwn;
+
+  factory LicensePlateMapPin.fromJson(Map<String, dynamic> json) {
+    return LicensePlateMapPin(
+      catchId: json['catchId'] as String,
+      plateId: json['plateId'] as String,
+      countryCode: json['countryCode'] as String,
+      code: json['code'] as String,
+      regionName: json['regionName'] as String,
+      subdivision: json['subdivision'] as String,
+      category: LicensePlateCategory.fromApi(json['category']),
+      user: LicensePlateUser.fromJson(json['user'] as Map<String, dynamic>),
+      caughtAt: json['caughtAt'] as String,
+      timezone: json['timezone'] as String? ?? 'Europe/Berlin',
+      latitude: (json['latitude'] as num).toDouble(),
+      longitude: (json['longitude'] as num).toDouble(),
+      gpsPrecision: LicensePlateGpsMode.fromApi(json['gpsPrecision']),
+      isOwn: json['isOwn'] as bool? ?? false,
+    );
+  }
+}
+
+/// Eintrag der Kennzeichensammler-Rangliste.
+class LicensePlateLeaderboardEntry {
+  const LicensePlateLeaderboardEntry({
+    required this.rank,
+    required this.userId,
+    required this.name,
+    this.image,
+    required this.score,
+    this.reachedAt,
+  });
+
+  final int rank;
+  final String userId;
+  final String name;
+  final String? image;
+  final int score;
+  final String? reachedAt;
+
+  factory LicensePlateLeaderboardEntry.fromJson(Map<String, dynamic> json) {
+    return LicensePlateLeaderboardEntry(
+      rank: (json['rank'] as num).toInt(),
+      userId: json['userId'] as String,
+      name: json['name'] as String? ?? '',
+      image: json['image'] as String?,
+      score: (json['score'] as num).toInt(),
+      reachedAt: json['reachedAt'] as String?,
+    );
+  }
+}
+
+/// Paginierte Ranglisten-Antwort.
+class LicensePlateLeaderboard {
+  const LicensePlateLeaderboard({
+    required this.entries,
+    required this.page,
+    required this.limit,
+    required this.total,
+    required this.totalPages,
+    required this.country,
+    this.meRank,
+    this.meUserId,
+    this.meScore,
+  });
+
+  final List<LicensePlateLeaderboardEntry> entries;
+  final int page;
+  final int limit;
+  final int total;
+  final int totalPages;
+  final String country;
+  final int? meRank;
+  final String? meUserId;
+  final int? meScore;
+
+  factory LicensePlateLeaderboard.fromJson(Map<String, dynamic> json) {
+    final data = json['data'] as List<dynamic>? ?? const <dynamic>[];
+    final meta =
+        json['meta'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    final me = json['me'] as Map<String, dynamic>?;
+    return LicensePlateLeaderboard(
+      entries: data
+          .map(
+            (e) => LicensePlateLeaderboardEntry.fromJson(
+              e as Map<String, dynamic>,
+            ),
+          )
+          .toList(),
+      page: (meta['page'] as num?)?.toInt() ?? 1,
+      limit: (meta['limit'] as num?)?.toInt() ?? 20,
+      total: (meta['total'] as num?)?.toInt() ?? 0,
+      totalPages: (meta['totalPages'] as num?)?.toInt() ?? 0,
+      country: meta['country'] as String? ?? 'DE',
+      meRank: (me?['rank'] as num?)?.toInt(),
+      meUserId: me?['userId'] as String?,
+      meScore: (me?['score'] as num?)?.toInt(),
+    );
+  }
+}
+
+/// Persönliche GPS-Datenschutzeinstellungen.
+class LicensePlateSettings {
+  const LicensePlateSettings({
+    required this.gpsMode,
+    required this.gpsVisibility,
+    required this.onboardingCompleted,
+  });
+
+  final LicensePlateGpsMode gpsMode;
+  final LicensePlateGpsVisibility gpsVisibility;
+  final bool onboardingCompleted;
+
+  factory LicensePlateSettings.fromJson(Map<String, dynamic> json) {
+    return LicensePlateSettings(
+      gpsMode: LicensePlateGpsMode.fromApi(json['gpsMode']),
+      gpsVisibility: LicensePlateGpsVisibility.fromApi(json['gpsVisibility']),
+      onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
+    );
+  }
+}
