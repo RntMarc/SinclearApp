@@ -103,7 +103,9 @@ import '../features/games/screens/manage_games_screen.dart';
 import '../features/arcade/models/arcade_models.dart';
 import '../features/arcade/screens/arcade_leaderboard_screen.dart';
 import '../features/arcade/screens/arcade_screen.dart';
+import '../features/license_plates/screens/license_plate_compare_screen.dart';
 import '../features/license_plates/screens/license_plate_detail_screen.dart';
+import '../features/license_plates/screens/license_plate_player_screen.dart';
 import '../features/license_plates/screens/license_plate_screen.dart';
 
 GoRouter createRouter(AuthService auth, {String? initialLocation}) {
@@ -519,13 +521,39 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
             routes: [
               GoRoute(
                 path: 'kennzeichensammler',
-                builder: (context, state) => const LicensePlateScreen(),
+                builder: (context, state) => LicensePlateScreen(
+                  initialTab: state.uri.queryParameters['tab'],
+                  initialMapUserId: state.uri.queryParameters['userId'],
+                ),
                 routes: [
                   GoRoute(
                     path: 'plate/:plateId',
                     builder: (context, state) => LicensePlateDetailScreen(
                       plateId: state.pathParameters['plateId']!,
                     ),
+                  ),
+                  GoRoute(
+                    path: 'spieler/:userId',
+                    builder: (context, state) => LicensePlatePlayerScreen(
+                      userId: state.pathParameters['userId']!,
+                      initialCountry:
+                          state.uri.queryParameters['country'] ?? 'DE',
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'vergleich',
+                    builder: (context, state) {
+                      final raw = state.uri.queryParameters['userIds'] ?? '';
+                      final ids = raw
+                          .split(',')
+                          .map((s) => s.trim())
+                          .where((s) => s.isNotEmpty)
+                          .toList();
+                      return LicensePlateCompareScreen(
+                        userIds: ids,
+                        country: state.uri.queryParameters['country'] ?? 'DE',
+                      );
+                    },
                   ),
                 ],
               ),

@@ -1,11 +1,14 @@
 import 'dart:developer' as developer;
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_dialog.dart';
 import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
@@ -13,11 +16,14 @@ import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../../moderation/models/moderation_models.dart';
 import '../../moderation/widgets/moderation_request_sheet.dart';
 import '../models/license_plate_models.dart';
 import '../services/license_plate_capture_flow.dart';
+import '../widgets/license_plate_badge.dart';
 
 /// Detailansicht eines einzelnen Kennzeichens inkl. eigenem Status und
 /// Community-Finder-Liste. Beweisfotos werden ausschließlich auf Klick geladen.
@@ -103,30 +109,23 @@ class _LicensePlateDetailScreenState extends State<LicensePlateDetailScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _loadingPhotos.remove(catchId));
-      showDesignToast(context, 'Foto konnte nicht geladen werden.');
+      showDesignToast(
+        context,
+        'Foto konnte nicht geladen werden.',
+        tone: DesignToastTone.danger,
+      );
     }
   }
 
   Future<void> _deleteOwnCatch(LicensePlateFinder mine) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showDesignDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Fund löschen?'),
-        content: const Text(
+      title: 'Fund löschen?',
+      message:
           'Dein Foto und dein Fortschritt für dieses Kennzeichen werden '
           'gelöscht. Danach kannst du es erneut per Kamera erfassen.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Abbrechen'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Löschen'),
-          ),
-        ],
-      ),
+      cancelLabel: 'Abbrechen',
+      confirmLabel: 'Löschen',
     );
     if (confirmed != true || !mounted) return;
 
@@ -134,11 +133,15 @@ class _LicensePlateDetailScreenState extends State<LicensePlateDetailScreen> {
       await AppScope.of(context).licensePlates.deleteCatch(mine.catchId);
       if (!mounted) return;
       _loadedPhotos.remove(mine.catchId);
-      showDesignToast(context, 'Fund gelöscht.');
+      showDesignToast(context, 'Fund gelöscht.', tone: DesignToastTone.success);
       await _load();
     } catch (_) {
       if (!mounted) return;
-      showDesignToast(context, 'Fund konnte nicht gelöscht werden.');
+      showDesignToast(
+        context,
+        'Fund konnte nicht gelöscht werden.',
+        tone: DesignToastTone.danger,
+      );
     }
   }
 
@@ -157,182 +160,160 @@ class _LicensePlateDetailScreenState extends State<LicensePlateDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
+    final plateCode = _detail?.plate.code;
 
-    if (_loading) {
-      return DesignSurface(
-        child: Center(child: DesignSpinner(color: tokens.primary)),
-      );
-    }
-
-    if (_error != null || _detail == null) {
-      return DesignSurface(
-        child: Center(
-          child: Padding(
-            padding: EdgeInsets.all(tokens.spaceXl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                DesignText(
-                  _error ?? 'Kennzeichen nicht gefunden.',
-                  style: DesignTextStyle.body,
-                  textAlign: TextAlign.center,
-                ),
-                SizedBox(height: tokens.spaceMd),
-                DesignButton(
-                  label: 'Erneut versuchen',
-                  variant: DesignButtonVariant.outlined,
-                  onPressed: _load,
-                ),
-              ],
+    return DesignSurface(
+      child: Column(
+        children: <Widget>[
+          DesignSubpageHeader(
+            leading: DesignIconButton(
+              icon: Icons.arrow_back_rounded,
+              tooltip: 'Zurück',
+              semanticLabel: 'Zurück',
+              onPressed: () => context.pop(),
             ),
+            title: plateCode != null ? 'Kennzeichen $plateCode' : 'Kennzeichen',
           ),
-        ),
-      );
-    }
+          Expanded(
+            child: _loading
+                ? Center(child: DesignSpinner(color: tokens.primary))
+                : _error != null || _detail == null
+                ? Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(tokens.spaceXl),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          DesignText(
+                            _error ?? 'Kennzeichen nicht gefunden.',
+                            style: DesignTextStyle.body,
+                            textAlign: TextAlign.center,
+                          ),
+                          SizedBox(height: tokens.spaceMd),
+                          DesignButton(
+                            label: 'Erneut versuchen',
+                            variant: DesignButtonVariant.outlined,
+                            onPressed: _load,
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : _buildBody(context, _detail!),
+          ),
+        ],
+      ),
+    );
+  }
 
-    final detail = _detail!;
+  Widget _buildBody(BuildContext context, LicensePlateDetail detail) {
+    final tokens = DesignTheme.of(context);
     final plate = detail.plate;
     final mine = detail.myCatch;
 
-    return DesignSurface(
-      child: DesignRefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: EdgeInsets.only(bottom: tokens.spaceXl),
-          children: <Widget>[
-            _PlateHeaderCard(plate: plate),
-            if (mine == null)
-              DesignCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const DesignText(
-                      'Noch nicht gesammelt',
-                      style: DesignTextStyle.subtitle,
-                    ),
-                    SizedBox(height: tokens.spaceXs),
-                    DesignText(
-                      'Fotografiere das Ortskennzeichen direkt mit der Kamera '
-                      'und schneide es zu.',
-                      style: DesignTextStyle.body,
-                      color: tokens.textLow,
-                    ),
-                    SizedBox(height: tokens.spaceMd),
-                    DesignButton(
-                      label: 'Mit Kamera erfassen',
-                      icon: Icons.camera_alt_rounded,
-                      fullWidth: true,
-                      onPressed: _capture,
-                    ),
-                  ],
-                ),
-              )
-            else
-              _FinderCard(
-                title: 'Dein Fund',
-                finder: mine,
-                photo: _loadedPhotos[mine.catchId],
-                loadingPhoto: _loadingPhotos.contains(mine.catchId),
-                onLoadPhoto: () => _loadPhoto(mine.catchId),
-                onReport: () => _reportCatch(mine),
-                onDelete: () => _deleteOwnCatch(mine),
+    return DesignRefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          tokens.spaceLg,
+          tokens.spaceXs,
+          tokens.spaceLg,
+          tokens.spaceXl,
+        ),
+        children: <Widget>[
+          _PlateHeaderCard(plate: plate, caught: mine != null),
+          SizedBox(height: tokens.spaceMd),
+          if (mine == null)
+            DesignCard(
+              margin: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const DesignText(
+                    'Noch nicht gesammelt',
+                    style: DesignTextStyle.subtitle,
+                  ),
+                  SizedBox(height: tokens.spaceXs),
+                  DesignText(
+                    'Fotografiere das Ortskennzeichen direkt mit der Kamera '
+                    'und schneide es zu.',
+                    style: DesignTextStyle.body,
+                    color: tokens.textLow,
+                  ),
+                  SizedBox(height: tokens.spaceMd),
+                  DesignButton(
+                    label: 'Mit Kamera erfassen',
+                    icon: Icons.camera_alt_rounded,
+                    fullWidth: true,
+                    onPressed: _capture,
+                  ),
+                ],
               ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                tokens.spaceLg,
-                tokens.spaceLg,
-                tokens.spaceLg,
-                tokens.spaceSm,
-              ),
-              child: DesignText(
-                'Community-Funde (${detail.finders.length})',
-                style: DesignTextStyle.subtitle,
+            )
+          else
+            _FinderCard(
+              title: 'Dein Fund',
+              finder: mine,
+              photo: _loadedPhotos[mine.catchId],
+              loadingPhoto: _loadingPhotos.contains(mine.catchId),
+              onLoadPhoto: () => _loadPhoto(mine.catchId),
+              onReport: () => _reportCatch(mine),
+              onDelete: () => _deleteOwnCatch(mine),
+              onTapUser: () => context.push(
+                '/arcade/kennzeichensammler/spieler/${mine.user.id}',
               ),
             ),
-            if (detail.finders.isEmpty)
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
-                child: DesignText(
-                  'Noch niemand hat dieses Kennzeichen gefunden.',
-                  style: DesignTextStyle.body,
-                  color: tokens.textLow,
+          SizedBox(height: tokens.spaceLg),
+          DesignText(
+            'Community-Funde (${detail.finders.length})',
+            style: DesignTextStyle.subtitle,
+          ),
+          SizedBox(height: tokens.spaceSm),
+          if (detail.finders.isEmpty)
+            DesignText(
+              'Noch niemand hat dieses Kennzeichen gefunden.',
+              style: DesignTextStyle.body,
+              color: tokens.textLow,
+            )
+          else
+            for (final (idx, finder) in detail.finders.indexed) ...<Widget>[
+              if (idx > 0) SizedBox(height: tokens.spaceMd),
+              _FinderCard(
+                finder: finder,
+                photo: _loadedPhotos[finder.catchId],
+                loadingPhoto: _loadingPhotos.contains(finder.catchId),
+                onLoadPhoto: () => _loadPhoto(finder.catchId),
+                onReport: () => _reportCatch(finder),
+                onTapUser: () => context.push(
+                  '/arcade/kennzeichensammler/spieler/${finder.user.id}',
                 ),
-              )
-            else
-              for (final finder in detail.finders)
-                _FinderCard(
-                  finder: finder,
-                  photo: _loadedPhotos[finder.catchId],
-                  loadingPhoto: _loadingPhotos.contains(finder.catchId),
-                  onLoadPhoto: () => _loadPhoto(finder.catchId),
-                  onReport: () => _reportCatch(finder),
-                ),
-          ],
-        ),
+              ),
+            ],
+        ],
       ),
     );
   }
 }
 
 class _PlateHeaderCard extends StatelessWidget {
-  const _PlateHeaderCard({required this.plate});
+  const _PlateHeaderCard({required this.plate, required this.caught});
 
   final LicensePlateMeta plate;
+  final bool caught;
 
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     return DesignCard(
+      margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Center(
-            child: Container(
-              height: 58,
-              constraints: const BoxConstraints(minWidth: 168),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.black87, width: 2.5),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Container(
-                    width: 28,
-                    height: double.infinity,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF003399),
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(5),
-                        bottomLeft: Radius.circular(5),
-                      ),
-                    ),
-                    alignment: Alignment.bottomCenter,
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      plate.countryCode,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: Text(
-                      plate.code,
-                      style: const TextStyle(
-                        color: Colors.black,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 30,
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            child: LicensePlateLargeBadge(
+              code: plate.code,
+              countryCode: plate.countryCode,
+              caught: caught,
             ),
           ),
           SizedBox(height: tokens.spaceMd),
@@ -365,6 +346,7 @@ class _FinderCard extends StatelessWidget {
     required this.loadingPhoto,
     required this.onLoadPhoto,
     required this.onReport,
+    required this.onTapUser,
     this.onDelete,
   });
 
@@ -374,6 +356,7 @@ class _FinderCard extends StatelessWidget {
   final bool loadingPhoto;
   final VoidCallback onLoadPhoto;
   final VoidCallback onReport;
+  final VoidCallback onTapUser;
   final VoidCallback? onDelete;
 
   @override
@@ -384,6 +367,7 @@ class _FinderCard extends StatelessWidget {
         '${formatDateTimeInZone(caughtInstant, finder.timezone)} (${finder.timezone})';
 
     return DesignCard(
+      margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -397,33 +381,45 @@ class _FinderCard extends StatelessWidget {
           ],
           Row(
             children: <Widget>[
-              DesignAvatar(
-                imageUrl: finder.user.image,
-                name: finder.user.displayName,
-                size: 32,
-              ),
-              SizedBox(width: tokens.spaceSm),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    DesignText(
-                      finder.isOwn
-                          ? '${finder.user.displayName} (Du)'
-                          : finder.user.displayName,
-                      style: DesignTextStyle.body,
-                    ),
-                    DesignText(
-                      formattedTime,
-                      style: DesignTextStyle.label,
-                      color: tokens.textLow,
-                    ),
-                  ],
+                child: PressScale(
+                  onTap: onTapUser,
+                  borderRadius: BorderRadius.circular(tokens.radiusSm),
+                  child: Row(
+                    children: <Widget>[
+                      DesignAvatar(
+                        imageUrl: finder.user.image,
+                        name: finder.user.displayName,
+                        size: 36,
+                      ),
+                      SizedBox(width: tokens.spaceSm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            DesignText(
+                              finder.isOwn
+                                  ? '${finder.user.displayName} (Du)'
+                                  : finder.user.displayName,
+                              style: DesignTextStyle.body,
+                              linkify: false,
+                            ),
+                            DesignText(
+                              formattedTime,
+                              style: DesignTextStyle.label,
+                              color: tokens.textLow,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              IconButton(
-                icon: Icon(Icons.flag_rounded, color: tokens.textLow),
+              DesignIconButton(
+                icon: Icons.flag_rounded,
                 tooltip: 'Melden / Anfrage',
+                semanticLabel: 'Melden / Anfrage',
                 onPressed: onReport,
               ),
             ],
@@ -440,14 +436,16 @@ class _FinderCard extends StatelessWidget {
           ],
           SizedBox(height: tokens.spaceSm),
           if (photo != null) ...<Widget>[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Image.memory(
-                photo!.bytes,
-                height: 180,
-                width: double.infinity,
-                fit: BoxFit.contain,
+            Container(
+              width: double.infinity,
+              height: 180,
+              decoration: BoxDecoration(
+                color: tokens.surfaceVariant,
+                borderRadius: BorderRadius.circular(tokens.radiusSm),
+                border: Border.all(color: tokens.border),
               ),
+              clipBehavior: Clip.antiAlias,
+              child: Image.memory(photo!.bytes, fit: BoxFit.contain),
             ),
             SizedBox(height: tokens.spaceXs),
             DesignText(

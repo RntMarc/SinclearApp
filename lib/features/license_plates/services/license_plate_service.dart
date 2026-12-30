@@ -128,16 +128,35 @@ class LicensePlateService {
   Future<List<LicensePlateMapPin>> getMapPins({
     required String country,
     required String scope,
+    String? userId,
   }) async {
     final json = await _api.get(
       '/arcade/license-plates/map',
-      queryParams: <String, String>{'country': country, 'scope': scope},
+      queryParams: <String, String>{
+        'country': country,
+        'scope': scope,
+        if (userId != null && userId.isNotEmpty) 'userId': userId,
+      },
       token: await _token(),
     );
     final data = json['data'] as List<dynamic>? ?? const <dynamic>[];
     return data
         .map((e) => LicensePlateMapPin.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<LicensePlateUserProfile> getUserProfile(
+    String userId, {
+    String country = 'DE',
+  }) async {
+    final json = await _api.get(
+      '/arcade/license-plates/users/$userId',
+      queryParams: <String, String>{'country': country},
+      token: await _token(),
+    );
+    return LicensePlateUserProfile.fromJson(
+      json['data'] as Map<String, dynamic>,
+    );
   }
 
   Future<LicensePlateLeaderboard> getLeaderboard({

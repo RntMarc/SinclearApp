@@ -63,6 +63,7 @@ flutter:
     - assets/env
     - assets/logo.png
     - assets/games/
+    - assets/geo/
 
   fonts:
     - family: Chivo

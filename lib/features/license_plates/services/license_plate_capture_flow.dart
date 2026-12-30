@@ -11,12 +11,18 @@ import '../../../core/image/cropper_loader.dart';
 import '../../../core/image/image_compressor.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_dialog.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_text_field.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/license_plate_models.dart';
+import '../utils/license_plate_search.dart';
+import '../widgets/license_plate_badge.dart';
 import '../widgets/license_plate_gps_settings_dialog.dart';
 
 const int _plateMaxDimension = 480;
@@ -25,9 +31,13 @@ const int _plateHardApiBytes = 30 * 1024;
 
 /// Zentraler Kamera-Erfassungsflow für den Kennzeichensammler.
 ///
-/// Unterstützt sowohl die Schnellerfassung über den FAB (ohne [preselectedPlate])
-/// als auch den direkten Start aus der Detailansicht (mit [preselectedPlate]).
-/// Es wird ausschließlich die Kamera erlaubt — niemals ein Galerie-Upload.
+/// Unterstützt sowohl die Schnellerfassung über den Button/FAB (ohne
+/// [preselectedPlate]) als auch den direkten Start aus der Detailansicht (mit
+/// [preselectedPlate]). Es wird ausschließlich die Kamera erlaubt — niemals ein
+/// Galerie-Upload.
+///
+/// Das zugeschnittene Foto bleibt während der gesamten Kennzeichen-Suche
+/// sichtbar angeheftet, damit es bequem abgelesen werden kann.
 ///
 /// Gibt `true` zurück, wenn ein neuer Fund gespeichert wurde.
 Future<bool> captureLicensePlate(
@@ -104,7 +114,11 @@ Future<bool> captureLicensePlate(
       name: 'license_plates',
     );
     if (context.mounted) {
-      showDesignToast(context, 'Zuschnitt fehlgeschlagen.');
+      showDesignToast(
+        context,
+        'Zuschnitt fehlgeschlagen.',
+        tone: DesignToastTone.danger,
+      );
     }
     return false;
   }
@@ -124,6 +138,7 @@ Future<bool> captureLicensePlate(
       showDesignToast(
         context,
         'Foto konnte nicht stark genug komprimiert werden. Bitte enger zuschneiden.',
+        tone: DesignToastTone.warning,
       );
     }
     return false;
@@ -153,15 +168,19 @@ Future<bool> captureLicensePlate(
     settings = chosen;
   }
 
-  // 5) Kennzeichen auswählen (falls nicht vorausgewählt via Detailansicht).
+  // 5) Kennzeichen auswählen (Foto bleibt dabei oben sichtbar!).
   var plate = preselectedPlate;
   if (plate == null) {
     final candidates = uncaughtCatalog ?? const <LicensePlateCatalogItem>[];
     if (candidates.isEmpty) {
-      showDesignToast(context, 'Keine offenen Kennzeichen mehr verfügbar.');
+      showDesignToast(
+        context,
+        'Keine offenen Kennzeichen mehr verfügbar.',
+        tone: DesignToastTone.info,
+      );
       return false;
     }
-    final picked = await _showPlatePickerSheet(context, candidates);
+    final picked = await _showPlatePickerSheet(context, candidates, compressed);
     if (picked == null || !context.mounted) return false;
     plate = LicensePlateMeta(
       id: picked.id,
@@ -207,7 +226,11 @@ Future<bool> captureLicensePlate(
       longitude: lng,
     );
     if (!context.mounted) return true;
-    showDesignToast(context, '${plate.code} gespeichert!');
+    showDesignToast(
+      context,
+      '${plate.code} gespeichert!',
+      tone: DesignToastTone.success,
+    );
     return true;
   } catch (e, st) {
     developer.log(
@@ -217,7 +240,11 @@ Future<bool> captureLicensePlate(
       name: 'license_plates',
     );
     if (!context.mounted) return false;
-    showDesignToast(context, 'Fund konnte nicht gespeichert werden.');
+    showDesignToast(
+      context,
+      'Fund konnte nicht gespeichert werden.',
+      tone: DesignToastTone.danger,
+    );
     return false;
   }
 }
@@ -246,39 +273,33 @@ Future<Position?> _tryGetPosition() async {
 }
 
 Future<void> _showCameraRequiredDialog(BuildContext context) {
-  return showDialog<void>(
+  return showDesignDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Kamera erforderlich'),
-      content: const Text(
+    title: 'Kamera erforderlich',
+    message:
         'Für den Kennzeichensammler dürfen Fotos ausschließlich direkt mit '
         'der Kamera aufgenommen werden. Auf diesem Gerät wurde keine nutzbare '
         'Kamera gefunden.',
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('Verstanden'),
-        ),
-      ],
-    ),
+    confirmLabel: 'Verstanden',
   );
 }
 
 Future<LicensePlateCatalogItem?> _showPlatePickerSheet(
   BuildContext context,
   List<LicensePlateCatalogItem> items,
+  Uint8List photoBytes,
 ) {
   return showDesignSheet<LicensePlateCatalogItem>(
     context: context,
-    child: _PlatePickerSheet(items: items),
+    child: _PlatePickerSheet(items: items, photoBytes: photoBytes),
   );
 }
 
 class _PlatePickerSheet extends StatefulWidget {
-  const _PlatePickerSheet({required this.items});
+  const _PlatePickerSheet({required this.items, required this.photoBytes});
 
   final List<LicensePlateCatalogItem> items;
+  final Uint8List photoBytes;
 
   @override
   State<_PlatePickerSheet> createState() => _PlatePickerSheetState();
@@ -286,6 +307,7 @@ class _PlatePickerSheet extends StatefulWidget {
 
 class _PlatePickerSheetState extends State<_PlatePickerSheet> {
   final TextEditingController _query = TextEditingController();
+  bool _photoExpanded = false;
 
   @override
   void dispose() {
@@ -296,37 +318,99 @@ class _PlatePickerSheetState extends State<_PlatePickerSheet> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final q = _query.text.trim().toLowerCase();
-    final filtered = q.isEmpty
-        ? widget.items
-        : widget.items
-              .where(
-                (i) =>
-                    i.code.toLowerCase().contains(q) ||
-                    i.regionName.toLowerCase().contains(q) ||
-                    i.subdivision.toLowerCase().contains(q),
-              )
-              .toList();
+    final query = _query.text.trim();
+    final filtered = filterAndSortLicensePlates(widget.items, query);
+    final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
+    final availableHeight = MediaQuery.sizeOf(context).height - viewInsets;
 
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.65,
-      child: Padding(
-        padding: EdgeInsets.all(tokens.spaceLg),
+    return Padding(
+      padding: EdgeInsets.only(bottom: viewInsets),
+      child: SizedBox(
+        height: (availableHeight * 0.78).clamp(320.0, 620.0),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             const DesignText(
               'Kennzeichen auswählen',
               style: DesignTextStyle.subtitle,
             ),
             SizedBox(height: tokens.spaceSm),
+            // Das fotografierte Kennzeichen bleibt dauerhaft sichtbar,
+            // bis das passende Kennzeichen gefunden wurde.
+            PressScale(
+              onTap: () => setState(() => _photoExpanded = !_photoExpanded),
+              borderRadius: BorderRadius.circular(tokens.radiusMd),
+              semanticLabel: _photoExpanded
+                  ? 'Foto verkleinern'
+                  : 'Foto vergrößern',
+              child: AnimatedContainer(
+                duration: tokens.durationFast,
+                height: _photoExpanded ? 176 : 92,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: tokens.surfaceVariant,
+                  borderRadius: BorderRadius.circular(tokens.radiusMd),
+                  border: Border.all(color: tokens.border),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    Image.memory(widget.photoBytes, fit: BoxFit.contain),
+                    Positioned(
+                      right: tokens.spaceXs,
+                      bottom: tokens.spaceXs,
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: tokens.spaceSm,
+                          vertical: tokens.spaceXs / 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tokens.surface.withValues(alpha: 0.88),
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusPill,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              _photoExpanded
+                                  ? Icons.close_fullscreen_rounded
+                                  : Icons.open_in_full_rounded,
+                              size: 14,
+                              color: tokens.textHigh,
+                            ),
+                            SizedBox(width: tokens.spaceXs),
+                            DesignText(
+                              _photoExpanded ? 'Kleiner' : 'Größer',
+                              style: DesignTextStyle.label,
+                              color: tokens.textHigh,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(height: tokens.spaceMd),
             DesignTextField(
               controller: _query,
-              hint: 'Kürzel, Stadt oder Bundesland suchen…',
+              hint: 'Kürzel eingeben (z. B. B, AC, MON)…',
               prefixIcon: Icons.search_rounded,
               onChanged: (_) => setState(() {}),
             ),
             SizedBox(height: tokens.spaceSm),
+            DesignText(
+              query.isEmpty
+                  ? '${filtered.length} offene Kennzeichen'
+                  : '${filtered.length} Treffer (exakte Kürzel zuerst)',
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
+            ),
+            SizedBox(height: tokens.spaceXs),
             Expanded(
               child: filtered.isEmpty
                   ? Center(
@@ -334,36 +418,40 @@ class _PlatePickerSheetState extends State<_PlatePickerSheet> {
                         'Kein passendes offenes Kennzeichen gefunden.',
                         style: DesignTextStyle.body,
                         color: tokens.textLow,
+                        textAlign: TextAlign.center,
                       ),
                     )
-                  : ListView.builder(
+                  : ListView.separated(
                       itemCount: filtered.length,
+                      separatorBuilder: (_, _) => const DesignDivider(),
                       itemBuilder: (ctx, idx) {
                         final item = filtered[idx];
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Row(
-                            children: <Widget>[
-                              DesignBadge(
-                                label: item.code,
-                                color: tokens.primary,
-                              ),
-                              SizedBox(width: tokens.spaceSm),
-                              Expanded(
-                                child: DesignText(
-                                  item.regionName,
-                                  style: DesignTextStyle.body,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
+                        final isExact =
+                            query.isNotEmpty &&
+                            item.code.toUpperCase() ==
+                                query.toUpperCase().replaceAll(
+                                  RegExp(r'\s+'),
+                                  '',
+                                );
+                        return DesignListTile(
+                          padding: EdgeInsets.symmetric(
+                            vertical: tokens.spaceSm,
                           ),
-                          subtitle: DesignText(
-                            '${item.subdivision} · ${item.category.label}',
-                            style: DesignTextStyle.label,
-                            color: tokens.textLow,
+                          leading: LicensePlateMiniBadge(
+                            code: item.code,
+                            countryCode: item.countryCode,
+                            width: 68,
+                            height: 34,
                           ),
+                          title: item.regionName,
+                          subtitle:
+                              '${item.subdivision} · ${item.category.label}',
+                          trailing: isExact
+                              ? DesignBadge(
+                                  label: 'Exakt',
+                                  color: tokens.primary,
+                                )
+                              : null,
                           onTap: () => Navigator.of(ctx).pop(item),
                         );
                       },
@@ -394,62 +482,71 @@ class _ConfirmCatchSheet extends StatelessWidget {
         .toStringAsFixed(1)
         .replaceAll('.', ',');
 
-    return Padding(
-      padding: EdgeInsets.all(tokens.spaceLg),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          DesignText(
-            '${plate.code} – ${plate.regionName}',
-            style: DesignTextStyle.subtitle,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Center(
+          child: LicensePlateLargeBadge(
+            code: plate.code,
+            countryCode: plate.countryCode,
           ),
-          SizedBox(height: tokens.spaceXs),
-          DesignText(
-            'Komprimiert: $kb KB · GPS: ${gpsMode.label}',
-            style: DesignTextStyle.label,
-            color: tokens.textLow,
+        ),
+        SizedBox(height: tokens.spaceMd),
+        DesignText(plate.regionName, style: DesignTextStyle.subtitle),
+        SizedBox(height: tokens.spaceXs),
+        DesignText(
+          '${plate.subdivision} · ${plate.category.label}',
+          style: DesignTextStyle.label,
+          color: tokens.textLow,
+        ),
+        SizedBox(height: tokens.spaceXs),
+        DesignText(
+          'Komprimiert: $kb KB · GPS: ${gpsMode.label}',
+          style: DesignTextStyle.label,
+          color: tokens.textLow,
+        ),
+        SizedBox(height: tokens.spaceMd),
+        Container(
+          width: double.infinity,
+          height: 176,
+          decoration: BoxDecoration(
+            color: tokens.surfaceVariant,
+            borderRadius: BorderRadius.circular(tokens.radiusMd),
+            border: Border.all(color: tokens.border),
           ),
-          SizedBox(height: tokens.spaceMd),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.memory(
-              photoBytes,
-              height: 180,
-              width: double.infinity,
-              fit: BoxFit.contain,
+          clipBehavior: Clip.antiAlias,
+          child: Image.memory(photoBytes, fit: BoxFit.contain),
+        ),
+        SizedBox(height: tokens.spaceSm),
+        DesignText(
+          'Ein Fund ist endgültig (später nicht ersetzbar, nur löschbar).',
+          style: DesignTextStyle.label,
+          color: tokens.textLow,
+        ),
+        SizedBox(height: tokens.spaceLg),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: DesignButton(
+                label: 'Abbrechen',
+                variant: DesignButtonVariant.outlined,
+                fullWidth: true,
+                onPressed: () => Navigator.of(context).pop(false),
+              ),
             ),
-          ),
-          SizedBox(height: tokens.spaceSm),
-          DesignText(
-            'Ein Fund ist endgültig (später nicht ersetzbar, nur löschbar).',
-            style: DesignTextStyle.label,
-            color: tokens.textLow,
-          ),
-          SizedBox(height: tokens.spaceLg),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: DesignButton(
-                  label: 'Abbrechen',
-                  variant: DesignButtonVariant.outlined,
-                  fullWidth: true,
-                  onPressed: () => Navigator.of(context).pop(false),
-                ),
+            SizedBox(width: tokens.spaceSm),
+            Expanded(
+              child: DesignButton(
+                label: 'Speichern',
+                icon: Icons.check_rounded,
+                fullWidth: true,
+                onPressed: () => Navigator.of(context).pop(true),
               ),
-              SizedBox(width: tokens.spaceSm),
-              Expanded(
-                child: DesignButton(
-                  label: 'Speichern',
-                  icon: Icons.check_rounded,
-                  fullWidth: true,
-                  onPressed: () => Navigator.of(context).pop(true),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

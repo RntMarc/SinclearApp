@@ -434,3 +434,142 @@ class LicensePlateSettings {
     );
   }
 }
+
+/// Rang-Information eines Spielers (Land oder global).
+class LicensePlateRankInfo {
+  const LicensePlateRankInfo({
+    required this.rank,
+    required this.score,
+    this.reachedAt,
+  });
+
+  final int rank;
+  final int score;
+  final String? reachedAt;
+
+  factory LicensePlateRankInfo.fromJson(Map<String, dynamic> json) {
+    return LicensePlateRankInfo(
+      rank: (json['rank'] as num).toInt(),
+      score: (json['score'] as num).toInt(),
+      reachedAt: json['reachedAt'] as String?,
+    );
+  }
+}
+
+/// Länderbezogener Fortschritt innerhalb eines Spielerprofils.
+class LicensePlateUserCountryStat {
+  const LicensePlateUserCountryStat({
+    required this.code,
+    required this.name,
+    required this.totalPlates,
+    required this.caughtCount,
+  });
+
+  final String code;
+  final String name;
+  final int totalPlates;
+  final int caughtCount;
+
+  factory LicensePlateUserCountryStat.fromJson(Map<String, dynamic> json) {
+    return LicensePlateUserCountryStat(
+      code: json['code'] as String,
+      name: json['name'] as String,
+      totalPlates: (json['totalPlates'] as num?)?.toInt() ?? 0,
+      caughtCount: (json['caughtCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Ein Fund in der Profil-/Vergleichsansicht (ohne Foto und ohne GPS-Daten).
+class LicensePlateUserCatch {
+  const LicensePlateUserCatch({
+    required this.id,
+    required this.plateId,
+    required this.countryCode,
+    required this.code,
+    required this.regionName,
+    required this.subdivision,
+    required this.category,
+    required this.caughtAt,
+    required this.timezone,
+    this.hasCoordinates = false,
+  });
+
+  final String id;
+  final String plateId;
+  final String countryCode;
+  final String code;
+  final String regionName;
+  final String subdivision;
+  final LicensePlateCategory category;
+  final String caughtAt;
+  final String timezone;
+  final bool hasCoordinates;
+
+  factory LicensePlateUserCatch.fromJson(Map<String, dynamic> json) {
+    return LicensePlateUserCatch(
+      id: json['id'] as String,
+      plateId: json['plateId'] as String,
+      countryCode: json['countryCode'] as String,
+      code: json['code'] as String,
+      regionName: json['regionName'] as String,
+      subdivision: json['subdivision'] as String,
+      category: LicensePlateCategory.fromApi(json['category']),
+      caughtAt: json['caughtAt'] as String,
+      timezone: json['timezone'] as String? ?? 'Europe/Berlin',
+      hasCoordinates: json['hasCoordinates'] as bool? ?? false,
+    );
+  }
+}
+
+/// Öffentliches Spielerprofil inkl. Länderfortschritt und Sammlung (ohne Fotos).
+class LicensePlateUserProfile {
+  const LicensePlateUserProfile({
+    required this.user,
+    required this.country,
+    required this.isMe,
+    required this.canViewMap,
+    this.rank,
+    this.globalRank,
+    required this.countries,
+    required this.catches,
+  });
+
+  final LicensePlateUser user;
+  final String country;
+  final bool isMe;
+  final bool canViewMap;
+  final LicensePlateRankInfo? rank;
+  final LicensePlateRankInfo? globalRank;
+  final List<LicensePlateUserCountryStat> countries;
+  final List<LicensePlateUserCatch> catches;
+
+  factory LicensePlateUserProfile.fromJson(Map<String, dynamic> json) {
+    final rankRaw = json['rank'];
+    final globalRankRaw = json['globalRank'];
+    final countriesRaw =
+        json['countries'] as List<dynamic>? ?? const <dynamic>[];
+    final catchesRaw = json['catches'] as List<dynamic>? ?? const <dynamic>[];
+    return LicensePlateUserProfile(
+      user: LicensePlateUser.fromJson(json['user'] as Map<String, dynamic>),
+      country: json['country'] as String? ?? 'DE',
+      isMe: json['isMe'] as bool? ?? false,
+      canViewMap: json['canViewMap'] as bool? ?? false,
+      rank: rankRaw is Map<String, dynamic>
+          ? LicensePlateRankInfo.fromJson(rankRaw)
+          : null,
+      globalRank: globalRankRaw is Map<String, dynamic>
+          ? LicensePlateRankInfo.fromJson(globalRankRaw)
+          : null,
+      countries: countriesRaw
+          .map(
+            (e) =>
+                LicensePlateUserCountryStat.fromJson(e as Map<String, dynamic>),
+          )
+          .toList(),
+      catches: catchesRaw
+          .map((e) => LicensePlateUserCatch.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
