@@ -261,7 +261,11 @@ class _BowlingMatchDetailScreenState extends State<BowlingMatchDetailScreen> {
                       children: <Widget>[
                         _buildSummaryCard(tokens, match),
                         SizedBox(height: tokens.spaceLg),
-                        for (var i = 0; i < match.rounds.length; i++) ...<Widget>[
+                        for (
+                          var i = 0;
+                          i < match.rounds.length;
+                          i++
+                        ) ...<Widget>[
                           if (i > 0) SizedBox(height: tokens.spaceLg),
                           BowlingScoreboard(
                             round: match.rounds[i],
@@ -284,7 +288,11 @@ class _BowlingMatchDetailScreenState extends State<BowlingMatchDetailScreen> {
   }
 
   Widget _buildSummaryCard(DesignTokens tokens, BowlingMatch match) {
-    final totalsByPlayer = <String, ({String label, String? avatar, bool isGuest, int sum, int rounds})>{};
+    final totalsByPlayer =
+        <
+          String,
+          ({String label, String? avatar, bool isGuest, int sum, int rounds})
+        >{};
     for (final r in match.rounds) {
       for (final e in r.entries) {
         final key = e.userId ?? 'guest:${e.guestName}';
@@ -326,7 +334,10 @@ class _BowlingMatchDetailScreenState extends State<BowlingMatchDetailScreen> {
             ],
           ),
           SizedBox(height: tokens.spaceMd),
-          DesignText('Abend-Wertung (${match.rounds.length} Runden)', style: DesignTextStyle.subtitle),
+          DesignText(
+            'Abend-Wertung (${match.rounds.length} Runden)',
+            style: DesignTextStyle.subtitle,
+          ),
           SizedBox(height: tokens.spaceSm),
           for (var i = 0; i < ranking.length; i++) ...<Widget>[
             if (i > 0) const DesignDivider(),
@@ -340,7 +351,9 @@ class _BowlingMatchDetailScreenState extends State<BowlingMatchDetailScreen> {
                       '${i + 1}.',
                       style: DesignTextStyle.label,
                       color: i == 0 ? tokens.primary : tokens.textLow,
-                      fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
                     ),
                   ),
                   DesignAvatar(
@@ -374,13 +387,17 @@ class _BowlingMatchDetailScreenState extends State<BowlingMatchDetailScreen> {
                         '${ranking[i].sum}',
                         style: DesignTextStyle.subtitle,
                         color: tokens.textHigh,
-                        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
                       ),
                       DesignText(
                         'Ø ${(ranking[i].sum / ranking[i].rounds).toStringAsFixed(1)}',
                         style: DesignTextStyle.label,
                         color: tokens.textLow,
-                        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
                       ),
                     ],
                   ),

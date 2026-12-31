@@ -161,7 +161,23 @@ Future<bool> captureLicensePlate(
   //    bereits gesammelte klar markiert, OCR nur auf Knopfdruck).
   var plate = preselectedPlate;
   if (plate == null) {
-    final allItems = catalog ?? const <LicensePlateCatalogItem>[];
+    var allItems = catalog ?? const <LicensePlateCatalogItem>[];
+    if (allItems.isEmpty) {
+      try {
+        final loaded = await service.listCatalog(country: countryCode);
+        allItems = loaded.items;
+      } catch (_) {
+        if (context.mounted) {
+          showDesignToast(
+            context,
+            'Kennzeichen-Katalog konnte nicht geladen werden.',
+            tone: DesignToastTone.danger,
+          );
+        }
+        return false;
+      }
+      if (!context.mounted) return false;
+    }
     if (allItems.isEmpty) {
       showDesignToast(
         context,

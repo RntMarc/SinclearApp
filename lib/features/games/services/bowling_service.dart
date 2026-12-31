@@ -80,10 +80,7 @@ class BowlingService {
   }
 
   Future<void> deleteMatch(String matchId) async {
-    await _api.delete(
-      '/games/bowling/matches/$matchId',
-      token: await _token(),
-    );
+    await _api.delete('/games/bowling/matches/$matchId', token: await _token());
   }
 
   Future<BowlingMatchPhoto> getMatchPhoto(

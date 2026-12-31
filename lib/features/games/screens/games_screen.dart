@@ -70,7 +70,9 @@ class _GamesScreenState extends State<GamesScreen> {
           }
         }
         try {
-          bowlingSummary = (await scope.games.bowling.userStats(userId)).summary;
+          bowlingSummary = (await scope.games.bowling.userStats(
+            userId,
+          )).summary;
         } catch (e, st) {
           developer.log(
             'Failed to load own bowling stats',
@@ -161,7 +163,9 @@ class _GamesScreenState extends State<GamesScreen> {
                   game: game,
                   account: _accountFor(game.slug),
                   stats: _stats[game.slug],
-                  bowlingSummary: game.slug == 'bowling' ? _bowlingSummary : null,
+                  bowlingSummary: game.slug == 'bowling'
+                      ? _bowlingSummary
+                      : null,
                   hasUnreadBowling:
                       game.slug == 'bowling' &&
                       AppScope.of(context).notification.hasUnreadBowlingMatches,

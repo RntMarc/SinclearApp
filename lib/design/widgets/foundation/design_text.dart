@@ -66,17 +66,18 @@ class DesignText extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final baseColor = color ?? tokens.textHigh;
-    final textStyle = switch (style) {
-      DesignTextStyle.display => tokens.displayStyle(baseColor),
-      DesignTextStyle.title => tokens.titleStyle(baseColor),
-      DesignTextStyle.subtitle => tokens.subtitleStyle(baseColor),
-      DesignTextStyle.label => tokens.labelStyle(baseColor),
-      DesignTextStyle.body => tokens.bodyStyle(baseColor),
-    }.copyWith(
-      letterSpacing: letterSpacing,
-      fontFamily: fontFamily,
-      fontFeatures: fontFeatures,
-    );
+    final textStyle =
+        switch (style) {
+          DesignTextStyle.display => tokens.displayStyle(baseColor),
+          DesignTextStyle.title => tokens.titleStyle(baseColor),
+          DesignTextStyle.subtitle => tokens.subtitleStyle(baseColor),
+          DesignTextStyle.label => tokens.labelStyle(baseColor),
+          DesignTextStyle.body => tokens.bodyStyle(baseColor),
+        }.copyWith(
+          letterSpacing: letterSpacing,
+          fontFamily: fontFamily,
+          fontFeatures: fontFeatures,
+        );
     final linkify = this.linkify ?? style == DesignTextStyle.body;
     final segments = linkify ? splitUrlSegments(text) : const <UrlSegment>[];
     final hasLink = segments.any((segment) => segment.url != null);

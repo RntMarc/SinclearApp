@@ -41,11 +41,7 @@ const List<GameDefinition> gameCatalog = <GameDefinition>[
     name: 'Rainbow Six Siege',
     icon: Icons.gps_fixed_rounded,
   ),
-  GameDefinition(
-    slug: 'bowling',
-    name: 'Bowling',
-    icon: Icons.sports_rounded,
-  ),
+  GameDefinition(slug: 'bowling', name: 'Bowling', icon: Icons.sports_rounded),
 ];
 
 /// Liefert die Definition zu einem Spiel-Slug, falls unterstützt.

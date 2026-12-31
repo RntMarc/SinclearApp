@@ -125,7 +125,8 @@ class _BowlingScreenState extends State<BowlingScreen> {
 
   BowlingUserStats? _stats;
   List<BowlingMatch> _matches = const <BowlingMatch>[];
-  List<BowlingLeaderboardEntry> _leaderboard = const <BowlingLeaderboardEntry>[];
+  List<BowlingLeaderboardEntry> _leaderboard =
+      const <BowlingLeaderboardEntry>[];
 
   String? _compareUserB;
   BowlingCompareResult? _compareResult;
@@ -180,11 +181,7 @@ class _BowlingScreenState extends State<BowlingScreen> {
       final draft = await _draftStore.load();
 
       final statsFuture = userId != null
-          ? scope.games.bowling.userStats(
-              userId,
-              mode: _modeFilter,
-              from: from,
-            )
+          ? scope.games.bowling.userStats(userId, mode: _modeFilter, from: from)
           : Future<BowlingUserStats?>.value(null);
       final matchesFuture = scope.games.bowling.listMatches(
         mode: _modeFilter,
@@ -263,7 +260,9 @@ class _BowlingScreenState extends State<BowlingScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final unreadMatches = AppScope.of(context).notification.unreadBowlingMatchIds;
+    final unreadMatches = AppScope.of(
+      context,
+    ).notification.unreadBowlingMatchIds;
 
     return DesignSurface(
       child: Stack(
@@ -395,7 +394,8 @@ class _BowlingScreenState extends State<BowlingScreen> {
                           children: <Widget>[
                             if (_hasDraft &&
                                 (widget.tab == BowlingTab.overview ||
-                                    widget.tab == BowlingTab.matches)) ...<Widget>[
+                                    widget.tab ==
+                                        BowlingTab.matches)) ...<Widget>[
                               _buildDraftBanner(tokens),
                               SizedBox(height: tokens.spaceMd),
                             ],
@@ -406,7 +406,9 @@ class _BowlingScreenState extends State<BowlingScreen> {
                                 unreadMatches,
                               ),
                               BowlingTab.rankings => _buildRankings(tokens),
-                              BowlingTab.achievements => _buildAchievements(tokens),
+                              BowlingTab.achievements => _buildAchievements(
+                                tokens,
+                              ),
                               BowlingTab.compare => _buildCompare(tokens),
                             },
                           ],
@@ -517,7 +519,10 @@ class _BowlingScreenState extends State<BowlingScreen> {
         )
         .toList();
 
-    final openFrames = (s.frameRounds * 10 - s.strikes - s.spares).clamp(0, 999999);
+    final openFrames = (s.frameRounds * 10 - s.strikes - s.spares).clamp(
+      0,
+      999999,
+    );
     final donutSlices = <DesignDonutSlice>[
       if (s.strikes > 0)
         DesignDonutSlice(
@@ -763,7 +768,9 @@ class _BowlingScreenState extends State<BowlingScreen> {
                   label: 'Alle Details',
                   variant: DesignButtonVariant.ghost,
                   onPressed: () async {
-                    await context.push('/karriere/bowling/match/${latestMatch.id}');
+                    await context.push(
+                      '/karriere/bowling/match/${latestMatch.id}',
+                    );
                     if (mounted) unawaited(_load());
                   },
                 ),
@@ -852,12 +859,15 @@ class _BowlingScreenState extends State<BowlingScreen> {
         final prev = totals[key];
         totals[key] = (
           label: e.label,
-          best: e.totalScore > (prev?.best ?? -1) ? e.totalScore : (prev?.best ?? 0),
+          best: e.totalScore > (prev?.best ?? -1)
+              ? e.totalScore
+              : (prev?.best ?? 0),
           sum: (prev?.sum ?? 0) + e.totalScore,
         );
       }
     }
-    final sorted = totals.values.toList()..sort((a, b) => b.sum.compareTo(a.sum));
+    final sorted = totals.values.toList()
+      ..sort((a, b) => b.sum.compareTo(a.sum));
 
     return DesignCard(
       pulseColor: isUnread ? tokens.accentA : null,
@@ -877,23 +887,23 @@ class _BowlingScreenState extends State<BowlingScreen> {
                   match.formattedDateTime,
                   style: DesignTextStyle.label,
                   color: tokens.textLow,
-                  fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
                 ),
               ),
               if (match.hasPhoto)
                 Icon(Icons.photo_outlined, size: 18, color: tokens.textLow),
               SizedBox(width: tokens.spaceXs),
               DesignBadge(
-                label: '${match.rounds.length} ${match.rounds.length == 1 ? "Runde" : "Runden"}',
+                label:
+                    '${match.rounds.length} ${match.rounds.length == 1 ? "Runde" : "Runden"}',
               ),
             ],
           ),
           if (match.displayLocation != null) ...<Widget>[
             SizedBox(height: tokens.spaceXs),
-            DesignText(
-              match.displayLocation!,
-              style: DesignTextStyle.subtitle,
-            ),
+            DesignText(match.displayLocation!, style: DesignTextStyle.subtitle),
           ],
           SizedBox(height: tokens.spaceSm),
           Wrap(
@@ -905,7 +915,9 @@ class _BowlingScreenState extends State<BowlingScreen> {
                   '${i == 0 ? "★ " : ""}${sorted[i].label}: ${sorted[i].sum}',
                   style: DesignTextStyle.label,
                   color: i == 0 ? tokens.primary : tokens.textHigh,
-                  fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
                 ),
             ],
           ),
@@ -953,9 +965,13 @@ class _BowlingScreenState extends State<BowlingScreen> {
       'rounds' => '${e.rounds}',
       'strikes' => '${e.strikes}',
       'strike_rate' =>
-        e.strikeRate != null ? '${(e.strikeRate! * 100).toStringAsFixed(1)} %' : '—',
+        e.strikeRate != null
+            ? '${(e.strikeRate! * 100).toStringAsFixed(1)} %'
+            : '—',
       'spare_rate' =>
-        e.spareRate != null ? '${(e.spareRate! * 100).toStringAsFixed(1)} %' : '—',
+        e.spareRate != null
+            ? '${(e.spareRate! * 100).toStringAsFixed(1)} %'
+            : '—',
       'wins' => '${e.wins}',
       _ => e.averageScore.toStringAsFixed(1),
     };
@@ -1029,7 +1045,9 @@ class _BowlingScreenState extends State<BowlingScreen> {
                               '${i + 1}.',
                               style: DesignTextStyle.label,
                               color: i < 3 ? tokens.primary : tokens.textLow,
-                              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                              fontFeatures: const <FontFeature>[
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                           DesignAvatar(
@@ -1051,7 +1069,9 @@ class _BowlingScreenState extends State<BowlingScreen> {
                                   '${_leaderboard[i].rounds} Runden · Best: ${_leaderboard[i].bestScore}',
                                   style: DesignTextStyle.label,
                                   color: tokens.textLow,
-                                  fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                                  fontFeatures: const <FontFeature>[
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ],
                             ),
@@ -1060,7 +1080,9 @@ class _BowlingScreenState extends State<BowlingScreen> {
                             metricText(_leaderboard[i]),
                             style: DesignTextStyle.subtitle,
                             color: i == 0 ? tokens.primary : tokens.textHigh,
-                            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                            fontFeatures: const <FontFeature>[
+                              FontFeature.tabularFigures(),
+                            ],
                           ),
                         ],
                       ),
@@ -1068,7 +1090,10 @@ class _BowlingScreenState extends State<BowlingScreen> {
                       DesignMetricBar(
                         label: '',
                         valueText: '',
-                        fraction: (metricValue(_leaderboard[i]) / maxVal).clamp(0.0, 1.0),
+                        fraction: (metricValue(_leaderboard[i]) / maxVal).clamp(
+                          0.0,
+                          1.0,
+                        ),
                       ),
                     ],
                   ),
@@ -1121,7 +1146,9 @@ class _BowlingScreenState extends State<BowlingScreen> {
             child: DesignText(category, style: DesignTextStyle.subtitle),
           ),
           SizedBox(height: tokens.spaceSm),
-          for (final a in list.where((x) => x.category == category)) ...<Widget>[
+          for (final a in list.where(
+            (x) => x.category == category,
+          )) ...<Widget>[
             DesignCard(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1130,13 +1157,18 @@ class _BowlingScreenState extends State<BowlingScreen> {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: (a.unlocked ? _tierColor(tokens, a.tier) : tokens.surfaceVariant)
-                          .withValues(alpha: a.unlocked ? 0.2 : 1),
+                      color:
+                          (a.unlocked
+                                  ? _tierColor(tokens, a.tier)
+                                  : tokens.surfaceVariant)
+                              .withValues(alpha: a.unlocked ? 0.2 : 1),
                       borderRadius: BorderRadius.circular(tokens.radiusMd),
                     ),
                     child: Icon(
                       a.icon,
-                      color: a.unlocked ? _tierColor(tokens, a.tier) : tokens.textLow,
+                      color: a.unlocked
+                          ? _tierColor(tokens, a.tier)
+                          : tokens.textLow,
                     ),
                   ),
                   SizedBox(width: tokens.spaceMd),
@@ -1150,13 +1182,19 @@ class _BowlingScreenState extends State<BowlingScreen> {
                               child: DesignText(
                                 a.title,
                                 style: DesignTextStyle.body,
-                                color: a.unlocked ? tokens.textHigh : tokens.textLow,
+                                color: a.unlocked
+                                    ? tokens.textHigh
+                                    : tokens.textLow,
                                 linkify: false,
                               ),
                             ),
                             DesignBadge(
-                              label: a.unlocked ? a.tier.label : a.progressLabel,
-                              color: a.unlocked ? _tierColor(tokens, a.tier) : null,
+                              label: a.unlocked
+                                  ? a.tier.label
+                                  : a.progressLabel,
+                              color: a.unlocked
+                                  ? _tierColor(tokens, a.tier)
+                                  : null,
                             ),
                           ],
                         ),
@@ -1250,8 +1288,7 @@ class _BowlingScreenState extends State<BowlingScreen> {
                               : r.diff < 0
                               ? 'N'
                               : 'U',
-                          label:
-                              '${r.playedDate}: ${r.scoreA} vs ${r.scoreB}',
+                          label: '${r.playedDate}: ${r.scoreA} vs ${r.scoreB}',
                           tone: r.diff > 0
                               ? DesignOutcomeTone.positive
                               : r.diff < 0
@@ -1268,7 +1305,9 @@ class _BowlingScreenState extends State<BowlingScreen> {
                     '(Ø Diff: ${result.headToHead.averageDiff >= 0 ? "+" : ""}${result.headToHead.averageDiff.toStringAsFixed(1)})',
                     style: DesignTextStyle.label,
                     color: tokens.textLow,
-                    fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
                   ),
                 ],
               ],

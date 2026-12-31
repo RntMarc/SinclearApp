@@ -77,16 +77,24 @@ abstract final class BowlingScoreEngine {
     if (isFrameComplete(frameIndex, rolls)) return const <String>{};
     final idx = rolls.length;
     if (isFreshRack(frameIndex, rolls, idx)) {
-      return const <String>{'-', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'X', 'F'};
+      return const <String>{
+        '-',
+        '1',
+        '2',
+        '3',
+        '4',
+        '5',
+        '6',
+        '7',
+        '8',
+        '9',
+        'X',
+        'F',
+      };
     }
     final prev = _pinsOf(rolls[idx - 1]);
     final remaining = 9 - prev;
-    return <String>{
-      '-',
-      'F',
-      for (var p = 1; p <= remaining; p++) '$p',
-      '/',
-    };
+    return <String>{'-', 'F', for (var p = 1; p <= remaining; p++) '$p', '/'};
   }
 
   /// Prüft, ob ein Split am letzten eingegebenen Wurf markierbar ist.

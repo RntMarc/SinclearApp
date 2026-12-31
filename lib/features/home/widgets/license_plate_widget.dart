@@ -6,6 +6,7 @@ import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_progress_bar.dart';
 import '../../../design/widgets/primitives/press_scale.dart';
+import '../../license_plates/services/license_plate_capture_flow.dart';
 import '../../license_plates/services/license_plate_service.dart';
 import '../dashboard_widget.dart';
 import '../dashboard_widget_spec.dart';
@@ -43,8 +44,9 @@ class LicensePlateWidgetRow implements DashboardRow {
 
 /// Optionales Dashboard-Widget für die Schnellerfassung von Kennzeichen.
 ///
-/// Ein Tipp auf den Kamera-Button springt direkt in die Kamera-Erfassung
-/// (`/arcade/kennzeichensammler?action=capture`).
+/// Ein Tipp auf den Kamera-Button startet [captureLicensePlate] direkt im
+/// Tap-Handler (erhält die Browser User-Activation auf iOS/Web) und wechselt
+/// nach dem Speichern per `context.go` sauber in den Spiele-Tab.
 class LicensePlateWidgetSpec extends DashboardWidgetSpec {
   LicensePlateWidgetSpec(this._service);
 
@@ -90,7 +92,7 @@ class LicensePlateWidgetSpec extends DashboardWidgetSpec {
     final tokens = DesignTheme.of(context);
 
     return PressScale(
-      onTap: () => context.push('/arcade/kennzeichensammler'),
+      onTap: () => context.go('/arcade/kennzeichensammler'),
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: tokens.spaceMd),
         child: Row(
@@ -118,8 +120,17 @@ class LicensePlateWidgetSpec extends DashboardWidgetSpec {
             DesignButton(
               label: 'Scannen',
               icon: Icons.camera_alt_rounded,
-              onPressed: () =>
-                  context.push('/arcade/kennzeichensammler?action=capture'),
+              onPressed: () {
+                final future = captureLicensePlate(
+                  context,
+                  countryCode: data.countryCode,
+                );
+                future.then((saved) {
+                  if (saved && context.mounted) {
+                    context.go('/arcade/kennzeichensammler');
+                  }
+                });
+              },
             ),
           ],
         ),

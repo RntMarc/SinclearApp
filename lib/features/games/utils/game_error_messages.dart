@@ -52,7 +52,8 @@ String gameErrorMessage(Object error, {String? game}) {
     'invalid_time' => 'Die Uhrzeit muss im Format HH:MM angegeben werden.',
     'invalid_mode' => 'Ungültiger Spielmodus.',
     'invalid_rounds' => 'Bitte trage mindestens eine Runde (max. 20) ein.',
-    'invalid_entries' => 'Bitte füge jeder Runde mindestens einen Spieler hinzu.',
+    'invalid_entries' =>
+      'Bitte füge jeder Runde mindestens einen Spieler hinzu.',
     'invalid_player_identity' =>
       'Jede Zeile braucht entweder einen Beyond-Nutzer oder einen Gastnamen.',
     'duplicate_player_in_round' =>

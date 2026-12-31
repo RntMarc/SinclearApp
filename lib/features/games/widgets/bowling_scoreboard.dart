@@ -63,7 +63,9 @@ class BowlingScoreboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final lineColor = tokens.textHigh.withValues(alpha: tokens.isDark ? 0.18 : 0.14);
+    final lineColor = tokens.textHigh.withValues(
+      alpha: tokens.isDark ? 0.18 : 0.14,
+    );
     final headBg = Color.alphaBlend(
       tokens.primary.withValues(alpha: tokens.isDark ? 0.14 : 0.08),
       tokens.surface,
@@ -148,7 +150,9 @@ class BowlingScoreboard extends StatelessWidget {
                         lineColor: lineColor,
                         rightBorder: true,
                         alignment: Alignment.centerLeft,
-                        padding: EdgeInsets.symmetric(horizontal: tokens.spaceSm),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: tokens.spaceSm,
+                        ),
                         child: DesignText(
                           'Spieler',
                           style: DesignTextStyle.label,

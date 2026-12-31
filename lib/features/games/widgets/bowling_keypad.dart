@@ -70,9 +70,23 @@ class BowlingKeypad extends StatelessWidget {
             children: <Widget>[
               Expanded(child: _key(context, '-', subtitle: 'Rinne')),
               SizedBox(width: tokens.spaceXs),
-              Expanded(child: _key(context, 'F', subtitle: 'Foul', tone: tokens.danger)),
+              Expanded(
+                child: _key(
+                  context,
+                  'F',
+                  subtitle: 'Foul',
+                  tone: tokens.danger,
+                ),
+              ),
               SizedBox(width: tokens.spaceXs),
-              Expanded(child: _key(context, '/', subtitle: 'Spare', tone: tokens.success)),
+              Expanded(
+                child: _key(
+                  context,
+                  '/',
+                  subtitle: 'Spare',
+                  tone: tokens.success,
+                ),
+              ),
               SizedBox(width: tokens.spaceXs),
               Expanded(
                 child: _actionKey(
@@ -118,7 +132,11 @@ class BowlingKeypad extends StatelessWidget {
                     color: tokens.onPrimary,
                   ),
                   SizedBox(width: tokens.spaceXs),
-                  Icon(Icons.arrow_forward_rounded, size: 18, color: tokens.onPrimary),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 18,
+                    color: tokens.onPrimary,
+                  ),
                 ],
               ),
             ),
@@ -159,7 +177,9 @@ class BowlingKeypad extends StatelessWidget {
               ? tone.withValues(alpha: tokens.isDark ? 0.22 : 0.14)
               : tokens.surfaceVariant)
         : tokens.disabledBackground.withValues(alpha: 0.45);
-    final fg = enabled ? (tone ?? tokens.textHigh) : tokens.disabledForeground.withValues(alpha: 0.5);
+    final fg = enabled
+        ? (tone ?? tokens.textHigh)
+        : tokens.disabledForeground.withValues(alpha: 0.5);
 
     return PressScale(
       onTap: enabled ? () => onRoll(symbol) : null,

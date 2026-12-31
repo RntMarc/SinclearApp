@@ -161,7 +161,8 @@ class _BowlingMatchEditorScreenState extends State<BowlingMatchEditorScreen> {
         for (final round in _rounds) {
           for (var i = 0; i < round.entries.length; i++) {
             final e = round.entries[i];
-            if (e.userId == me.id && (e.displayName == null || e.displayName == 'Ich')) {
+            if (e.userId == me.id &&
+                (e.displayName == null || e.displayName == 'Ich')) {
               round.entries[i] = BowlingPlayerEntry(
                 position: e.position,
                 userId: me.id,
@@ -435,7 +436,10 @@ class _BowlingMatchEditorScreenState extends State<BowlingMatchEditorScreen> {
               if (_activeRound.entries.length > 1) ...<Widget>[
                 const DesignDivider(),
                 DesignListTile(
-                  leading: Icon(Icons.delete_outline_rounded, color: tokens.danger),
+                  leading: Icon(
+                    Icons.delete_outline_rounded,
+                    color: tokens.danger,
+                  ),
                   title: 'Aus dieser Runde entfernen',
                   padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
                   onTap: () => Navigator.pop(sheetCtx, 'remove'),
@@ -472,7 +476,8 @@ class _BowlingMatchEditorScreenState extends State<BowlingMatchEditorScreen> {
         );
       });
       _scheduleDraftSave();
-      if (_activeRound.entries[playerIndex].entryMode == BowlingEntryMode.quick) {
+      if (_activeRound.entries[playerIndex].entryMode ==
+          BowlingEntryMode.quick) {
         await _editQuickScore(playerIndex);
       }
     } else if (action == 'edit_quick') {
@@ -606,7 +611,9 @@ class _BowlingMatchEditorScreenState extends State<BowlingMatchEditorScreen> {
                         label: 'Übernehmen',
                         onPressed: () {
                           final parsed = int.tryParse(ctrl.text.trim());
-                          if (parsed != null && parsed >= min && parsed <= max) {
+                          if (parsed != null &&
+                              parsed >= min &&
+                              parsed <= max) {
                             Navigator.pop(sheetCtx, parsed);
                           }
                         },
@@ -653,7 +660,10 @@ class _BowlingMatchEditorScreenState extends State<BowlingMatchEditorScreen> {
         totalScore: calc.totalScore,
         handicap: entry.handicap,
       );
-      if (BowlingScoreEngine.isFrameComplete(_selectedFrameIndex, updatedRolls)) {
+      if (BowlingScoreEngine.isFrameComplete(
+        _selectedFrameIndex,
+        updatedRolls,
+      )) {
         _advanceCursor();
       }
     });
@@ -919,7 +929,8 @@ class _BowlingMatchEditorScreenState extends State<BowlingMatchEditorScreen> {
     );
     final selectedEntry = _selectedEntry;
     final showKeypad =
-        selectedEntry != null && selectedEntry.entryMode == BowlingEntryMode.frames;
+        selectedEntry != null &&
+        selectedEntry.entryMode == BowlingEntryMode.frames;
     final calc = showKeypad
         ? BowlingScoreEngine.calculate(
             selectedEntry.frames ?? BowlingScoreEngine.emptyFrames(),
@@ -1267,7 +1278,10 @@ class _PlaceSearchSheetState extends State<_PlaceSearchSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const DesignText('Ort aus Entdecken', style: DesignTextStyle.subtitle),
+          const DesignText(
+            'Ort aus Entdecken',
+            style: DesignTextStyle.subtitle,
+          ),
           SizedBox(height: tokens.spaceMd),
           DesignTextField(
             hint: 'Bowlingbahn suchen...',

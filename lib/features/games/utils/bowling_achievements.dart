@@ -60,14 +60,17 @@ List<BowlingAchievement> computeBowlingAchievements(BowlingUserStats stats) {
   final roundsPerMatch = <String, List<BowlingHistoryItem>>{};
 
   for (final item in history) {
-    roundsPerMatch.putIfAbsent(item.matchId, () => <BowlingHistoryItem>[]).add(item);
+    roundsPerMatch
+        .putIfAbsent(item.matchId, () => <BowlingHistoryItem>[])
+        .add(item);
 
     for (final target in const <int>[100, 150, 200, 250, 300]) {
       if (item.totalScore >= target && !scoreDates.containsKey(target)) {
         scoreDates[target] = item.playedDate;
       }
     }
-    if ((item.totalScore == 111 || item.totalScore == 222) && schnapsDate == null) {
+    if ((item.totalScore == 111 || item.totalScore == 222) &&
+        schnapsDate == null) {
       schnapsDate = item.playedDate;
     }
     if (item.mode == BowlingMode.disco && item.won && discoWinDate == null) {
@@ -75,7 +78,9 @@ List<BowlingAchievement> computeBowlingAchievements(BowlingUserStats stats) {
     }
 
     final frames = item.frames;
-    if (item.entryMode != BowlingEntryMode.frames || frames == null || frames.length != 10) {
+    if (item.entryMode != BowlingEntryMode.frames ||
+        frames == null ||
+        frames.length != 10) {
       continue;
     }
 
@@ -104,7 +109,9 @@ List<BowlingAchievement> computeBowlingAchievements(BowlingUserStats stats) {
     if (isClean && cleanGameDate == null) cleanGameDate = item.playedDate;
 
     // Ohne Rinne & ohne Foul
-    if ((item.gutters ?? 0) == 0 && (item.fouls ?? 0) == 0 && noGutterNoFoulDate == null) {
+    if ((item.gutters ?? 0) == 0 &&
+        (item.fouls ?? 0) == 0 &&
+        noGutterNoFoulDate == null) {
       noGutterNoFoulDate = item.playedDate;
     }
 
@@ -410,7 +417,8 @@ List<BowlingAchievement> computeBowlingAchievements(BowlingUserStats stats) {
     BowlingAchievement(
       id: 'comeback',
       title: 'Comeback-Kid',
-      description: 'Letzte Runde eines Abends ≥ 40 Punkte besser als die erste.',
+      description:
+          'Letzte Runde eines Abends ≥ 40 Punkte besser als die erste.',
       category: 'Community & Abende',
       tier: BowlingAchievementTier.silver,
       icon: Icons.north_east_rounded,
