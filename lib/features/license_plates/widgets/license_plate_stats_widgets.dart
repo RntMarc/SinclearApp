@@ -316,6 +316,13 @@ class LicensePlateProgressCard extends StatelessWidget {
                 value: '${stats.altCaught}/${stats.altTotal}',
                 label: 'Altkennzeichen',
               ),
+              if (stats.specialTotal > 0)
+                _InlineMetric(
+                  icon: Icons.shield_rounded,
+                  color: tokens.accentA,
+                  value: '${stats.specialCaught}/${stats.specialTotal}',
+                  label: 'Behörden',
+                ),
               _InlineMetric(
                 icon: Icons.verified_rounded,
                 color: tokens.success,
@@ -442,6 +449,7 @@ class LicensePlateBadgesRow extends StatelessWidget {
     'verified' => Icons.verified_rounded,
     'explore' => Icons.explore_rounded,
     'public' => Icons.public_rounded,
+    'shield' => Icons.shield_rounded,
     _ => Icons.emoji_events_rounded,
   };
 }
@@ -565,16 +573,14 @@ class LicensePlateRecentSection extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       DesignText(
-                        item.regionName,
+                        item.displayTitle,
                         style: DesignTextStyle.body,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         linkify: false,
                       ),
                       DesignText(
-                        item.originName != null && item.originName!.isNotEmpty
-                            ? 'ehem. ${item.originName} · ${item.subdivision}'
-                            : item.subdivision,
+                        item.displaySubtitle,
                         style: DesignTextStyle.label,
                         color: tokens.textLow,
                         maxLines: 1,

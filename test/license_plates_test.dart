@@ -414,23 +414,59 @@ void main() {
   });
 
   group('originName & OCR models', () {
-    test('includes historical origin in subtitle and search ranking', () {
-      const item = LicensePlateCatalogItem(
-        id: 'p-mon',
-        countryCode: 'DE',
-        code: 'MON',
-        regionName: 'Städteregion Aachen',
-        originName: 'Monschau',
-        subdivision: 'Nordrhein-Westfalen',
-        category: LicensePlateCategory.altkennzeichen,
-        communityFinderCount: 0,
-      );
-      expect(item.subtitleWithOrigin, 'ehem. Monschau · Nordrhein-Westfalen');
-      expect(
-        filterAndSortLicensePlates(<LicensePlateCatalogItem>[item], 'monschau'),
-        equals(<LicensePlateCatalogItem>[item]),
-      );
-    });
+    test(
+      'formats Altkennzeichen, regular with originName, and special plates',
+      () {
+        const cas = LicensePlateCatalogItem(
+          id: 'p-cas',
+          countryCode: 'DE',
+          code: 'CAS',
+          regionName: 'Kreis Recklinghausen',
+          originName: 'Castrop-Rauxel',
+          subdivision: 'Nordrhein-Westfalen',
+          category: LicensePlateCategory.altkennzeichen,
+          communityFinderCount: 0,
+        );
+        expect(cas.displayTitle, 'Castrop-Rauxel');
+        expect(
+          cas.displaySubtitle,
+          'Kreis Recklinghausen · Nordrhein-Westfalen',
+        );
+        expect(
+          filterAndSortLicensePlates(<LicensePlateCatalogItem>[cas], 'castrop'),
+          equals(<LicensePlateCatalogItem>[cas]),
+        );
+
+        const aa = LicensePlateCatalogItem(
+          id: 'p-aa',
+          countryCode: 'DE',
+          code: 'AA',
+          regionName: 'Ostalbkreis',
+          originName: 'Aalen',
+          subdivision: 'Baden-Württemberg',
+          category: LicensePlateCategory.regular,
+          communityFinderCount: 0,
+        );
+        expect(aa.displayTitle, 'Ostalbkreis');
+        expect(aa.displaySubtitle, 'Aalen · Baden-Württemberg');
+
+        const bp = LicensePlateCatalogItem(
+          id: 'p-bp',
+          countryCode: 'DE',
+          code: 'BP',
+          regionName: 'Bundespolizei',
+          subdivision: 'Bundesweit',
+          category: LicensePlateCategory.special,
+          communityFinderCount: 0,
+        );
+        expect(bp.displayTitle, 'Bundespolizei');
+        expect(bp.displaySubtitle, 'Bundesweit · Behörden');
+        expect(
+          LicensePlateCategory.fromApi('special'),
+          LicensePlateCategory.special,
+        );
+      },
+    );
 
     test('parses OCR response and ocrAvailable flag', () {
       final settings = LicensePlateSettings.fromJson(<String, dynamic>{

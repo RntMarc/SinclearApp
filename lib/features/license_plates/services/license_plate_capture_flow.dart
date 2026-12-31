@@ -536,8 +536,8 @@ class _PlatePickerSheetState extends State<_PlatePickerSheet> {
                               width: 68,
                               height: 34,
                             ),
-                            title: item.regionName,
-                            subtitle: item.subtitleWithOrigin,
+                            title: item.displayTitle,
+                            subtitle: item.displaySubtitle,
                             trailing: alreadyCaught
                                 ? DesignBadge(
                                     label: 'Gesammelt',
@@ -601,12 +601,10 @@ class _ConfirmCatchSheet extends StatelessWidget {
           ),
         ),
         SizedBox(height: tokens.spaceMd),
-        DesignText(plate.regionName, style: DesignTextStyle.subtitle),
+        DesignText(plate.displayTitle, style: DesignTextStyle.subtitle),
         SizedBox(height: tokens.spaceXs),
         DesignText(
-          plate.originName != null && plate.originName!.isNotEmpty
-              ? 'ehem. ${plate.originName} · ${plate.subdivision}'
-              : '${plate.subdivision} · ${plate.category.label}',
+          plate.displaySubtitle,
           style: DesignTextStyle.label,
           color: tokens.textLow,
         ),

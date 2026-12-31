@@ -317,12 +317,22 @@ class _PlateHeaderCard extends StatelessWidget {
             ),
           ),
           SizedBox(height: tokens.spaceMd),
-          DesignText(plate.regionName, style: DesignTextStyle.subtitle),
-          if (plate.originName != null &&
+          DesignText(plate.displayTitle, style: DesignTextStyle.subtitle),
+          if (plate.category == LicensePlateCategory.altkennzeichen &&
+              plate.originName != null &&
               plate.originName!.isNotEmpty) ...<Widget>[
             SizedBox(height: tokens.spaceXs),
             DesignText(
-              'Ursprünglich: ${plate.originName}',
+              'Heute zugehörig zu: ${plate.regionName}',
+              style: DesignTextStyle.body,
+              color: tokens.textLow,
+            ),
+          ] else if (plate.category == LicensePlateCategory.regular &&
+              plate.originName != null &&
+              plate.originName!.isNotEmpty) ...<Widget>[
+            SizedBox(height: tokens.spaceXs),
+            DesignText(
+              'Namensgebender Ort: ${plate.originName}',
               style: DesignTextStyle.body,
               color: tokens.textLow,
             ),
@@ -335,9 +345,11 @@ class _PlateHeaderCard extends StatelessWidget {
               DesignBadge(label: plate.subdivision, color: tokens.secondary),
               DesignBadge(
                 label: plate.category.label,
-                color: plate.category == LicensePlateCategory.altkennzeichen
-                    ? tokens.accentB
-                    : tokens.primary,
+                color: switch (plate.category) {
+                  LicensePlateCategory.altkennzeichen => tokens.accentB,
+                  LicensePlateCategory.special => tokens.accentA,
+                  LicensePlateCategory.regular => tokens.primary,
+                },
               ),
             ],
           ),

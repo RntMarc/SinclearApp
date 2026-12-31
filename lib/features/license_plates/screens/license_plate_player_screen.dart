@@ -495,6 +495,16 @@ class _LicensePlatePlayerScreenState extends State<LicensePlatePlayerScreen> {
                               : 'altkennzeichen',
                         ),
                       ),
+                      SizedBox(width: tokens.spaceXs),
+                      DesignChip(
+                        label: 'Behörden',
+                        selected: _categoryFilter == 'special',
+                        onTap: () => setState(
+                          () => _categoryFilter = _categoryFilter == 'special'
+                              ? ''
+                              : 'special',
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -543,14 +553,14 @@ class _LicensePlatePlayerScreenState extends State<LicensePlatePlayerScreen> {
                                           CrossAxisAlignment.start,
                                       children: <Widget>[
                                         DesignText(
-                                          item.regionName,
+                                          item.displayTitle,
                                           style: DesignTextStyle.body,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           linkify: false,
                                         ),
                                         DesignText(
-                                          item.subtitleWithOrigin,
+                                          item.displaySubtitle,
                                           style: DesignTextStyle.label,
                                           color: tokens.textLow,
                                           maxLines: 1,

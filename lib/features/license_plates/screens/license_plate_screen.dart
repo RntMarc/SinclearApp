@@ -990,6 +990,14 @@ class _CollectionTab extends StatelessWidget {
                           : 'altkennzeichen',
                     ),
                   ),
+                  SizedBox(width: tokens.spaceXs),
+                  DesignChip(
+                    label: 'Behörden',
+                    selected: categoryFilter == 'special',
+                    onTap: () => onCategoryChanged(
+                      categoryFilter == 'special' ? '' : 'special',
+                    ),
+                  ),
                   SizedBox(width: tokens.spaceSm),
                   DesignChip(
                     label: subdivisionFilter.isEmpty
@@ -1147,14 +1155,14 @@ class _CollectionTab extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   DesignText(
-                                    item.regionName,
+                                    item.displayTitle,
                                     style: DesignTextStyle.body,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     linkify: false,
                                   ),
                                   DesignText(
-                                    item.subtitleWithOrigin,
+                                    item.displaySubtitle,
                                     style: DesignTextStyle.label,
                                     color: tokens.textLow,
                                     maxLines: 1,
@@ -1511,14 +1519,12 @@ void _showPinSheet(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   DesignText(
-                    pin.regionName,
+                    pin.displayTitle,
                     style: DesignTextStyle.subtitle,
                     maxLines: 2,
                   ),
                   DesignText(
-                    pin.originName != null && pin.originName!.isNotEmpty
-                        ? 'ehem. ${pin.originName} · ${pin.subdivision}'
-                        : pin.subdivision,
+                    pin.displaySubtitle,
                     style: DesignTextStyle.label,
                     color: tokens.textLow,
                   ),

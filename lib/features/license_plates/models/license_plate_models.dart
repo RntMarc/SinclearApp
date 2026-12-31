@@ -40,17 +40,59 @@ enum LicensePlateGpsVisibility {
 /// Kategorie eines Kennzeichens im Katalog.
 enum LicensePlateCategory {
   regular('regular', 'Regulär'),
-  altkennzeichen('altkennzeichen', 'Altkennzeichen');
+  altkennzeichen('altkennzeichen', 'Altkennzeichen'),
+  special('special', 'Behörden');
 
   const LicensePlateCategory(this.apiValue, this.label);
 
   final String apiValue;
   final String label;
 
-  static LicensePlateCategory fromApi(Object? value) =>
-      value == 'altkennzeichen'
-      ? LicensePlateCategory.altkennzeichen
-      : LicensePlateCategory.regular;
+  static LicensePlateCategory fromApi(Object? value) => switch (value) {
+    'altkennzeichen' => LicensePlateCategory.altkennzeichen,
+    'special' => LicensePlateCategory.special,
+    _ => LicensePlateCategory.regular,
+  };
+}
+
+/// Einheitliche Anzeige-Logik für Haupttitel und minimale Unterzeile:
+/// - Altkennzeichen (z. B. CAS): Haupttitel = eigentlicher Ortsname
+///   („Castrop-Rauxel“), Unterzeile = „Kreis Recklinghausen · NRW“.
+/// - Regulär mit abweichendem Ortsnamen (z. B. AA): Haupttitel = offizieller
+///   Kreisname („Ostalbkreis“), Unterzeile = „Aalen · Baden-Württemberg“.
+/// - Sonstige / Behörden: Haupttitel = regionName, Unterzeile = Bundesland · Kategorie.
+String formatPlateDisplayTitle({
+  required String regionName,
+  required String? originName,
+  required LicensePlateCategory category,
+}) {
+  final origin = originName?.trim();
+  if (category == LicensePlateCategory.altkennzeichen &&
+      origin != null &&
+      origin.isNotEmpty) {
+    return origin;
+  }
+  return regionName;
+}
+
+String formatPlateDisplaySubtitle({
+  required String regionName,
+  required String? originName,
+  required String subdivision,
+  required LicensePlateCategory category,
+}) {
+  final origin = originName?.trim();
+  if (category == LicensePlateCategory.altkennzeichen &&
+      origin != null &&
+      origin.isNotEmpty) {
+    return '$regionName · $subdivision';
+  }
+  if (category == LicensePlateCategory.regular &&
+      origin != null &&
+      origin.isNotEmpty) {
+    return '$origin · $subdivision';
+  }
+  return '$subdivision · ${category.label}';
 }
 
 /// Land im Kennzeichensammler inkl. Fortschrittszählern.
@@ -110,14 +152,20 @@ class LicensePlateCatalogItem {
   bool get isCaughtByMe => myCatchId != null;
   bool get isCaughtByCommunity => communityFinderCount > 0;
 
-  /// Kombinierte Unterzeile: bei Altkennzeichen mit historischer Herkunft.
-  String get subtitleWithOrigin {
-    final origin = originName?.trim();
-    if (origin != null && origin.isNotEmpty) {
-      return 'ehem. $origin · $subdivision';
-    }
-    return '$subdivision · ${category.label}';
-  }
+  /// Primärer Anzeigename (bei Altkennzeichen der eigentliche Ortsname).
+  String get displayTitle => formatPlateDisplayTitle(
+    regionName: regionName,
+    originName: originName,
+    category: category,
+  );
+
+  /// Minimale Kontext-Unterzeile (heutiger Kreis bzw. namensgebender Ort + Land).
+  String get displaySubtitle => formatPlateDisplaySubtitle(
+    regionName: regionName,
+    originName: originName,
+    subdivision: subdivision,
+    category: category,
+  );
 
   factory LicensePlateCatalogItem.fromJson(Map<String, dynamic> json) {
     final originRaw = json['originName'] as String?;
@@ -232,6 +280,19 @@ class LicensePlateMeta {
   final String subdivision;
   final LicensePlateCategory category;
 
+  String get displayTitle => formatPlateDisplayTitle(
+    regionName: regionName,
+    originName: originName,
+    category: category,
+  );
+
+  String get displaySubtitle => formatPlateDisplaySubtitle(
+    regionName: regionName,
+    originName: originName,
+    subdivision: subdivision,
+    category: category,
+  );
+
   factory LicensePlateMeta.fromJson(Map<String, dynamic> json) {
     final originRaw = json['originName'] as String?;
     return LicensePlateMeta(
@@ -337,6 +398,19 @@ class LicensePlateMapPin {
   final double longitude;
   final LicensePlateGpsMode gpsPrecision;
   final bool isOwn;
+
+  String get displayTitle => formatPlateDisplayTitle(
+    regionName: regionName,
+    originName: originName,
+    category: category,
+  );
+
+  String get displaySubtitle => formatPlateDisplaySubtitle(
+    regionName: regionName,
+    originName: originName,
+    subdivision: subdivision,
+    category: category,
+  );
 
   factory LicensePlateMapPin.fromJson(Map<String, dynamic> json) {
     final originRaw = json['originName'] as String?;
@@ -593,6 +667,19 @@ class LicensePlateUserCatch {
   final String caughtAt;
   final String timezone;
   final bool hasCoordinates;
+
+  String get displayTitle => formatPlateDisplayTitle(
+    regionName: regionName,
+    originName: originName,
+    category: category,
+  );
+
+  String get displaySubtitle => formatPlateDisplaySubtitle(
+    regionName: regionName,
+    originName: originName,
+    subdivision: subdivision,
+    category: category,
+  );
 
   factory LicensePlateUserCatch.fromJson(Map<String, dynamic> json) {
     final originRaw = json['originName'] as String?;

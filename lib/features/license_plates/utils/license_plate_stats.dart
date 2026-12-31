@@ -61,6 +61,8 @@ class LicensePlateStats {
     required this.regularTotal,
     required this.altCaught,
     required this.altTotal,
+    required this.specialCaught,
+    required this.specialTotal,
     required this.subdivisions,
     required this.completedSubdivisions,
     required this.startedSubdivisions,
@@ -85,6 +87,8 @@ class LicensePlateStats {
   final int regularTotal;
   final int altCaught;
   final int altTotal;
+  final int specialCaught;
+  final int specialTotal;
   final List<SubdivisionProgress> subdivisions;
   final int completedSubdivisions;
   final int startedSubdivisions;
@@ -128,16 +132,22 @@ class LicensePlateStats {
     var regularCaught = 0;
     var altTotal = 0;
     var altCaught = 0;
+    var specialTotal = 0;
+    var specialCaught = 0;
 
     final subAccum =
         <String, ({int c, int t, int rc, int rt, int ac, int at})>{};
 
     for (final item in catalog) {
       final isAlt = item.category == LicensePlateCategory.altkennzeichen;
+      final isSpecial = item.category == LicensePlateCategory.special;
       final isCaught = caughtIds.contains(item.id);
       if (isAlt) {
         altTotal++;
         if (isCaught) altCaught++;
+      } else if (isSpecial) {
+        specialTotal++;
+        if (isCaught) specialCaught++;
       } else {
         regularTotal++;
         if (isCaught) regularCaught++;
@@ -149,8 +159,8 @@ class LicensePlateStats {
       subAccum[item.subdivision] = (
         c: prev.c + (isCaught ? 1 : 0),
         t: prev.t + 1,
-        rc: prev.rc + (!isAlt && isCaught ? 1 : 0),
-        rt: prev.rt + (!isAlt ? 1 : 0),
+        rc: prev.rc + (!isAlt && !isSpecial && isCaught ? 1 : 0),
+        rt: prev.rt + (!isAlt && !isSpecial ? 1 : 0),
         ac: prev.ac + (isAlt && isCaught ? 1 : 0),
         at: prev.at + (isAlt ? 1 : 0),
       );
@@ -357,6 +367,15 @@ class LicensePlateStats {
         target: subdivisions.isNotEmpty ? subdivisions.length : 16,
         iconName: 'public',
       ),
+      if (specialTotal > 0)
+        LicensePlateBadge(
+          id: 'special_5',
+          title: 'Behörden-Spotter',
+          subtitle: '5 Sonderkennzeichen',
+          current: specialCaught,
+          target: 5,
+          iconName: 'shield',
+        ),
       if (effectiveCountries > 1)
         LicensePlateBadge(
           id: 'countries_3',
@@ -375,6 +394,8 @@ class LicensePlateStats {
       regularTotal: regularTotal,
       altCaught: altCaught,
       altTotal: altTotal,
+      specialCaught: specialCaught,
+      specialTotal: specialTotal,
       subdivisions: subdivisions,
       completedSubdivisions: completedSub,
       startedSubdivisions: startedSub,

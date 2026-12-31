@@ -297,6 +297,18 @@ class _LicensePlateCompareScreenState extends State<LicensePlateCompareScreen> {
           rightStats.altCaught.toDouble(),
         ],
       ),
+      if (leftStats.specialTotal > 0 || rightStats.specialTotal > 0)
+        DesignComparisonRow(
+          label: 'Behörden',
+          values: <String>[
+            '${leftStats.specialCaught}',
+            '${rightStats.specialCaught}',
+          ],
+          sortValues: <double?>[
+            leftStats.specialCaught.toDouble(),
+            rightStats.specialCaught.toDouble(),
+          ],
+        ),
       DesignComparisonRow(
         label: 'Bundesländer komplett',
         values: <String>[
@@ -562,14 +574,14 @@ class _LicensePlateCompareScreenState extends State<LicensePlateCompareScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               DesignText(
-                                item.regionName,
+                                item.displayTitle,
                                 style: DesignTextStyle.body,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 linkify: false,
                               ),
                               DesignText(
-                                item.subtitleWithOrigin,
+                                item.displaySubtitle,
                                 style: DesignTextStyle.label,
                                 color: tokens.textLow,
                                 maxLines: 1,
