@@ -98,6 +98,9 @@ import '../features/games/screens/deadlock_match_detail_screen.dart';
 import '../features/games/screens/deadlock_screen.dart';
 import '../features/games/screens/siege_match_detail_screen.dart';
 import '../features/games/screens/siege_screen.dart';
+import '../features/games/screens/bowling_screen.dart';
+import '../features/games/screens/bowling_match_detail_screen.dart';
+import '../features/games/screens/bowling_match_editor_screen.dart';
 import '../features/games/screens/game_compare_screen.dart';
 import '../features/games/screens/minecraft_screen.dart';
 import '../features/games/screens/manage_games_screen.dart';
@@ -489,6 +492,33 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
                     builder: (context, state) => SiegeMatchDetailScreen(
                       matchId: state.pathParameters['matchId']!,
                     ),
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: 'bowling',
+                builder: (context, state) =>
+                    BowlingScreen.fromQuery(state.uri.queryParameters),
+                routes: [
+                  GoRoute(
+                    path: 'neu',
+                    builder: (context, state) => BowlingMatchEditorScreen(
+                      resumeDraft: state.uri.queryParameters['draft'] == '1',
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'match/:matchId',
+                    builder: (context, state) => BowlingMatchDetailScreen(
+                      matchId: state.pathParameters['matchId']!,
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'bearbeiten',
+                        builder: (context, state) => BowlingMatchEditorScreen(
+                          matchId: state.pathParameters['matchId']!,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

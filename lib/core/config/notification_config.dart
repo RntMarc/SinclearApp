@@ -97,6 +97,7 @@ class NotificationTypeLabel {
       'announcement' => _announcementRoute(data),
       'license_plate_found' => _licensePlateFoundRoute(data),
       'license_plate_daily_digest' => '/arcade/kennzeichensammler',
+      'bowling_match_added' => _bowlingMatchRoute(data),
       _ when _tripTypes.contains(type) => _tripRoute(data),
       _ when _standaloneEventTypes.contains(type) => _standaloneEventRoute(
         data,
@@ -121,6 +122,7 @@ class NotificationTypeLabel {
       'announcement' => 'Neue Ankündigung',
       'license_plate_found' => 'Neues Kennzeichen gesichtet',
       'license_plate_daily_digest' => 'Tageszusammenfassung Kennzeichensammler',
+      'bowling_match_added' => 'Neues Bowling-Match',
       'trip_user_added' => 'Du wurdest zu einer Reise hinzugefügt',
       'trip_user_added_others' => 'Neuer Teilnehmer auf der Reise',
       'trip_event_added' => 'Neues Event auf der Reise',
@@ -188,6 +190,7 @@ class NotificationTypeLabel {
       'license_plate_found' => 'Jemand hat ein neues Kennzeichen gesammelt.',
       'license_plate_daily_digest' =>
         'Neue Kennzeichen wurden heute gesammelt.',
+      'bowling_match_added' => 'Du wurdest in einem Bowling-Match eingetragen.',
       'trip_user_added' => 'Du wurdest zu einer Reise hinzugefügt.',
       'trip_user_added_others' =>
         'Ein neuer Teilnehmer wurde zur Reise hinzugefügt.',
@@ -288,6 +291,7 @@ class NotificationTypeLabel {
       'poll_counter_proposal' ||
       'poll_finalized' => Icons.poll_rounded,
       'poll_deadline_reminder' => Icons.alarm_rounded,
+      'bowling_match_added' => Icons.sports_rounded,
       'trip_planning_invite' ||
       'trip_planning_response' ||
       'trip_planning_finalized' ||
@@ -329,6 +333,13 @@ class NotificationTypeLabel {
     final conversationId = _identifierFor(data, 'conversation');
     if (conversationId == null) return null;
     return '/chat/$conversationId';
+  }
+
+  /// `/karriere/bowling/match/{match}` — ohne Match-ID Fallback auf die Übersicht.
+  static String _bowlingMatchRoute(List<NotificationRelation> data) {
+    final matchId = _identifierFor(data, 'match');
+    if (matchId == null) return '/karriere/bowling';
+    return '/karriere/bowling/match/$matchId';
   }
 
   /// `/reisen/{trip}` — die Trip-ID ist bei allen `trip_*`-Typen Pflicht.

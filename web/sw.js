@@ -40,6 +40,10 @@ const CONTENT_BY_TYPE = {
     title: 'Tageszusammenfassung Kennzeichensammler',
     body: 'Neue Kennzeichen wurden heute gesammelt.',
   },
+  bowling_match_added: {
+    title: 'Neues Bowling-Match',
+    body: 'Du wurdest in einem Bowling-Match eingetragen.',
+  },
   direct_message: {
     title: 'Neue Nachricht',
     body: 'Du hast eine neue Nachricht.',
@@ -264,6 +268,11 @@ function resolveRoute(type, data) {
   }
   if (type === 'license_plate_daily_digest') {
     return '/arcade/kennzeichensammler';
+  }
+  if (type === 'bowling_match_added') {
+    const matchId = relationId(data, 'match');
+    if (matchId) return `/karriere/bowling/match/${matchId}`;
+    return '/karriere/bowling';
   }
   if (type === 'direct_message') {
     const conversationId = relationId(data, 'conversation');

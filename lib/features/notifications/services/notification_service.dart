@@ -317,6 +317,33 @@ class NotificationService extends ChangeNotifier {
     return ids;
   }
 
+  /// Gibt es ungelesene Bowling-Match-Benachrichtigungen (`bowling_match_added`)?
+  bool get hasUnreadBowlingMatches => unreadBowlingMatchIds.isNotEmpty;
+
+  /// IDs der Bowling-Matches mit ungelesener `bowling_match_added`-Aktivität.
+  Set<String> get unreadBowlingMatchIds {
+    final ids = <String>{};
+    for (final item in _unreadById.values) {
+      if (item.type != 'bowling_match_added') continue;
+      final matchId = item.identifierFor('match');
+      if (matchId != null && matchId.isNotEmpty) ids.add(matchId);
+    }
+    return ids;
+  }
+
+  /// Notification-IDs, die ein bestimmtes Bowling-Match betreffen (zum
+  /// Gelesen-Markieren beim Öffnen des Matches).
+  List<String> unreadIdsForBowlingMatch(String matchId) {
+    final ids = <String>[];
+    for (final item in _unreadById.values) {
+      if (item.type == 'bowling_match_added' &&
+          item.identifierFor('match') == matchId) {
+        ids.add(item.id);
+      }
+    }
+    return ids;
+  }
+
   /// Gibt es eine ungelesene `@Mention` in einer Story (`story_mention`)?
   bool get hasUnreadStoryMention => unreadMentionStoryIds.isNotEmpty;
 

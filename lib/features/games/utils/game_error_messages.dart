@@ -45,6 +45,27 @@ String gameErrorMessage(Object error, {String? game}) {
     'too_many_user_ids' => 'Es wurden zu viele Spieler ausgewählt.',
     'user_not_found' => 'Der Nutzer wurde nicht gefunden.',
     'forbidden' => 'Dafür fehlt dir die Berechtigung.',
+    'place_not_found' => 'Die gewählte Bowlingbahn wurde nicht gefunden.',
+    'photo_not_found' => 'Kein Belegfoto vorhanden.',
+    'photo_too_large' => 'Das Foto ist zu groß (maximal 5 MB).',
+    'invalid_played_date' => 'Bitte wähle ein gültiges Datum.',
+    'invalid_time' => 'Die Uhrzeit muss im Format HH:MM angegeben werden.',
+    'invalid_mode' => 'Ungültiger Spielmodus.',
+    'invalid_rounds' => 'Bitte trage mindestens eine Runde (max. 20) ein.',
+    'invalid_entries' => 'Bitte füge jeder Runde mindestens einen Spieler hinzu.',
+    'invalid_player_identity' =>
+      'Jede Zeile braucht entweder einen Beyond-Nutzer oder einen Gastnamen.',
+    'duplicate_player_in_round' =>
+      'Ein Beyond-Nutzer darf in derselben Runde nur einmal vorkommen.',
+    'invalid_frame_count' => 'Es müssen genau 10 Frames eingegeben werden.',
+    'invalid_frame_rolls' ||
+    'invalid_frame_pins' ||
+    'invalid_roll_symbol' ||
+    'invalid_split_indices' => 'Bitte prüfe die eingegebenen Frame-Würfe.',
+    'invalid_total_score' => 'Der Endscore muss zwischen 0 und 300 liegen.',
+    'invalid_handicap' => 'Das Handicap muss zwischen 0 und 200 liegen.',
+    'invalid_compare_users' =>
+      'Bitte wähle genau zwei unterschiedliche Spieler zum Vergleichen.',
     _ =>
       error.message?.isNotEmpty == true
           ? error.message!

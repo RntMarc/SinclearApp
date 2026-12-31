@@ -981,6 +981,24 @@ Bindestriche) oder einen Mojang-Username. Die jeweilige Bezeichnung
 („Steam-ID“/„UUID“) kommt aus `gameAccountIdLabel`. Logos liegen unter
 `assets/games/deadlock.png` und `assets/games/minecraft.png`.
 
+**Bowling** (`/karriere/bowling`, `/karriere/bowling/neu`,
+`/karriere/bowling/match/:matchId`, `/karriere/bowling/match/:matchId/bearbeiten`)
+ist als analoges, manuell erfasstes Spiel ohne Account-Verknüpfung integriert.
+Die Karriere-Karte zeigt direkt Runden, Schnitt und Bestwert und öffnet den
+5-Tab-Bereich (**Übersicht | Matches | Rangliste | Erfolge | Vergleich**) mit
+`DesignStatTile`, `DesignLineChart`, `DesignDonutChart`, `DesignBarChart`,
+`DesignActivityHeatmap`, `DesignComparisonTable` und `DesignOutcomeStrip`.
+Das Scoreboard (`BowlingScoreboard`) folgt der gewählten **Variante A – Modern
+Classic Sheet**: Beyond-native `DesignTokens`-Oberfläche, Kästchen-Raster mit
+diagonaler Spare-Tönung (`tokens.success`) und Strike-Tönung (`tokens.primary`),
+`Chivo` mit `FontFeature.tabularFigures()`, sticky linker `Spieler`-Spalte
+(Beyond-Nutzer ohne Zusatz-Text, Gäste mit `Gast` in der Unterzeile) und
+sticky rechter `TOT`-Spalte, sodass der Endscore auch ohne horizontales
+Scrollen sichtbar bleibt. Unvollständige Bowling-Abende werden lokal als
+Live-Entwurf zwischengespeichert (`BowlingDraftStore`); neu eingetragene
+Mitspieler erhalten `bowling_match_added` mit `DesignPulseGlow` auf Karte und
+Match-Eintrag.
+
 Die Einstellungen sind in folgende Gruppen gegliedert: **Profil & Konto**
 (Profil bearbeiten, Social Media, Kontaktmöglichkeiten, E-Mail ändern),
 **Erscheinungsbild** (Design, Modus, Grain), **Präferenzen**

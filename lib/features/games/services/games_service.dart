@@ -8,6 +8,7 @@ import '../models/game_models.dart';
 import '../models/minecraft_overview.dart';
 import '../models/minecraft_server_status.dart';
 import '../models/minecraft_telemetry.dart';
+import 'bowling_service.dart';
 import 'minecraft_icon_atlas_service.dart';
 import 'minecraft_status_service.dart';
 
@@ -31,6 +32,9 @@ class GamesService {
 
   /// Selbst gehostete Sprite-Atlanten (Blöcke, Items & Mob-Köpfe) vom API-Server.
   final MinecraftIconAtlasService minecraftIcons;
+
+  /// Manuelle Bowling-Matches, Ranglisten, Vergleiche und Statistiken.
+  late final BowlingService bowling = BowlingService(api: _api, auth: _auth);
 
   /// Die API akzeptiert höchstens 100 Nutzer-IDs pro Batch-Abfrage.
   static const int maxBatchUsers = 100;

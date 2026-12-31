@@ -382,7 +382,9 @@ class _ManageGamesScreenState extends State<ManageGamesScreen> {
                           ),
                         SizedBox(height: tokens.spaceMd),
                         for (final (index, game)
-                            in gameCatalog.indexed) ...<Widget>[
+                            in gameCatalog
+                                .where((g) => g.slug != 'bowling')
+                                .indexed) ...<Widget>[
                           if (index > 0) SizedBox(height: tokens.spaceMd),
                           _GameAccountCard(
                             game: game,

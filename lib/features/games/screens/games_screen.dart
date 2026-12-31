@@ -12,6 +12,7 @@ import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../models/bowling_models.dart';
 import '../models/game_catalog.dart';
 import '../models/game_models.dart';
 import '../utils/game_error_messages.dart';
@@ -30,6 +31,7 @@ class GamesScreen extends StatefulWidget {
 class _GamesScreenState extends State<GamesScreen> {
   List<GameAccount> _accounts = const <GameAccount>[];
   final Map<String, GameStatsResponse> _stats = <String, GameStatsResponse>{};
+  BowlingUserSummary? _bowlingSummary;
   bool _loading = true;
   String? _error;
   bool _hasLoaded = false;
@@ -53,6 +55,7 @@ class _GamesScreenState extends State<GamesScreen> {
       final userId = scope.auth.userId;
       final accounts = await scope.games.listMine();
       final stats = <String, GameStatsResponse>{};
+      BowlingUserSummary? bowlingSummary;
       if (userId != null) {
         for (final account in accounts) {
           try {
@@ -66,6 +69,16 @@ class _GamesScreenState extends State<GamesScreen> {
             );
           }
         }
+        try {
+          bowlingSummary = (await scope.games.bowling.userStats(userId)).summary;
+        } catch (e, st) {
+          developer.log(
+            'Failed to load own bowling stats',
+            error: e,
+            stackTrace: st,
+            name: 'games',
+          );
+        }
       }
       if (!mounted) return;
       setState(() {
@@ -73,6 +86,7 @@ class _GamesScreenState extends State<GamesScreen> {
         _stats
           ..clear()
           ..addAll(stats);
+        _bowlingSummary = bowlingSummary;
         _loading = false;
       });
     } catch (e, st) {
@@ -147,6 +161,10 @@ class _GamesScreenState extends State<GamesScreen> {
                   game: game,
                   account: _accountFor(game.slug),
                   stats: _stats[game.slug],
+                  bowlingSummary: game.slug == 'bowling' ? _bowlingSummary : null,
+                  hasUnreadBowling:
+                      game.slug == 'bowling' &&
+                      AppScope.of(context).notification.hasUnreadBowlingMatches,
                   onOpen: () => context.push('/karriere/${game.slug}'),
                   onManage: () => context.push('/einstellungen/spiele'),
                   margin: wide ? EdgeInsets.zero : null,
@@ -297,6 +315,8 @@ class _GameOverviewCard extends StatelessWidget {
     required this.game,
     required this.account,
     required this.stats,
+    this.bowlingSummary,
+    this.hasUnreadBowling = false,
     required this.onOpen,
     required this.onManage,
     this.margin,
@@ -305,6 +325,8 @@ class _GameOverviewCard extends StatelessWidget {
   final GameDefinition game;
   final GameAccount? account;
   final GameStatsResponse? stats;
+  final BowlingUserSummary? bowlingSummary;
+  final bool hasUnreadBowling;
   final VoidCallback onOpen;
   final VoidCallback onManage;
   final EdgeInsetsGeometry? margin;
@@ -312,7 +334,8 @@ class _GameOverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    final linked = account != null;
+    final isBowling = game.slug == 'bowling';
+    final linked = isBowling || account != null;
     final isMinecraft = game.slug == 'minecraft';
     final isSiege = game.slug == 'siege';
     final minecraft = stats?.minecraft;
@@ -321,7 +344,13 @@ class _GameOverviewCard extends StatelessWidget {
         ? null
         : GameSummary.fromStats(stats!.stats!);
     final rank = stats?.stats?.rank;
-    final subtitle = linked
+    final subtitle = isBowling
+        ? (bowlingSummary != null && bowlingSummary!.rounds > 0
+              ? (bowlingSummary!.favoritePlace != null
+                    ? 'Lieblingsbahn: ${bowlingSummary!.favoritePlace}'
+                    : '${bowlingSummary!.matches} Abende erfasst')
+              : 'Manuelle Scoreboards & Statistik')
+        : linked
         ? (isMinecraft
               ? (minecraft?.playerName ??
                     account!.displayName ??
@@ -334,12 +363,24 @@ class _GameOverviewCard extends StatelessWidget {
                           'Noch keine Rangdaten'))
               : (rank?.label ?? 'Noch keine Rangdaten'))
         : 'Nicht verknüpft';
-    final metrics = _metrics(summary, minecraft, siege, isMinecraft, isSiege);
+    final metrics = isBowling
+        ? (bowlingSummary != null && bowlingSummary!.rounds > 0
+              ? <({String label, String value})>[
+                  (label: 'Runden', value: '${bowlingSummary!.rounds}'),
+                  (
+                    label: 'Schnitt',
+                    value: bowlingSummary!.averageScore.toStringAsFixed(1),
+                  ),
+                  (label: 'Bestwert', value: '${bowlingSummary!.bestScore}'),
+                ]
+              : const <({String label, String value})>[])
+        : _metrics(summary, minecraft, siege, isMinecraft, isSiege);
     final hasMetrics = linked && metrics.isNotEmpty;
-    final freshness = hasMetrics ? _freshnessLine() : null;
+    final freshness = hasMetrics && !isBowling ? _freshnessLine() : null;
 
     return DesignCard(
       margin: margin ?? EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+      pulseColor: hasUnreadBowling ? tokens.accentA : null,
       onTap: linked ? onOpen : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,7 +405,24 @@ class _GameOverviewCard extends StatelessWidget {
                           ),
                         ),
                         SizedBox(width: tokens.spaceSm),
-                        _AccountStatus(linked: linked),
+                        isBowling
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Icon(
+                                    Icons.edit_note_rounded,
+                                    size: 16,
+                                    color: tokens.primary,
+                                  ),
+                                  SizedBox(width: tokens.spaceXs),
+                                  DesignText(
+                                    'Analog',
+                                    style: DesignTextStyle.label,
+                                    color: tokens.primary,
+                                  ),
+                                ],
+                              )
+                            : _AccountStatus(linked: linked),
                       ],
                     ),
                     SizedBox(height: tokens.spaceXs),
@@ -404,6 +462,13 @@ class _GameOverviewCard extends StatelessWidget {
                 ],
               ),
             ],
+          ] else if (isBowling) ...<Widget>[
+            SizedBox(height: tokens.spaceMd),
+            DesignText(
+              'Trage deinen ersten Bowling-Abend ein — allein, mit Beyond-Freunden oder Gästen.',
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
+            ),
           ] else if (linked && stats?.hasStats != true) ...<Widget>[
             SizedBox(height: tokens.spaceMd),
             DesignText(
