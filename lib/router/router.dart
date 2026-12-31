@@ -56,6 +56,7 @@ import '../features/user/screens/contacts_screen.dart';
 import '../features/photos/screens/photos_screen.dart';
 import '../features/user/screens/user_detail_screen.dart';
 import '../features/settings/screens/settings_screen.dart';
+import '../features/settings/screens/license_plate_settings_screen.dart';
 import '../features/settings/screens/notification_settings_screen.dart';
 import '../features/settings/screens/edit_profile_screen.dart';
 import '../features/settings/screens/edit_social_screen.dart';
@@ -524,6 +525,7 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
                 builder: (context, state) => LicensePlateScreen(
                   initialTab: state.uri.queryParameters['tab'],
                   initialMapUserId: state.uri.queryParameters['userId'],
+                  autoCapture: state.uri.queryParameters['action'] == 'capture',
                 ),
                 routes: [
                   GoRoute(
@@ -679,6 +681,10 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
               GoRoute(
                 path: 'benachrichtigungen',
                 builder: (context, state) => const NotificationSettingsScreen(),
+              ),
+              GoRoute(
+                path: 'kennzeichensammler',
+                builder: (context, state) => const LicensePlateSettingsScreen(),
               ),
               GoRoute(
                 path: 'profil',

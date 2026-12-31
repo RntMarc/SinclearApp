@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/date_utils.dart';
@@ -23,6 +24,10 @@ class LicensePlateService {
   final Map<String, LicensePlateCatchPhoto> _photoCache =
       <String, LicensePlateCatchPhoto>{};
 
+  /// Reaktiver Cache der zuletzt geladenen Kennzeichensammler-Einstellungen.
+  final ValueNotifier<LicensePlateSettings?> settingsNotifier =
+      ValueNotifier<LicensePlateSettings?>(null);
+
   Future<String> _token() => _auth.getAccessToken();
 
   Future<List<LicensePlateCountry>> listCountries() async {
@@ -40,6 +45,7 @@ class LicensePlateService {
     required String country,
     String? subdivision,
     String? category,
+    String? rarity,
     String? search,
   }) async {
     final query = <String, String>{
@@ -47,6 +53,7 @@ class LicensePlateService {
       if (subdivision != null && subdivision.isNotEmpty)
         'subdivision': subdivision,
       if (category != null && category.isNotEmpty) 'category': category,
+      if (rarity != null && rarity.isNotEmpty) 'rarity': rarity,
       if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
     };
     final json = await _api.get(
@@ -181,7 +188,11 @@ class LicensePlateService {
       '/arcade/license-plates/settings',
       token: await _token(),
     );
-    return LicensePlateSettings.fromJson(json['data'] as Map<String, dynamic>);
+    final settings = LicensePlateSettings.fromJson(
+      json['data'] as Map<String, dynamic>,
+    );
+    settingsNotifier.value = settings;
+    return settings;
   }
 
   /// Fragt auf expliziten Nutzer-Knopfdruck OCR-Kürzelvorschläge an.
@@ -201,21 +212,49 @@ class LicensePlateService {
   }
 
   Future<LicensePlateSettings> updateSettings({
-    required LicensePlateGpsMode gpsMode,
-    required LicensePlateGpsVisibility gpsVisibility,
+    LicensePlateGpsMode? gpsMode,
+    LicensePlateGpsVisibility? gpsVisibility,
+    LicensePlateDisplayMode? displayMode,
+    LicensePlateNotificationMode? notificationMode,
+    LicensePlateDefaultTab? defaultTab,
+    LicensePlateDefaultCollectionView? defaultCollectionView,
     bool onboardingCompleted = true,
+    bool? notificationOnboardingCompleted,
     String applyToExisting = 'keep',
   }) async {
     final json = await _api.put(
       '/arcade/license-plates/settings',
       body: <String, dynamic>{
-        'gpsMode': gpsMode.apiValue,
-        'gpsVisibility': gpsVisibility.apiValue,
+        if (gpsMode != null) 'gpsMode': gpsMode.apiValue,
+        if (gpsVisibility != null) 'gpsVisibility': gpsVisibility.apiValue,
+        if (displayMode != null) 'displayMode': displayMode.apiValue,
+        if (notificationMode != null)
+          'notificationMode': notificationMode.apiValue,
+        if (defaultTab != null) 'defaultTab': defaultTab.apiValue,
+        if (defaultCollectionView != null)
+          'defaultCollectionView': defaultCollectionView.apiValue,
         'onboardingCompleted': onboardingCompleted,
+        'notificationOnboardingCompleted': ?notificationOnboardingCompleted,
         'applyToExisting': applyToExisting,
       },
       token: await _token(),
     );
-    return LicensePlateSettings.fromJson(json['data'] as Map<String, dynamic>);
+    final current = settingsNotifier.value;
+    final parsed = LicensePlateSettings.fromJson(
+      json['data'] as Map<String, dynamic>,
+    );
+    final merged = LicensePlateSettings(
+      gpsMode: parsed.gpsMode,
+      gpsVisibility: parsed.gpsVisibility,
+      onboardingCompleted: parsed.onboardingCompleted,
+      displayMode: parsed.displayMode,
+      notificationMode: parsed.notificationMode,
+      defaultTab: parsed.defaultTab,
+      defaultCollectionView: parsed.defaultCollectionView,
+      notificationOnboardingCompleted: parsed.notificationOnboardingCompleted,
+      ocrAvailable: parsed.ocrAvailable || (current?.ocrAvailable ?? false),
+    );
+    settingsNotifier.value = merged;
+    return merged;
   }
 }

@@ -237,6 +237,7 @@ AppScope _buildScope({
       announcements: AnnouncementService(api: api, auth: auth),
       admin: admin,
       onFire: OnFireService(api: api, auth: auth),
+      licensePlates: LicensePlateService(api: api, auth: auth),
     ),
     notification: NotificationService(api: api),
     weather: weather,

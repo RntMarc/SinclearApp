@@ -304,6 +304,11 @@ class _PlateHeaderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
+    final displayMode =
+        AppScope.of(
+          context,
+        ).licensePlates.settingsNotifier.value?.displayMode ??
+        LicensePlateDisplayMode.districtFirst;
     return DesignCard(
       margin: EdgeInsets.zero,
       child: Column(
@@ -317,7 +322,10 @@ class _PlateHeaderCard extends StatelessWidget {
             ),
           ),
           SizedBox(height: tokens.spaceMd),
-          DesignText(plate.displayTitle, style: DesignTextStyle.subtitle),
+          DesignText(
+            plate.titleFor(displayMode),
+            style: DesignTextStyle.subtitle,
+          ),
           if (plate.category == LicensePlateCategory.altkennzeichen &&
               plate.originName != null &&
               plate.originName!.isNotEmpty) ...<Widget>[
@@ -332,7 +340,9 @@ class _PlateHeaderCard extends StatelessWidget {
               plate.originName!.isNotEmpty) ...<Widget>[
             SizedBox(height: tokens.spaceXs),
             DesignText(
-              'Namensgebender Ort: ${plate.originName}',
+              displayMode == LicensePlateDisplayMode.originFirst
+                  ? 'Offizieller Kreis: ${plate.regionName}'
+                  : 'Namensgebender Ort: ${plate.originName}',
               style: DesignTextStyle.body,
               color: tokens.textLow,
             ),
@@ -351,8 +361,30 @@ class _PlateHeaderCard extends StatelessWidget {
                   LicensePlateCategory.regular => tokens.primary,
                 },
               ),
+              if (plate.registeredVehicles != null)
+                DesignBadge(
+                  label: plate.rarity.label,
+                  color: switch (plate.rarity) {
+                    LicensePlateRarity.veryRare => tokens.accentA,
+                    LicensePlateRarity.rare => tokens.warning,
+                    LicensePlateRarity.uncommon => tokens.secondary,
+                    LicensePlateRarity.common => tokens.primary,
+                    LicensePlateRarity.veryCommon => tokens.success,
+                    LicensePlateRarity.unknown => tokens.surfaceVariant,
+                  },
+                ),
             ],
           ),
+          if (plate.registeredVehicles != null) ...<Widget>[
+            SizedBox(height: tokens.spaceSm),
+            DesignText(
+              'Zulassungen im Bezirk (KBA FZ 1.1, ${plate.registeredVehiclesYear ?? 2024}): '
+              '${formatVehicleCount(plate.registeredVehicles)}'
+              '${plate.category == LicensePlateCategory.altkennzeichen ? ' (Bezirksgesamtwert, nicht je Altkennzeichen)' : ''}',
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
+            ),
+          ],
         ],
       ),
     );

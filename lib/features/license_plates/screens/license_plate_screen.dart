@@ -36,7 +36,6 @@ import '../utils/license_plate_search.dart';
 import '../utils/license_plate_stats.dart';
 import '../widgets/germany_region_map.dart';
 import '../widgets/license_plate_badge.dart';
-import '../widgets/license_plate_gps_settings_dialog.dart';
 import '../widgets/license_plate_player_picker.dart';
 import '../widgets/license_plate_stats_widgets.dart';
 
@@ -44,13 +43,21 @@ import '../widgets/license_plate_stats_widgets.dart';
 ///
 /// Vier Tabs: Übersicht, Sammlung, Karte (Regionen & Pins) und Rangliste.
 class LicensePlateScreen extends StatefulWidget {
-  const LicensePlateScreen({this.initialTab, this.initialMapUserId, super.key});
+  const LicensePlateScreen({
+    this.initialTab,
+    this.initialMapUserId,
+    this.autoCapture = false,
+    super.key,
+  });
 
   /// Optionaler Start-Tab (`overview` | `collection` | `map` | `leaderboard`).
   final String? initialTab;
 
   /// Optionaler Nutzer-Filter beim direkten Öffnen der Karte.
   final String? initialMapUserId;
+
+  /// Öffnet nach dem initialen Laden direkt den Kamera-Erfassungsflow.
+  final bool autoCapture;
 
   @override
   State<LicensePlateScreen> createState() => _LicensePlateScreenState();
@@ -66,14 +73,18 @@ class _LicensePlateScreenState extends State<LicensePlateScreen> {
   List<LicensePlateCatalogItem> _catalog = const <LicensePlateCatalogItem>[];
   List<String> _subdivisions = const <String>[];
   GermanyGeoData? _geo;
+  LicensePlateSettings? _settings;
+  bool _appliedDefaultSettings = false;
+  bool _autoCaptureTriggered = false;
 
   // Sammlungs-Filter & Drill-Down
   int _collectionViewMode =
-      0; // 0 = Bundesländer, 1 = Alle (Ich), 2 = Community
+      0; // 0 = Alle (Ich), 1 = Bundesländer, 2 = Community
   String _subdivisionFilter = '';
   String _districtFilterLabel = '';
   Set<String>? _districtPlateFilterIds;
   String _categoryFilter = '';
+  String _rarityFilter = '';
   String _statusFilter = 'all';
 
   // Karten-Zustand
@@ -188,12 +199,32 @@ class _LicensePlateScreenState extends State<LicensePlateScreen> {
           ? _selectedCountry
           : (countries.isNotEmpty ? countries.first.code : 'DE');
       final catalog = await service.listCatalog(country: activeCode);
+      LicensePlateSettings? settings = _settings;
+      try {
+        settings = await service.getSettings();
+      } catch (_) {
+        // Fallback auf lokale Defaults ohne das Laden zu blockieren.
+      }
       if (!mounted) return;
+      final loadedSettings = settings;
       setState(() {
         _countries = countries;
         _selectedCountry = activeCode;
         _catalog = catalog.items;
         _subdivisions = catalog.subdivisions;
+        _settings = loadedSettings;
+        if (!_appliedDefaultSettings && loadedSettings != null) {
+          _appliedDefaultSettings = true;
+          final hasRouteTab =
+              widget.initialTab != null && widget.initialTab!.isNotEmpty;
+          final hasRouteMapUser =
+              widget.initialMapUserId != null &&
+              widget.initialMapUserId!.trim().isNotEmpty;
+          if (!hasRouteTab && !hasRouteMapUser && !widget.autoCapture) {
+            _tabIndex = loadedSettings.defaultTab.tabIndex;
+          }
+          _collectionViewMode = loadedSettings.defaultCollectionView.viewIndex;
+        }
         _loading = false;
       });
       await Future.wait<void>(<Future<void>>[
@@ -202,6 +233,12 @@ class _LicensePlateScreenState extends State<LicensePlateScreen> {
         if (_mapScope == 'user' && _mapUserId != null)
           _loadMapUserCatches(_mapUserId!),
       ]);
+      if (mounted && widget.autoCapture && !_autoCaptureTriggered) {
+        _autoCaptureTriggered = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _quickCapture();
+        });
+      }
     } catch (e, st) {
       developer.log(
         'Failed to load license plate screen',
@@ -284,31 +321,16 @@ class _LicensePlateScreenState extends State<LicensePlateScreen> {
   }
 
   Future<void> _openSettings() async {
-    final service = AppScope.of(context).licensePlates;
+    await context.push('/einstellungen/kennzeichensammler');
+    if (!mounted) return;
     try {
-      final settings = await service.getSettings();
+      final updated = await AppScope.of(context).licensePlates.getSettings();
       if (!mounted) return;
-      final updated = await showLicensePlateGpsSettingsSheet(
-        context,
-        initial: settings,
-      );
-      if (updated != null && mounted) {
-        showDesignToast(
-          context,
-          'GPS-Einstellungen gespeichert.',
-          tone: DesignToastTone.success,
-        );
-        await _loadMap();
-      }
+      setState(() => _settings = updated);
     } catch (_) {
-      if (mounted) {
-        showDesignToast(
-          context,
-          'Einstellungen konnten nicht geladen werden.',
-          tone: DesignToastTone.danger,
-        );
-      }
+      // Cache behalten, falls Offline.
     }
+    await _loadMap();
   }
 
   Future<void> _quickCapture() async {
@@ -399,6 +421,9 @@ class _LicensePlateScreenState extends State<LicensePlateScreen> {
       }
       if (_categoryFilter.isNotEmpty &&
           item.category.apiValue != _categoryFilter) {
+        return false;
+      }
+      if (_rarityFilter.isNotEmpty && item.rarity.apiValue != _rarityFilter) {
         return false;
       }
       if (community) {
@@ -519,9 +544,9 @@ class _LicensePlateScreenState extends State<LicensePlateScreen> {
                       onPressed: _startCompareWithPicker,
                     ),
                     DesignIconButton(
-                      icon: Icons.location_on_outlined,
-                      tooltip: 'GPS & Sichtbarkeit',
-                      semanticLabel: 'GPS & Sichtbarkeit',
+                      icon: Icons.settings_outlined,
+                      tooltip: 'Kennzeichensammler-Einstellungen',
+                      semanticLabel: 'Kennzeichensammler-Einstellungen',
                       onPressed: _openSettings,
                     ),
                   ],
@@ -574,12 +599,16 @@ class _LicensePlateScreenState extends State<LicensePlateScreen> {
                     catalog: _catalog,
                     stats: stats,
                     geo: _geo,
+                    displayMode:
+                        _settings?.displayMode ??
+                        LicensePlateDisplayMode.districtFirst,
                     viewMode: _collectionViewMode,
                     searchController: _search,
                     subdivisions: _subdivisions,
                     subdivisionFilter: _subdivisionFilter,
                     districtFilterLabel: _districtFilterLabel,
                     categoryFilter: _categoryFilter,
+                    rarityFilter: _rarityFilter,
                     statusFilter: _statusFilter,
                     items: _filterAndSortItems(
                       community: _collectionViewMode == 2,
@@ -598,12 +627,13 @@ class _LicensePlateScreenState extends State<LicensePlateScreen> {
                       _subdivisionFilter = sub;
                       _districtPlateFilterIds = null;
                       _districtFilterLabel = '';
-                      if (sub.isNotEmpty && _collectionViewMode == 0) {
-                        _collectionViewMode = 1;
+                      if (sub.isNotEmpty && _collectionViewMode == 1) {
+                        _collectionViewMode = 0;
                       }
                     }),
                     onCategoryChanged: (v) =>
                         setState(() => _categoryFilter = v),
+                    onRarityChanged: (v) => setState(() => _rarityFilter = v),
                     onStatusChanged: (v) => setState(() => _statusFilter = v),
                     onRefresh: _loadAll,
                     onTapItem: (item) => _openDetail(item.id),
@@ -644,7 +674,7 @@ class _LicensePlateScreenState extends State<LicensePlateScreen> {
                     onOpenPlayer: _openPlayer,
                     onOpenSubdivisionPlates: (stateName) => setState(() {
                       _tabIndex = 1;
-                      _collectionViewMode = 1;
+                      _collectionViewMode = 0;
                       _subdivisionFilter = stateName;
                       _districtPlateFilterIds = null;
                       _districtFilterLabel = '';
@@ -652,7 +682,7 @@ class _LicensePlateScreenState extends State<LicensePlateScreen> {
                     onOpenDistrictPlates: (stateName, districtName, ids) =>
                         setState(() {
                           _tabIndex = 1;
-                          _collectionViewMode = 1;
+                          _collectionViewMode = 0;
                           _subdivisionFilter = stateName;
                           _districtFilterLabel = districtName;
                           _districtPlateFilterIds = ids.toSet();
@@ -851,12 +881,14 @@ class _CollectionTab extends StatelessWidget {
     required this.catalog,
     required this.stats,
     required this.geo,
+    required this.displayMode,
     required this.viewMode,
     required this.searchController,
     required this.subdivisions,
     required this.subdivisionFilter,
     required this.districtFilterLabel,
     required this.categoryFilter,
+    required this.rarityFilter,
     required this.statusFilter,
     required this.items,
     required this.onViewModeChanged,
@@ -864,6 +896,7 @@ class _CollectionTab extends StatelessWidget {
     required this.onClearDistrict,
     required this.onSelectSubdivision,
     required this.onCategoryChanged,
+    required this.onRarityChanged,
     required this.onStatusChanged,
     required this.onRefresh,
     required this.onTapItem,
@@ -873,12 +906,14 @@ class _CollectionTab extends StatelessWidget {
   final List<LicensePlateCatalogItem> catalog;
   final LicensePlateStats stats;
   final GermanyGeoData? geo;
+  final LicensePlateDisplayMode displayMode;
   final int viewMode;
   final TextEditingController searchController;
   final List<String> subdivisions;
   final String subdivisionFilter;
   final String districtFilterLabel;
   final String categoryFilter;
+  final String rarityFilter;
   final String statusFilter;
   final List<LicensePlateCatalogItem> items;
   final ValueChanged<int> onViewModeChanged;
@@ -886,6 +921,7 @@ class _CollectionTab extends StatelessWidget {
   final VoidCallback onClearDistrict;
   final ValueChanged<String> onSelectSubdivision;
   final ValueChanged<String> onCategoryChanged;
+  final ValueChanged<String> onRarityChanged;
   final ValueChanged<String> onStatusChanged;
   final Future<void> Function() onRefresh;
   final ValueChanged<LicensePlateCatalogItem> onTapItem;
@@ -898,7 +934,7 @@ class _CollectionTab extends StatelessWidget {
     final isCommunity = viewMode == 2;
     // Bei aktiver Suche direkt die nach Kürzel priorisierte Liste zeigen.
     final showGroupedStates =
-        viewMode == 0 && query.isEmpty && districtFilterLabel.isEmpty;
+        viewMode == 1 && query.isEmpty && districtFilterLabel.isEmpty;
 
     return DesignRefreshIndicator(
       onRefresh: onRefresh,
@@ -919,8 +955,8 @@ class _CollectionTab extends StatelessWidget {
                   index: viewMode,
                   onChanged: onViewModeChanged,
                   items: const <DesignTabBarItem>[
-                    DesignTabBarItem(label: 'Bundesländer'),
                     DesignTabBarItem(label: 'Alle'),
+                    DesignTabBarItem(label: 'Bundesländer'),
                     DesignTabBarItem(label: 'Community'),
                   ],
                 ),
@@ -997,6 +1033,21 @@ class _CollectionTab extends StatelessWidget {
                     onTap: () => onCategoryChanged(
                       categoryFilter == 'special' ? '' : 'special',
                     ),
+                  ),
+                  SizedBox(width: tokens.spaceSm),
+                  DesignChip(
+                    label: rarityFilter.isEmpty
+                        ? 'Seltenheit'
+                        : LicensePlateRarity.fromApi(rarityFilter).label,
+                    selected: rarityFilter.isNotEmpty,
+                    onTap: () async {
+                      final picked = await _pickRarity(
+                        context,
+                        catalog,
+                        rarityFilter,
+                      );
+                      if (picked != null) onRarityChanged(picked);
+                    },
                   ),
                   SizedBox(width: tokens.spaceSm),
                   DesignChip(
@@ -1155,14 +1206,16 @@ class _CollectionTab extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   DesignText(
-                                    item.displayTitle,
+                                    item.titleFor(displayMode),
                                     style: DesignTextStyle.body,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     linkify: false,
                                   ),
                                   DesignText(
-                                    item.displaySubtitle,
+                                    item.registeredVehicles != null
+                                        ? '${item.subtitleFor(displayMode)} · ${formatVehicleCount(item.registeredVehicles)}'
+                                        : item.subtitleFor(displayMode),
                                     style: DesignTextStyle.label,
                                     color: tokens.textLow,
                                     maxLines: 1,
@@ -1196,6 +1249,68 @@ class _CollectionTab extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<String?> _pickRarity(
+  BuildContext context,
+  List<LicensePlateCatalogItem> catalog,
+  String current,
+) {
+  final counts = <LicensePlateRarity, int>{};
+  for (final item in catalog) {
+    counts[item.rarity] = (counts[item.rarity] ?? 0) + 1;
+  }
+
+  return showDesignSheet<String>(
+    context: context,
+    child: SizedBox(
+      height: MediaQuery.of(context).size.height * 0.56,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const DesignText(
+            'Seltenheit wählen',
+            style: DesignTextStyle.subtitle,
+          ),
+          SizedBox(height: DesignTheme.of(context).spaceXs),
+          DesignText(
+            'Basierend auf dem Kfz-Bestand pro Zulassungsbezirk (KBA FZ 1.1, '
+            'Stand 2024). Altkennzeichen teilen den Wert ihres Bezirks.',
+            style: DesignTextStyle.label,
+            color: DesignTheme.of(context).textLow,
+          ),
+          SizedBox(height: DesignTheme.of(context).spaceMd),
+          Expanded(
+            child: ListView(
+              children: <Widget>[
+                DesignListTile(
+                  padding: EdgeInsets.symmetric(
+                    vertical: DesignTheme.of(context).spaceSm,
+                  ),
+                  title: 'Alle Seltenheiten',
+                  selected: current.isEmpty,
+                  onTap: () => Navigator.of(context).pop(''),
+                ),
+                const DesignDivider(),
+                for (final r in LicensePlateRarity.values) ...<Widget>[
+                  DesignListTile(
+                    padding: EdgeInsets.symmetric(
+                      vertical: DesignTheme.of(context).spaceSm,
+                    ),
+                    title: r.label,
+                    subtitle: '${r.rangeLabel} · ${counts[r] ?? 0} Kennzeichen',
+                    selected: current == r.apiValue,
+                    onTap: () => Navigator.of(context).pop(r.apiValue),
+                  ),
+                  const DesignDivider(),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 Future<String?> _pickSubdivision(

@@ -130,6 +130,29 @@ Future<bool> captureLicensePlate(
       gpsMode: chosen.gpsMode,
       gpsVisibility: chosen.gpsVisibility,
       onboardingCompleted: chosen.onboardingCompleted,
+      displayMode: chosen.displayMode,
+      notificationMode: chosen.notificationMode,
+      defaultTab: chosen.defaultTab,
+      defaultCollectionView: chosen.defaultCollectionView,
+      notificationOnboardingCompleted: chosen.notificationOnboardingCompleted,
+      ocrAvailable: settings.ocrAvailable,
+    );
+  } else if (!settings.notificationOnboardingCompleted) {
+    final chosen = await showLicensePlateGpsSettingsSheet(
+      context,
+      initial: settings,
+      notificationOnly: true,
+    );
+    if (chosen == null || !context.mounted) return false;
+    settings = LicensePlateSettings(
+      gpsMode: chosen.gpsMode,
+      gpsVisibility: chosen.gpsVisibility,
+      onboardingCompleted: chosen.onboardingCompleted,
+      displayMode: chosen.displayMode,
+      notificationMode: chosen.notificationMode,
+      defaultTab: chosen.defaultTab,
+      defaultCollectionView: chosen.defaultCollectionView,
+      notificationOnboardingCompleted: chosen.notificationOnboardingCompleted,
       ocrAvailable: settings.ocrAvailable,
     );
   }

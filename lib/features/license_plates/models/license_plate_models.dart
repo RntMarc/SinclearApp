@@ -55,22 +55,161 @@ enum LicensePlateCategory {
   };
 }
 
+/// Anzeigemodus für reguläre Kennzeichen mit abweichendem Ortsnamen.
+enum LicensePlateDisplayMode {
+  districtFirst('district_first', 'Kreis zuerst'),
+  originFirst('origin_first', 'Ort zuerst');
+
+  const LicensePlateDisplayMode(this.apiValue, this.label);
+
+  final String apiValue;
+  final String label;
+
+  static LicensePlateDisplayMode fromApi(Object? value) => switch (value) {
+    'origin_first' => LicensePlateDisplayMode.originFirst,
+    _ => LicensePlateDisplayMode.districtFirst,
+  };
+}
+
+/// Benachrichtigungsmodus für den Kennzeichensammler (Default: `disabled`).
+enum LicensePlateNotificationMode {
+  disabled('disabled', 'Aus'),
+  instant('instant', 'Sofort'),
+  dailyDigest('daily_digest', 'Tageszusammenfassung');
+
+  const LicensePlateNotificationMode(this.apiValue, this.label);
+
+  final String apiValue;
+  final String label;
+
+  static LicensePlateNotificationMode fromApi(Object? value) => switch (value) {
+    'instant' => LicensePlateNotificationMode.instant,
+    'daily_digest' => LicensePlateNotificationMode.dailyDigest,
+    _ => LicensePlateNotificationMode.disabled,
+  };
+}
+
+/// Standard-Starttab beim Öffnen des Kennzeichensammlers.
+enum LicensePlateDefaultTab {
+  overview('overview', 'Übersicht', 0),
+  collection('collection', 'Sammlung', 1),
+  map('map', 'Karte', 2),
+  leaderboard('leaderboard', 'Rangliste', 3);
+
+  const LicensePlateDefaultTab(this.apiValue, this.label, this.tabIndex);
+
+  final String apiValue;
+  final String label;
+  final int tabIndex;
+
+  static LicensePlateDefaultTab fromApi(Object? value) => switch (value) {
+    'collection' => LicensePlateDefaultTab.collection,
+    'map' => LicensePlateDefaultTab.map,
+    'leaderboard' => LicensePlateDefaultTab.leaderboard,
+    _ => LicensePlateDefaultTab.overview,
+  };
+}
+
+/// Standard-Ansicht im Sammlung-Tab (`Alle | Bundesländer | Community`).
+enum LicensePlateDefaultCollectionView {
+  all('all', 'Alle', 0),
+  subdivisions('subdivisions', 'Bundesländer', 1),
+  community('community', 'Community', 2);
+
+  const LicensePlateDefaultCollectionView(
+    this.apiValue,
+    this.label,
+    this.viewIndex,
+  );
+
+  final String apiValue;
+  final String label;
+  final int viewIndex;
+
+  static LicensePlateDefaultCollectionView fromApi(Object? value) =>
+      switch (value) {
+        'subdivisions' => LicensePlateDefaultCollectionView.subdivisions,
+        'community' => LicensePlateDefaultCollectionView.community,
+        _ => LicensePlateDefaultCollectionView.all,
+      };
+}
+
+/// Seltenheitsstufe auf Basis des KBA-Fahrzeugbestands (FZ 1.1, Stand 2024)
+/// je Zulassungsbezirk.
+enum LicensePlateRarity {
+  veryRare('very_rare', 'Sehr selten', '< 60.000 Kfz'),
+  rare('rare', 'Selten', '60.000 – 119.999 Kfz'),
+  uncommon('uncommon', 'Mittel', '120.000 – 199.999 Kfz'),
+  common('common', 'Häufig', '200.000 – 349.999 Kfz'),
+  veryCommon('very_common', 'Sehr häufig', '≥ 350.000 Kfz'),
+  unknown('unknown', 'Sonder / Unbekannt', 'Kein Bezirkswert');
+
+  const LicensePlateRarity(this.apiValue, this.label, this.rangeLabel);
+
+  final String apiValue;
+  final String label;
+  final String rangeLabel;
+
+  static LicensePlateRarity fromApi(Object? value) => switch (value) {
+    'very_rare' => LicensePlateRarity.veryRare,
+    'rare' => LicensePlateRarity.rare,
+    'uncommon' => LicensePlateRarity.uncommon,
+    'common' => LicensePlateRarity.common,
+    'very_common' => LicensePlateRarity.veryCommon,
+    _ => LicensePlateRarity.unknown,
+  };
+
+  static LicensePlateRarity fromVehicleCount(int? count) {
+    if (count == null) return LicensePlateRarity.unknown;
+    if (count < 60000) return LicensePlateRarity.veryRare;
+    if (count < 120000) return LicensePlateRarity.rare;
+    if (count < 200000) return LicensePlateRarity.uncommon;
+    if (count < 350000) return LicensePlateRarity.common;
+    return LicensePlateRarity.veryCommon;
+  }
+}
+
+/// Formatiert eine Kfz-Bestandszahl kompakt auf Deutsch (z. B. `23.788 Kfz`).
+String formatVehicleCount(int? count) {
+  if (count == null) return '—';
+  if (count >= 1000000) {
+    final mio = (count / 1000000).toStringAsFixed(2).replaceAll('.', ',');
+    return '$mio Mio. Kfz';
+  }
+  final s = count.toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    final posFromEnd = s.length - i;
+    if (i > 0 && posFromEnd % 3 == 0) {
+      buf.write('.');
+    }
+    buf.write(s[i]);
+  }
+  buf.write(' Kfz');
+  return buf.toString();
+}
+
 /// Einheitliche Anzeige-Logik für Haupttitel und minimale Unterzeile:
 /// - Altkennzeichen (z. B. CAS): Haupttitel = eigentlicher Ortsname
 ///   („Castrop-Rauxel“), Unterzeile = „Kreis Recklinghausen · NRW“.
-/// - Regulär mit abweichendem Ortsnamen (z. B. AA): Haupttitel = offizieller
-///   Kreisname („Ostalbkreis“), Unterzeile = „Aalen · Baden-Württemberg“.
+/// - Regulär mit abweichendem Ortsnamen (z. B. AA): je nach [displayMode]
+///   entweder offizieller Kreisname („Ostalbkreis“) oder Ort („Aalen“) groß.
 /// - Sonstige / Behörden: Haupttitel = regionName, Unterzeile = Bundesland · Kategorie.
 String formatPlateDisplayTitle({
   required String regionName,
   required String? originName,
   required LicensePlateCategory category,
+  LicensePlateDisplayMode displayMode = LicensePlateDisplayMode.districtFirst,
 }) {
   final origin = originName?.trim();
-  if (category == LicensePlateCategory.altkennzeichen &&
-      origin != null &&
-      origin.isNotEmpty) {
-    return origin;
+  if (origin != null && origin.isNotEmpty) {
+    if (category == LicensePlateCategory.altkennzeichen) {
+      return origin;
+    }
+    if (category == LicensePlateCategory.regular &&
+        displayMode == LicensePlateDisplayMode.originFirst) {
+      return origin;
+    }
   }
   return regionName;
 }
@@ -80,17 +219,18 @@ String formatPlateDisplaySubtitle({
   required String? originName,
   required String subdivision,
   required LicensePlateCategory category,
+  LicensePlateDisplayMode displayMode = LicensePlateDisplayMode.districtFirst,
 }) {
   final origin = originName?.trim();
-  if (category == LicensePlateCategory.altkennzeichen &&
-      origin != null &&
-      origin.isNotEmpty) {
-    return '$regionName · $subdivision';
-  }
-  if (category == LicensePlateCategory.regular &&
-      origin != null &&
-      origin.isNotEmpty) {
-    return '$origin · $subdivision';
+  if (origin != null && origin.isNotEmpty) {
+    if (category == LicensePlateCategory.altkennzeichen) {
+      return '$regionName · $subdivision';
+    }
+    if (category == LicensePlateCategory.regular) {
+      return displayMode == LicensePlateDisplayMode.originFirst
+          ? '$regionName · $subdivision'
+          : '$origin · $subdivision';
+    }
   }
   return '$subdivision · ${category.label}';
 }
@@ -133,6 +273,8 @@ class LicensePlateCatalogItem {
     this.originName,
     required this.subdivision,
     required this.category,
+    this.registeredVehicles,
+    this.registeredVehiclesYear,
     this.myCatchId,
     this.myCaughtAt,
     required this.communityFinderCount,
@@ -145,27 +287,40 @@ class LicensePlateCatalogItem {
   final String? originName;
   final String subdivision;
   final LicensePlateCategory category;
+  final int? registeredVehicles;
+  final int? registeredVehiclesYear;
   final String? myCatchId;
   final String? myCaughtAt;
   final int communityFinderCount;
+
+  LicensePlateRarity get rarity =>
+      LicensePlateRarity.fromVehicleCount(registeredVehicles);
 
   bool get isCaughtByMe => myCatchId != null;
   bool get isCaughtByCommunity => communityFinderCount > 0;
 
   /// Primärer Anzeigename (bei Altkennzeichen der eigentliche Ortsname).
-  String get displayTitle => formatPlateDisplayTitle(
+  String get displayTitle => titleFor(LicensePlateDisplayMode.districtFirst);
+
+  String titleFor(LicensePlateDisplayMode mode) => formatPlateDisplayTitle(
     regionName: regionName,
     originName: originName,
     category: category,
+    displayMode: mode,
   );
 
   /// Minimale Kontext-Unterzeile (heutiger Kreis bzw. namensgebender Ort + Land).
-  String get displaySubtitle => formatPlateDisplaySubtitle(
-    regionName: regionName,
-    originName: originName,
-    subdivision: subdivision,
-    category: category,
-  );
+  String get displaySubtitle =>
+      subtitleFor(LicensePlateDisplayMode.districtFirst);
+
+  String subtitleFor(LicensePlateDisplayMode mode) =>
+      formatPlateDisplaySubtitle(
+        regionName: regionName,
+        originName: originName,
+        subdivision: subdivision,
+        category: category,
+        displayMode: mode,
+      );
 
   factory LicensePlateCatalogItem.fromJson(Map<String, dynamic> json) {
     final originRaw = json['originName'] as String?;
@@ -179,6 +334,8 @@ class LicensePlateCatalogItem {
           : null,
       subdivision: json['subdivision'] as String,
       category: LicensePlateCategory.fromApi(json['category']),
+      registeredVehicles: (json['registeredVehicles'] as num?)?.toInt(),
+      registeredVehiclesYear: (json['registeredVehiclesYear'] as num?)?.toInt(),
       myCatchId: json['myCatchId'] as String?,
       myCaughtAt: json['myCaughtAt'] as String?,
       communityFinderCount:
@@ -270,6 +427,8 @@ class LicensePlateMeta {
     this.originName,
     required this.subdivision,
     required this.category,
+    this.registeredVehicles,
+    this.registeredVehiclesYear,
   });
 
   final String id;
@@ -279,19 +438,32 @@ class LicensePlateMeta {
   final String? originName;
   final String subdivision;
   final LicensePlateCategory category;
+  final int? registeredVehicles;
+  final int? registeredVehiclesYear;
 
-  String get displayTitle => formatPlateDisplayTitle(
+  LicensePlateRarity get rarity =>
+      LicensePlateRarity.fromVehicleCount(registeredVehicles);
+
+  String get displayTitle => titleFor(LicensePlateDisplayMode.districtFirst);
+
+  String titleFor(LicensePlateDisplayMode mode) => formatPlateDisplayTitle(
     regionName: regionName,
     originName: originName,
     category: category,
+    displayMode: mode,
   );
 
-  String get displaySubtitle => formatPlateDisplaySubtitle(
-    regionName: regionName,
-    originName: originName,
-    subdivision: subdivision,
-    category: category,
-  );
+  String get displaySubtitle =>
+      subtitleFor(LicensePlateDisplayMode.districtFirst);
+
+  String subtitleFor(LicensePlateDisplayMode mode) =>
+      formatPlateDisplaySubtitle(
+        regionName: regionName,
+        originName: originName,
+        subdivision: subdivision,
+        category: category,
+        displayMode: mode,
+      );
 
   factory LicensePlateMeta.fromJson(Map<String, dynamic> json) {
     final originRaw = json['originName'] as String?;
@@ -305,6 +477,8 @@ class LicensePlateMeta {
           : null,
       subdivision: json['subdivision'] as String,
       category: LicensePlateCategory.fromApi(json['category']),
+      registeredVehicles: (json['registeredVehicles'] as num?)?.toInt(),
+      registeredVehiclesYear: (json['registeredVehiclesYear'] as num?)?.toInt(),
     );
   }
 }
@@ -515,18 +689,28 @@ class LicensePlateLeaderboard {
   }
 }
 
-/// Persönliche GPS-Datenschutzeinstellungen.
+/// Persönliche Kennzeichensammler-Einstellungen.
 class LicensePlateSettings {
   const LicensePlateSettings({
     required this.gpsMode,
     required this.gpsVisibility,
     required this.onboardingCompleted,
+    this.displayMode = LicensePlateDisplayMode.districtFirst,
+    this.notificationMode = LicensePlateNotificationMode.disabled,
+    this.defaultTab = LicensePlateDefaultTab.overview,
+    this.defaultCollectionView = LicensePlateDefaultCollectionView.all,
+    this.notificationOnboardingCompleted = false,
     this.ocrAvailable = false,
   });
 
   final LicensePlateGpsMode gpsMode;
   final LicensePlateGpsVisibility gpsVisibility;
   final bool onboardingCompleted;
+  final LicensePlateDisplayMode displayMode;
+  final LicensePlateNotificationMode notificationMode;
+  final LicensePlateDefaultTab defaultTab;
+  final LicensePlateDefaultCollectionView defaultCollectionView;
+  final bool notificationOnboardingCompleted;
   final bool ocrAvailable;
 
   factory LicensePlateSettings.fromJson(Map<String, dynamic> json) {
@@ -534,6 +718,16 @@ class LicensePlateSettings {
       gpsMode: LicensePlateGpsMode.fromApi(json['gpsMode']),
       gpsVisibility: LicensePlateGpsVisibility.fromApi(json['gpsVisibility']),
       onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
+      displayMode: LicensePlateDisplayMode.fromApi(json['displayMode']),
+      notificationMode: LicensePlateNotificationMode.fromApi(
+        json['notificationMode'],
+      ),
+      defaultTab: LicensePlateDefaultTab.fromApi(json['defaultTab']),
+      defaultCollectionView: LicensePlateDefaultCollectionView.fromApi(
+        json['defaultCollectionView'],
+      ),
+      notificationOnboardingCompleted:
+          json['notificationOnboardingCompleted'] as bool? ?? false,
       ocrAvailable: json['ocrAvailable'] as bool? ?? false,
     );
   }

@@ -18,12 +18,14 @@ Future<LicensePlateSettings?> showLicensePlateGpsSettingsSheet(
   BuildContext context, {
   required LicensePlateSettings initial,
   bool isOnboarding = false,
+  bool notificationOnly = false,
 }) {
   return showDesignSheet<LicensePlateSettings>(
     context: context,
     child: _LicensePlateGpsSettingsSheet(
       initial: initial,
       isOnboarding: isOnboarding,
+      notificationOnly: notificationOnly,
     ),
   );
 }
@@ -32,10 +34,12 @@ class _LicensePlateGpsSettingsSheet extends StatefulWidget {
   const _LicensePlateGpsSettingsSheet({
     required this.initial,
     required this.isOnboarding,
+    required this.notificationOnly,
   });
 
   final LicensePlateSettings initial;
   final bool isOnboarding;
+  final bool notificationOnly;
 
   @override
   State<_LicensePlateGpsSettingsSheet> createState() =>
@@ -46,6 +50,7 @@ class _LicensePlateGpsSettingsSheetState
     extends State<_LicensePlateGpsSettingsSheet> {
   late LicensePlateGpsMode _mode;
   late LicensePlateGpsVisibility _visibility;
+  late LicensePlateNotificationMode _notificationMode;
   bool _applyToExisting = false;
   bool _saving = false;
 
@@ -54,18 +59,24 @@ class _LicensePlateGpsSettingsSheetState
     super.initState();
     _mode = widget.initial.gpsMode;
     _visibility = widget.initial.gpsVisibility;
+    _notificationMode = widget.initial.notificationMode;
   }
 
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      final apply = _applyToExisting && _mode != LicensePlateGpsMode.exact
+      final apply =
+          !widget.notificationOnly &&
+              _applyToExisting &&
+              _mode != LicensePlateGpsMode.exact
           ? _mode.apiValue
           : 'keep';
       final updated = await AppScope.of(context).licensePlates.updateSettings(
-        gpsMode: _mode,
-        gpsVisibility: _visibility,
+        gpsMode: widget.notificationOnly ? null : _mode,
+        gpsVisibility: widget.notificationOnly ? null : _visibility,
+        notificationMode: _notificationMode,
         onboardingCompleted: true,
+        notificationOnboardingCompleted: true,
         applyToExisting: apply,
       );
       if (!mounted) return;
@@ -85,56 +96,87 @@ class _LicensePlateGpsSettingsSheetState
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final canRetroApply =
-        !widget.isOnboarding && _mode != LicensePlateGpsMode.exact;
+        !widget.isOnboarding &&
+        !widget.notificationOnly &&
+        _mode != LicensePlateGpsMode.exact;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         DesignText(
-          widget.isOnboarding
-              ? 'Standort für deine Funde einrichten'
+          widget.notificationOnly
+              ? 'Benachrichtigungen für Kennzeichen'
+              : widget.isOnboarding
+              ? 'Standort & Benachrichtigungen einrichten'
               : 'GPS & Sichtbarkeit',
           style: DesignTextStyle.subtitle,
         ),
         SizedBox(height: tokens.spaceXs),
         DesignText(
-          'Lege fest, ob und wie genau dein Fundort gespeichert wird und wer '
-          'deine Pins auf der Karte sehen darf. Du kannst dies jederzeit '
-          'ändern.',
+          widget.notificationOnly
+              ? 'Möchtest du informiert werden, wenn andere Spieler neue '
+                    'Kennzeichen sammeln? Standardmäßig ist dies deaktiviert.'
+              : 'Lege fest, wie genau dein Fundort gespeichert wird und ob du '
+                    'über Funde anderer informiert werden möchtest.',
           style: DesignTextStyle.body,
           color: tokens.textLow,
         ),
-        SizedBox(height: tokens.spaceLg),
-        const DesignText('Genauigkeit', style: DesignTextStyle.label),
-        SizedBox(height: tokens.spaceSm),
-        Wrap(
-          spacing: tokens.spaceSm,
-          runSpacing: tokens.spaceSm,
-          children: <Widget>[
-            for (final mode in LicensePlateGpsMode.values)
-              DesignChip(
-                label: mode.label,
-                selected: _mode == mode,
-                onTap: () => setState(() => _mode = mode),
-              ),
-          ],
-        ),
-        SizedBox(height: tokens.spaceLg),
-        const DesignText('Wer sieht meine Pins?', style: DesignTextStyle.label),
-        SizedBox(height: tokens.spaceSm),
-        Wrap(
-          spacing: tokens.spaceSm,
-          runSpacing: tokens.spaceSm,
-          children: <Widget>[
-            for (final vis in LicensePlateGpsVisibility.values)
-              DesignChip(
-                label: vis.label,
-                selected: _visibility == vis,
-                onTap: () => setState(() => _visibility = vis),
-              ),
-          ],
-        ),
+        if (!widget.notificationOnly) ...<Widget>[
+          SizedBox(height: tokens.spaceLg),
+          const DesignText('Genauigkeit', style: DesignTextStyle.label),
+          SizedBox(height: tokens.spaceSm),
+          Wrap(
+            spacing: tokens.spaceSm,
+            runSpacing: tokens.spaceSm,
+            children: <Widget>[
+              for (final mode in LicensePlateGpsMode.values)
+                DesignChip(
+                  label: mode.label,
+                  selected: _mode == mode,
+                  onTap: () => setState(() => _mode = mode),
+                ),
+            ],
+          ),
+          SizedBox(height: tokens.spaceLg),
+          const DesignText(
+            'Wer sieht meine Pins?',
+            style: DesignTextStyle.label,
+          ),
+          SizedBox(height: tokens.spaceSm),
+          Wrap(
+            spacing: tokens.spaceSm,
+            runSpacing: tokens.spaceSm,
+            children: <Widget>[
+              for (final vis in LicensePlateGpsVisibility.values)
+                DesignChip(
+                  label: vis.label,
+                  selected: _visibility == vis,
+                  onTap: () => setState(() => _visibility = vis),
+                ),
+            ],
+          ),
+        ],
+        if (widget.isOnboarding || widget.notificationOnly) ...<Widget>[
+          SizedBox(height: tokens.spaceLg),
+          const DesignText(
+            'Benachrichtigungen bei Funden anderer',
+            style: DesignTextStyle.label,
+          ),
+          SizedBox(height: tokens.spaceSm),
+          Wrap(
+            spacing: tokens.spaceSm,
+            runSpacing: tokens.spaceSm,
+            children: <Widget>[
+              for (final notif in LicensePlateNotificationMode.values)
+                DesignChip(
+                  label: notif.label,
+                  selected: _notificationMode == notif,
+                  onTap: () => setState(() => _notificationMode = notif),
+                ),
+            ],
+          ),
+        ],
         if (canRetroApply) ...<Widget>[
           SizedBox(height: tokens.spaceMd),
           PressScale(
@@ -177,7 +219,9 @@ class _LicensePlateGpsSettingsSheetState
             SizedBox(width: tokens.spaceSm),
             Expanded(
               child: DesignButton(
-                label: widget.isOnboarding ? 'Weiter' : 'Speichern',
+                label: (widget.isOnboarding || widget.notificationOnly)
+                    ? 'Weiter'
+                    : 'Speichern',
                 loading: _saving,
                 fullWidth: true,
                 onPressed: _saving ? null : _save,

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:sinclear_beyond/core/config/notification_config.dart';
 import 'package:sinclear_beyond/core/image/image_compressor.dart';
 import 'package:sinclear_beyond/core/network/api_client.dart';
 import 'package:sinclear_beyond/core/storage/token_storage.dart';
@@ -14,6 +15,7 @@ import 'package:sinclear_beyond/features/license_plates/utils/license_plate_geo.
 import 'package:sinclear_beyond/features/license_plates/utils/license_plate_search.dart';
 import 'package:sinclear_beyond/features/license_plates/utils/license_plate_stats.dart';
 import 'package:sinclear_beyond/features/moderation/models/moderation_models.dart';
+import 'package:sinclear_beyond/features/notifications/models/notification_item.dart';
 
 class _FakeApiClient extends ApiClient {
   _FakeApiClient() : super(baseUrl: 'http://localhost');
@@ -590,6 +592,146 @@ void main() {
       expect(profile.rank?.rank, 2);
       expect(profile.canViewMap, isTrue);
       expect(profile.catches.single.hasCoordinates, isTrue);
+    });
+  });
+
+  group('LicensePlateSettings, displayMode, rarity & notifications', () {
+    test('parses extended settings with safe defaults', () {
+      final settings = LicensePlateSettings.fromJson(<String, dynamic>{
+        'gpsMode': 'approx',
+        'gpsVisibility': 'all',
+        'onboardingCompleted': true,
+        'displayMode': 'origin_first',
+        'notificationMode': 'daily_digest',
+        'defaultTab': 'collection',
+        'defaultCollectionView': 'subdivisions',
+        'notificationOnboardingCompleted': true,
+        'ocrAvailable': true,
+      });
+
+      expect(settings.displayMode, LicensePlateDisplayMode.originFirst);
+      expect(
+        settings.notificationMode,
+        LicensePlateNotificationMode.dailyDigest,
+      );
+      expect(settings.defaultTab, LicensePlateDefaultTab.collection);
+      expect(
+        settings.defaultCollectionView,
+        LicensePlateDefaultCollectionView.subdivisions,
+      );
+      expect(settings.notificationOnboardingCompleted, isTrue);
+      expect(settings.ocrAvailable, isTrue);
+    });
+
+    test(
+      'switches regular display order while keeping Altkennzeichen origin-first',
+      () {
+        expect(
+          formatPlateDisplayTitle(
+            regionName: 'Ostalbkreis',
+            originName: 'Aalen',
+            category: LicensePlateCategory.regular,
+            displayMode: LicensePlateDisplayMode.districtFirst,
+          ),
+          'Ostalbkreis',
+        );
+        expect(
+          formatPlateDisplaySubtitle(
+            regionName: 'Ostalbkreis',
+            originName: 'Aalen',
+            subdivision: 'Baden-Württemberg',
+            category: LicensePlateCategory.regular,
+            displayMode: LicensePlateDisplayMode.districtFirst,
+          ),
+          'Aalen · Baden-Württemberg',
+        );
+        expect(
+          formatPlateDisplayTitle(
+            regionName: 'Ostalbkreis',
+            originName: 'Aalen',
+            category: LicensePlateCategory.regular,
+            displayMode: LicensePlateDisplayMode.originFirst,
+          ),
+          'Aalen',
+        );
+        expect(
+          formatPlateDisplaySubtitle(
+            regionName: 'Ostalbkreis',
+            originName: 'Aalen',
+            subdivision: 'Baden-Württemberg',
+            category: LicensePlateCategory.regular,
+            displayMode: LicensePlateDisplayMode.originFirst,
+          ),
+          'Ostalbkreis · Baden-Württemberg',
+        );
+        expect(
+          formatPlateDisplayTitle(
+            regionName: 'Kreis Recklinghausen',
+            originName: 'Castrop-Rauxel',
+            category: LicensePlateCategory.altkennzeichen,
+            displayMode: LicensePlateDisplayMode.districtFirst,
+          ),
+          'Castrop-Rauxel',
+        );
+      },
+    );
+
+    test('classifies and formats KBA vehicle counts', () {
+      expect(
+        LicensePlateRarity.fromVehicleCount(null),
+        LicensePlateRarity.unknown,
+      );
+      expect(
+        LicensePlateRarity.fromVehicleCount(23788),
+        LicensePlateRarity.veryRare,
+      );
+      expect(
+        LicensePlateRarity.fromVehicleCount(95000),
+        LicensePlateRarity.rare,
+      );
+      expect(
+        LicensePlateRarity.fromVehicleCount(150000),
+        LicensePlateRarity.uncommon,
+      );
+      expect(
+        LicensePlateRarity.fromVehicleCount(280000),
+        LicensePlateRarity.common,
+      );
+      expect(
+        LicensePlateRarity.fromVehicleCount(1502052),
+        LicensePlateRarity.veryCommon,
+      );
+      expect(formatVehicleCount(23788), '23.788 Kfz');
+      expect(formatVehicleCount(1502052), '1,50 Mio. Kfz');
+    });
+
+    test('resolves notification routes for license plate events', () {
+      expect(
+        NotificationTypeLabel.route(
+          'license_plate_found',
+          <NotificationRelation>[
+            const NotificationRelation(
+              relation: 'plate',
+              object: 'LicensePlate',
+              identifier: 'plate-123',
+            ),
+          ],
+        ),
+        '/arcade/kennzeichensammler/plate/plate-123',
+      );
+      expect(
+        NotificationTypeLabel.route(
+          'license_plate_daily_digest',
+          <NotificationRelation>[
+            const NotificationRelation(
+              relation: 'digest_date',
+              object: 'LicensePlateDigest',
+              identifier: '2026-12-31',
+            ),
+          ],
+        ),
+        '/arcade/kennzeichensammler',
+      );
     });
   });
 }

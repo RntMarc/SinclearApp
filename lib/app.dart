@@ -242,6 +242,7 @@ class SinclearApp extends StatelessWidget {
          announcements: announcements,
          admin: admin,
          onFire: onFire,
+         licensePlates: licensePlates,
        ),
        designVariant = DesignController(initialDesignVariant),
        grainOpacity = GrainController(initialGrainOpacity),

@@ -2,6 +2,7 @@ import 'widgets/agenda_widget.dart';
 import 'widgets/announcements_widget.dart';
 import 'widgets/deadlock_widget.dart';
 import 'widgets/forum_widget.dart';
+import 'widgets/license_plate_widget.dart';
 import 'widgets/minecraft_widget.dart';
 import 'widgets/on_fire_widget.dart';
 import 'widgets/payments_widget.dart';
@@ -14,6 +15,7 @@ import '../announcements/services/announcement_service.dart';
 import '../calendar/services/calendar_service.dart';
 import '../forum/services/forum_service.dart';
 import '../games/services/games_service.dart';
+import '../license_plates/services/license_plate_service.dart';
 import '../on_fire/services/on_fire_service.dart';
 import '../recipes/services/recipes_service.dart';
 import '../subscription/services/subscription_service.dart';
@@ -37,6 +39,7 @@ class DashboardWidgetRepository {
     required this.announcements,
     required this.admin,
     required this.onFire,
+    required this.licensePlates,
   });
 
   final RecipesService recipes;
@@ -50,6 +53,7 @@ class DashboardWidgetRepository {
   final AnnouncementService announcements;
   final AdminService admin;
   final OnFireService onFire;
+  final LicensePlateService licensePlates;
 
   DashboardWidgetSpec specFor(DashboardWidgetType type) {
     return switch (type) {
@@ -69,6 +73,9 @@ class DashboardWidgetRepository {
       DashboardWidgetType.minecraftPlayers => MinecraftWidgetSpec(games),
       DashboardWidgetType.deadlockStats => DeadlockWidgetSpec(games),
       DashboardWidgetType.onFire => OnFireWidgetSpec(onFire),
+      DashboardWidgetType.licensePlateCapture => LicensePlateWidgetSpec(
+        licensePlates,
+      ),
     };
   }
 }

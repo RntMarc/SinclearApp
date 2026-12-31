@@ -95,6 +95,8 @@ class NotificationTypeLabel {
       'story_post' || 'story_mention' => _storyRoute(data),
       'direct_message' => _directMessageRoute(data),
       'announcement' => _announcementRoute(data),
+      'license_plate_found' => _licensePlateFoundRoute(data),
+      'license_plate_daily_digest' => '/arcade/kennzeichensammler',
       _ when _tripTypes.contains(type) => _tripRoute(data),
       _ when _standaloneEventTypes.contains(type) => _standaloneEventRoute(
         data,
@@ -117,6 +119,8 @@ class NotificationTypeLabel {
       'story_mention' => 'Du wurdest in einer Story erwähnt',
       'direct_message' => 'Neue Nachricht',
       'announcement' => 'Neue Ankündigung',
+      'license_plate_found' => 'Neues Kennzeichen gesichtet',
+      'license_plate_daily_digest' => 'Tageszusammenfassung Kennzeichensammler',
       'trip_user_added' => 'Du wurdest zu einer Reise hinzugefügt',
       'trip_user_added_others' => 'Neuer Teilnehmer auf der Reise',
       'trip_event_added' => 'Neues Event auf der Reise',
@@ -181,6 +185,9 @@ class NotificationTypeLabel {
       'story_mention' => 'Jemand hat dich in einer Story erwähnt.',
       'direct_message' => 'Du hast eine neue Nachricht.',
       'announcement' => 'Es gibt eine neue Ankündigung der Administration.',
+      'license_plate_found' => 'Jemand hat ein neues Kennzeichen gesammelt.',
+      'license_plate_daily_digest' =>
+        'Neue Kennzeichen wurden heute gesammelt.',
       'trip_user_added' => 'Du wurdest zu einer Reise hinzugefügt.',
       'trip_user_added_others' =>
         'Ein neuer Teilnehmer wurde zur Reise hinzugefügt.',
@@ -353,6 +360,12 @@ class NotificationTypeLabel {
     final tripId = _identifierFor(data, 'trip');
     if (tripId == null) return null;
     return '/reisen/planung/$tripId';
+  }
+
+  static String? _licensePlateFoundRoute(List<NotificationRelation> data) {
+    final plateId = _identifierFor(data, 'plate');
+    if (plateId == null) return '/arcade/kennzeichensammler';
+    return '/arcade/kennzeichensammler/plate/$plateId';
   }
 
   /// Kategorie für die Gruppierung im Einstellungen-Screen. `null` für

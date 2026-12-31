@@ -112,6 +112,14 @@ enum DashboardWidgetType {
     emptyText: 'On Fire ist derzeit nicht aktiv.',
     countFixed: 1,
     emptyDefault: WidgetEmptyState.hide,
+  ),
+  licensePlateCapture(
+    'Kennzeichen scannen',
+    Icons.directions_car_rounded,
+    'Schnellzugriff auf die Kamera zum Erfassen von Kennzeichen.',
+    emptyText: 'Keine Kennzeichendaten verfügbar.',
+    countFixed: 1,
+    emptyDefault: WidgetEmptyState.card,
   );
 
   const DashboardWidgetType(

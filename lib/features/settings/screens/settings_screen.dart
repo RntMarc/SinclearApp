@@ -300,6 +300,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: () =>
                           context.push('/einstellungen/benachrichtigungen'),
                     ),
+                    DesignListTile(
+                      leading: const Icon(Icons.directions_car_rounded),
+                      title: 'Kennzeichensammler',
+                      subtitle:
+                          'Anzeige, Benachrichtigungen, GPS & Standardansichten',
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () =>
+                          context.push('/einstellungen/kennzeichensammler'),
+                    ),
                     ListenableBuilder(
                       listenable: AppScope.of(context).mapApp,
                       builder: (context, _) {

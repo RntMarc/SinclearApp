@@ -32,6 +32,14 @@ const CONTENT_BY_TYPE = {
     title: 'Neue Ankündigung',
     body: 'Es gibt eine neue Ankündigung der Administration.',
   },
+  license_plate_found: {
+    title: 'Neues Kennzeichen gesichtet',
+    body: 'Jemand hat ein neues Kennzeichen gesammelt.',
+  },
+  license_plate_daily_digest: {
+    title: 'Tageszusammenfassung Kennzeichensammler',
+    body: 'Neue Kennzeichen wurden heute gesammelt.',
+  },
   direct_message: {
     title: 'Neue Nachricht',
     body: 'Du hast eine neue Nachricht.',
@@ -248,6 +256,14 @@ function resolveRoute(type, data) {
   if (type === 'announcement') {
     const announcementId = relationId(data, 'announcement');
     if (announcementId) return `/home?ankuendigung=${announcementId}`;
+  }
+  if (type === 'license_plate_found') {
+    const plateId = relationId(data, 'plate');
+    if (plateId) return `/arcade/kennzeichensammler/plate/${plateId}`;
+    return '/arcade/kennzeichensammler';
+  }
+  if (type === 'license_plate_daily_digest') {
+    return '/arcade/kennzeichensammler';
   }
   if (type === 'direct_message') {
     const conversationId = relationId(data, 'conversation');
