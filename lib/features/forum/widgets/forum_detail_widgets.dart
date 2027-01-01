@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_adaptive_image.dart';
@@ -125,6 +126,7 @@ class ForumPostList extends StatelessWidget {
   final String forumId;
   final void Function(FeedPost post) onVote;
   final void Function(FeedPost post) onDelete;
+  final void Function(FeedPost post)? onToggleKeepForever;
   final void Function(String forumId, String postId)? onPostTap;
   final void Function(FeedPost post)? onReport;
 
@@ -143,6 +145,7 @@ class ForumPostList extends StatelessWidget {
     required this.forumId,
     required this.onVote,
     required this.onDelete,
+    this.onToggleKeepForever,
     this.onPostTap,
     this.onReport,
     this.unreadPostIds = const {},
@@ -191,6 +194,9 @@ class ForumPostList extends StatelessWidget {
               isAdmin: isAdmin,
               onDelete: (post.userId == currentUserId || isAdmin)
                   ? () => onDelete(post)
+                  : null,
+              onToggleKeepForever: isAdmin && onToggleKeepForever != null
+                  ? () => onToggleKeepForever!(post)
                   : null,
               onReport: onReport != null ? () => onReport!(post) : null,
             ),

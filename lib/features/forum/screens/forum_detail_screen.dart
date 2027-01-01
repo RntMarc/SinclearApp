@@ -437,6 +437,42 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
     }
   }
 
+  Future<void> _toggleKeepForever(FeedPost post) async {
+    final next = !post.keepForever;
+    setState(() {
+      _posts = _posts
+          .map((p) => p.id == post.id ? p.copyWith(keepForever: next) : p)
+          .toList();
+    });
+    try {
+      final updated = await AppScope.of(context).forum
+          .setPostKeepForever(widget.id, post.id, keepForever: next);
+      if (!mounted) return;
+      setState(() {
+        _posts = _posts.map((p) => p.id == post.id ? updated : p).toList();
+      });
+      showDesignToast(
+        context,
+        updated.keepForever
+            ? 'Beitrag wird dauerhaft behalten.'
+            : 'Löschschutz aufgehoben.',
+      );
+    } catch (e) {
+      developer.log('Toggle keepForever failed', error: e);
+      if (!mounted) return;
+      setState(() {
+        _posts = _posts
+            .map(
+              (p) => p.id == post.id
+                  ? p.copyWith(keepForever: post.keepForever)
+                  : p,
+            )
+            .toList();
+      });
+      showDesignToast(context, 'Aufbewahrung konnte nicht geändert werden.');
+    }
+  }
+
   void _reportPost(FeedPost post) {
     showModerationRequestSheet(
       context,
@@ -642,11 +678,11 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 currentUserId: auth.userId ?? '',
                 isAdmin: auth.isAdmin,
                 forumId: widget.id,
-                unreadPostIds: AppScope.of(
-                  context,
-                ).notification.unreadPostIdsForForum(widget.id),
+                unreadPostIds: AppScope.of(context).notification
+                    .unreadPostIdsForForum(widget.id),
                 onVote: _votePost,
                 onDelete: _deletePost,
+                onToggleKeepForever: auth.isAdmin ? _toggleKeepForever : null,
                 onReport: _reportPost,
               ),
             ),

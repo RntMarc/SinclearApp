@@ -182,6 +182,7 @@ class FeedPost {
   final int? interactionScore;
   final bool hasVoted;
   final bool isDraft;
+  final bool keepForever;
   final String createdAt;
   final String updatedAt;
 
@@ -199,6 +200,7 @@ class FeedPost {
     this.interactionScore,
     required this.hasVoted,
     this.isDraft = false,
+    this.keepForever = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -208,6 +210,7 @@ class FeedPost {
     int? commentCount,
     int? interactionScore,
     bool? hasVoted,
+    bool? keepForever,
   }) {
     return FeedPost(
       id: id,
@@ -223,6 +226,7 @@ class FeedPost {
       interactionScore: interactionScore ?? this.interactionScore,
       hasVoted: hasVoted ?? this.hasVoted,
       isDraft: isDraft,
+      keepForever: keepForever ?? this.keepForever,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );
@@ -243,6 +247,7 @@ class FeedPost {
       interactionScore: (json['interactionScore'] as num?)?.toInt(),
       hasVoted: json['hasVoted'] == true || json['hasVoted'] == 1,
       isDraft: json['isDraft'] == true || json['isDraft'] == 1,
+      keepForever: json['keepForever'] == true || json['keepForever'] == 1,
       createdAt: json['createdAt'] as String,
       updatedAt: json['updatedAt'] as String,
     );
