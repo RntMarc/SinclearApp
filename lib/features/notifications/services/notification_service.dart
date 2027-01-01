@@ -344,6 +344,36 @@ class NotificationService extends ChangeNotifier {
     return ids;
   }
 
+  /// Gibt es ungelesene Color-Hunt-Benachrichtigungen (`color_hunt_invite`,
+  /// `color_hunt_ended`)?
+  bool get hasUnreadColorHunt => unreadColorHuntRoundIds.isNotEmpty;
+
+  /// IDs aller Color-Hunt-Runden mit ungelesener Aktivität.
+  Set<String> get unreadColorHuntRoundIds {
+    final ids = <String>{};
+    for (final item in _unreadById.values) {
+      if (item.type != 'color_hunt_invite' && item.type != 'color_hunt_ended') {
+        continue;
+      }
+      final roundId = item.identifierFor('color_hunt_round');
+      if (roundId != null && roundId.isNotEmpty) ids.add(roundId);
+    }
+    return ids;
+  }
+
+  /// Notification-IDs, die eine bestimmte Color-Hunt-Runde betreffen.
+  List<String> unreadIdsForColorHuntRound(String roundId) {
+    final ids = <String>[];
+    for (final item in _unreadById.values) {
+      if ((item.type == 'color_hunt_invite' ||
+              item.type == 'color_hunt_ended') &&
+          item.identifierFor('color_hunt_round') == roundId) {
+        ids.add(item.id);
+      }
+    }
+    return ids;
+  }
+
   /// Gibt es eine ungelesene `@Mention` in einer Story (`story_mention`)?
   bool get hasUnreadStoryMention => unreadMentionStoryIds.isNotEmpty;
 

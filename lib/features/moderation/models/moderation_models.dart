@@ -37,7 +37,8 @@ enum ModerationObjectType {
   calendarEvent('calendar_event', 'Kalender-Event'),
   story('story', 'Story'),
   chatMessage('chat_message', 'Chat-Nachricht'),
-  licensePlateEntry('license_plate_entry', 'Kennzeichen-Fund');
+  licensePlateEntry('license_plate_entry', 'Kennzeichen-Fund'),
+  colorHuntEntry('color_hunt_entry', 'Color-Hunt-Foto');
 
   final String apiValue;
   final String label;

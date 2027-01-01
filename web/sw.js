@@ -44,6 +44,14 @@ const CONTENT_BY_TYPE = {
     title: 'Neues Bowling-Match',
     body: 'Du wurdest in einem Bowling-Match eingetragen.',
   },
+  color_hunt_invite: {
+    title: 'Einladung zu Color Hunt',
+    body: 'Du wurdest zu einer Color-Hunt-Runde eingeladen.',
+  },
+  color_hunt_ended: {
+    title: 'Color Hunt beendet',
+    body: 'Eine Color-Hunt-Runde ist beendet — alle Boards sind freigeschaltet.',
+  },
   direct_message: {
     title: 'Neue Nachricht',
     body: 'Du hast eine neue Nachricht.',
@@ -273,6 +281,11 @@ function resolveRoute(type, data) {
     const matchId = relationId(data, 'match');
     if (matchId) return `/karriere/bowling/match/${matchId}`;
     return '/karriere/bowling';
+  }
+  if (type === 'color_hunt_invite' || type === 'color_hunt_ended') {
+    const roundId = relationId(data, 'color_hunt_round');
+    if (roundId) return `/arcade/color-hunt/${roundId}`;
+    return '/arcade/color-hunt';
   }
   if (type === 'direct_message') {
     const conversationId = relationId(data, 'conversation');

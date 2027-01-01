@@ -39,6 +39,7 @@ import 'features/forum/services/forum_service.dart';
 import 'features/games/services/games_service.dart';
 import 'features/arcade/services/arcade_service.dart';
 import 'features/license_plates/services/license_plate_service.dart';
+import 'features/color_hunt/services/color_hunt_service.dart';
 import 'features/chat/services/chat_service.dart';
 import 'features/location_sharing/services/location_sharing_service.dart';
 import 'features/moderation/services/moderation_service.dart';
@@ -259,6 +260,7 @@ Future<void> _bootstrap() async {
   final games = GamesService(api: api, auth: auth);
   final arcade = ArcadeService(api: api, auth: auth);
   final licensePlates = LicensePlateService(api: api, auth: auth);
+  final colorHunt = ColorHuntService(api: api, auth: auth);
   final locationSharing = LocationSharingService(api: api, auth: auth);
   final recipes = RecipesService(api: api, auth: auth);
   final photos = PhotosService(api: api, auth: auth);
@@ -500,6 +502,7 @@ Future<void> _bootstrap() async {
       games: games,
       arcade: arcade,
       licensePlates: licensePlates,
+      colorHunt: colorHunt,
       chat: chat,
       locationSharing: locationSharing,
       recipes: recipes,

@@ -98,6 +98,7 @@ class NotificationTypeLabel {
       'license_plate_found' => _licensePlateFoundRoute(data),
       'license_plate_daily_digest' => '/arcade/kennzeichensammler',
       'bowling_match_added' => _bowlingMatchRoute(data),
+      'color_hunt_invite' || 'color_hunt_ended' => _colorHuntRoute(data),
       _ when _tripTypes.contains(type) => _tripRoute(data),
       _ when _standaloneEventTypes.contains(type) => _standaloneEventRoute(
         data,
@@ -123,6 +124,8 @@ class NotificationTypeLabel {
       'license_plate_found' => 'Neues Kennzeichen gesichtet',
       'license_plate_daily_digest' => 'Tageszusammenfassung Kennzeichensammler',
       'bowling_match_added' => 'Neues Bowling-Match',
+      'color_hunt_invite' => 'Einladung zu Color Hunt',
+      'color_hunt_ended' => 'Color Hunt beendet',
       'trip_user_added' => 'Du wurdest zu einer Reise hinzugefügt',
       'trip_user_added_others' => 'Neuer Teilnehmer auf der Reise',
       'trip_event_added' => 'Neues Event auf der Reise',
@@ -191,6 +194,9 @@ class NotificationTypeLabel {
       'license_plate_daily_digest' =>
         'Neue Kennzeichen wurden heute gesammelt.',
       'bowling_match_added' => 'Du wurdest in einem Bowling-Match eingetragen.',
+      'color_hunt_invite' => 'Du wurdest zu einer Color-Hunt-Runde eingeladen.',
+      'color_hunt_ended' =>
+        'Eine Color-Hunt-Runde ist beendet — alle Boards sind freigeschaltet.',
       'trip_user_added' => 'Du wurdest zu einer Reise hinzugefügt.',
       'trip_user_added_others' =>
         'Ein neuer Teilnehmer wurde zur Reise hinzugefügt.',
@@ -292,6 +298,7 @@ class NotificationTypeLabel {
       'poll_finalized' => Icons.poll_rounded,
       'poll_deadline_reminder' => Icons.alarm_rounded,
       'bowling_match_added' => Icons.sports_rounded,
+      'color_hunt_invite' || 'color_hunt_ended' => Icons.palette_rounded,
       'trip_planning_invite' ||
       'trip_planning_response' ||
       'trip_planning_finalized' ||
@@ -340,6 +347,13 @@ class NotificationTypeLabel {
     final matchId = _identifierFor(data, 'match');
     if (matchId == null) return '/karriere/bowling';
     return '/karriere/bowling/match/$matchId';
+  }
+
+  /// `/arcade/color-hunt/{roundId}` — ohne Runden-ID Fallback auf die Übersicht.
+  static String _colorHuntRoute(List<NotificationRelation> data) {
+    final roundId = _identifierFor(data, 'color_hunt_round');
+    if (roundId == null) return '/arcade/color-hunt';
+    return '/arcade/color-hunt/$roundId';
   }
 
   /// `/reisen/{trip}` — die Trip-ID ist bei allen `trip_*`-Typen Pflicht.

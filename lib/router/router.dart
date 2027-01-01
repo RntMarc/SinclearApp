@@ -111,6 +111,8 @@ import '../features/license_plates/screens/license_plate_compare_screen.dart';
 import '../features/license_plates/screens/license_plate_detail_screen.dart';
 import '../features/license_plates/screens/license_plate_player_screen.dart';
 import '../features/license_plates/screens/license_plate_screen.dart';
+import '../features/color_hunt/screens/color_hunt_hub_screen.dart';
+import '../features/color_hunt/screens/color_hunt_round_screen.dart';
 
 GoRouter createRouter(AuthService auth, {String? initialLocation}) {
   return GoRouter(
@@ -550,6 +552,18 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
             path: '/arcade',
             builder: (context, state) => const ArcadeScreen(),
             routes: [
+              GoRoute(
+                path: 'color-hunt',
+                builder: (context, state) => const ColorHuntHubScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':roundId',
+                    builder: (context, state) => ColorHuntRoundScreen(
+                      roundId: state.pathParameters['roundId']!,
+                    ),
+                  ),
+                ],
+              ),
               GoRoute(
                 path: 'kennzeichensammler',
                 builder: (context, state) => LicensePlateScreen(

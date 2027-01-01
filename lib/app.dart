@@ -25,6 +25,7 @@ import 'features/forum/services/forum_service.dart';
 import 'features/games/services/games_service.dart';
 import 'features/arcade/services/arcade_service.dart';
 import 'features/license_plates/services/license_plate_service.dart';
+import 'features/color_hunt/services/color_hunt_service.dart';
 import 'features/chat/services/chat_service.dart';
 import 'features/location_sharing/services/location_sharing_service.dart';
 import 'features/moderation/services/moderation_service.dart';
@@ -84,6 +85,7 @@ class SinclearApp extends StatelessWidget {
   final GamesService games;
   final ArcadeService arcade;
   final LicensePlateService licensePlates;
+  final ColorHuntService colorHunt;
   final ChatService chat;
   final LocationSharingService locationSharing;
   final RecipesService recipes;
@@ -196,6 +198,7 @@ class SinclearApp extends StatelessWidget {
     required this.games,
     required this.arcade,
     required this.licensePlates,
+    required this.colorHunt,
     required this.chat,
     required this.locationSharing,
     required this.recipes,
@@ -282,6 +285,7 @@ class SinclearApp extends StatelessWidget {
       games: games,
       arcade: arcade,
       licensePlates: licensePlates,
+      colorHunt: colorHunt,
       chat: chat,
       locationSharing: locationSharing,
       recipes: recipes,
