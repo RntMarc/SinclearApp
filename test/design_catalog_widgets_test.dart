@@ -225,28 +225,52 @@ void main() {
       expect(count, 1);
     });
 
-    testWidgets('DesignChip supports emoji, selection & tap target', (
+    testWidgets('DesignChip supports emoji, dotColor, selection & tap target', (
       tester,
     ) async {
       var selected = false;
       await tester.pumpWidget(
         _host(
           StatefulBuilder(
-            builder: (context, setState) => DesignChip(
-              icon: '🍕',
-              label: 'Pizza',
-              selected: selected,
-              onTap: () => setState(() => selected = !selected),
+            builder: (context, setState) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                DesignChip(
+                  icon: '🍕',
+                  label: 'Pizza',
+                  selected: selected,
+                  onTap: () => setState(() => selected = !selected),
+                ),
+                DesignChip(
+                  dotColor: const Color(0xFF2563EB),
+                  label: 'Kobaltblau',
+                  selected: selected,
+                  onTap: () => setState(() => selected = !selected),
+                ),
+              ],
             ),
           ),
         ),
       );
 
       expect(
-        tester.getSize(find.byType(DesignChip)).height,
+        tester.getSize(find.byType(DesignChip).first).height,
         greaterThanOrEqualTo(40),
       );
-      await tester.tap(find.text('Pizza'));
+      expect(
+        tester.getSize(find.byType(DesignChip).last).height,
+        greaterThanOrEqualTo(40),
+      );
+      final dotFinder = find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration! as BoxDecoration).shape == BoxShape.circle &&
+            (widget.decoration! as BoxDecoration).color ==
+                const Color(0xFF2563EB),
+      );
+      expect(dotFinder, findsOneWidget);
+      await tester.tap(find.text('Kobaltblau'));
       await tester.pump();
       expect(selected, isTrue);
     });

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_dialog.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../models/color_hunt_models.dart';
@@ -20,80 +21,76 @@ Future<ColorHuntCheckAction?> showColorHuntCameraCheckDialog(
   required ColorHuntLocalAnalysis analysis,
   required int slotIndex,
 }) {
-  return showDialog<ColorHuntCheckAction>(
-    context: context,
-    builder: (dialogContext) {
-      final tokens = DesignTheme.of(dialogContext);
-      final isWeak = analysis.isLowMatch;
-      final bannerColor = isWeak ? Colors.amber : Colors.green;
+  final tokens = DesignTheme.of(context);
+  final isWeak = analysis.isLowMatch;
+  final bannerColor = isWeak ? tokens.warning : tokens.success;
 
-      return AlertDialog(
-        backgroundColor: tokens.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: DesignText(
-          'Farb-Prüfung · Feld #${slotIndex + 1}',
-          style: DesignTextStyle.title,
-          color: tokens.textHigh,
+  return showDesignDialog<ColorHuntCheckAction>(
+    context: context,
+    title: 'Farb-Prüfung · Feld #${slotIndex + 1}',
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        AspectRatio(
+          aspectRatio: 1,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(tokens.radiusMd),
+            child: Image.memory(photoBytes, fit: BoxFit.cover),
+          ),
         ),
-        content: SingleChildScrollView(
+        SizedBox(height: tokens.spaceMd),
+        Container(
+          padding: EdgeInsets.all(tokens.spaceMd),
+          decoration: BoxDecoration(
+            color: bannerColor.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(tokens.radiusSm),
+            border: Border.all(color: bannerColor.withValues(alpha: 0.45)),
+          ),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              AspectRatio(
-                aspectRatio: 1,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Image.memory(photoBytes, fit: BoxFit.cover),
-                ),
+              DesignText(
+                isWeak
+                    ? 'Wenig ${targetColor.name} erkannt (${analysis.matchPercent}% · ~${analysis.estimatedPoints} Pkt)'
+                    : 'Guter Treffer! ${analysis.matchPercent}% ${targetColor.name} · ~${analysis.estimatedPoints}/10 Pkt',
+                style: DesignTextStyle.subtitle,
+                color: tokens.textHigh,
               ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: bannerColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: bannerColor.withValues(alpha: 0.45),
-                  ),
+              if (isWeak) ...<Widget>[
+                SizedBox(height: tokens.spaceXs),
+                DesignText(
+                  'Vielleicht waren Licht oder Winkel ungünstig. Du kannst es trotzdem speichern oder neu knipsen.',
+                  style: DesignTextStyle.label,
+                  color: tokens.textLow,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    DesignText(
-                      isWeak
-                          ? 'Wenig ${targetColor.name} erkannt (${analysis.matchPercent}% · ~${analysis.estimatedPoints} Pkt)'
-                          : 'Guter Treffer! ${analysis.matchPercent}% ${targetColor.name} · ~${analysis.estimatedPoints}/10 Pkt',
-                      style: DesignTextStyle.subtitle,
-                      color: tokens.textHigh,
-                    ),
-                    if (isWeak) ...<Widget>[
-                      const SizedBox(height: 4),
-                      DesignText(
-                        'Vielleicht waren Licht oder Winkel ungünstig. Du kannst es trotzdem speichern oder neu knipsen.',
-                        style: DesignTextStyle.label,
-                        color: tokens.textLow,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+              ],
             ],
           ),
         ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(ColorHuntCheckAction.retake),
-            child: const Text('Neu knipsen'),
-          ),
-          DesignButton(
-            label: isWeak ? 'Trotzdem speichern' : 'Speichern',
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(ColorHuntCheckAction.save),
-          ),
-        ],
-      );
-    },
+      ],
+    ),
+    actions: <Widget>[
+      Expanded(
+        child: DesignButton(
+          label: 'Neu knipsen',
+          variant: DesignButtonVariant.outlined,
+          onPressed: () => Navigator.of(
+            context,
+            rootNavigator: true,
+          ).pop(ColorHuntCheckAction.retake),
+        ),
+      ),
+      SizedBox(width: tokens.spaceSm),
+      Expanded(
+        child: DesignButton(
+          label: isWeak ? 'Trotzdem speichern' : 'Speichern',
+          onPressed: () => Navigator.of(
+            context,
+            rootNavigator: true,
+          ).pop(ColorHuntCheckAction.save),
+        ),
+      ),
+    ],
   );
 }

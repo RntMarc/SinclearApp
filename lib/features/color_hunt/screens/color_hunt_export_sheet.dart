@@ -7,7 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/di/app_scope.dart';
+import '../../../design/theme/app_design.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
@@ -26,11 +29,9 @@ Future<void> showColorHuntExportSheet(
   required String playerName,
   required List<ColorHuntEntry> entries,
 }) {
-  return showModalBottomSheet<void>(
+  return showDesignSheet<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (_) => _ColorHuntExportSheet(
+    child: _ColorHuntExportSheet(
       roundTitle: roundTitle,
       gridSize: gridSize,
       targetColor: targetColor,
@@ -109,7 +110,11 @@ class _ColorHuntExportSheetState extends State<_ColorHuntExportSheet> {
 
   Future<void> _saveToGallery() async {
     if (kIsWeb) {
-      showDesignToast(context, 'Im Browser bitte über „Teilen“ herunterladen.');
+      showDesignToast(
+        context,
+        'Im Browser bitte über „Teilen“ herunterladen.',
+        tone: DesignToastTone.info,
+      );
       return;
     }
     setState(() => _exporting = true);
@@ -121,7 +126,11 @@ class _ColorHuntExportSheetState extends State<_ColorHuntExportSheet> {
         final granted = await Gal.requestPermission(toAlbum: false);
         if (!granted) {
           if (mounted) {
-            showDesignToast(context, 'Galerie-Berechtigung verweigert.');
+            showDesignToast(
+              context,
+              'Galerie-Berechtigung verweigert.',
+              tone: DesignToastTone.warning,
+            );
           }
           return;
         }
@@ -132,11 +141,19 @@ class _ColorHuntExportSheetState extends State<_ColorHuntExportSheet> {
       );
       await Gal.putImageBytes(bytes, name: 'color_hunt_$safeName');
       if (mounted) {
-        showDesignToast(context, 'Collage in der Galerie gespeichert.');
+        showDesignToast(
+          context,
+          'Collage in der Galerie gespeichert.',
+          tone: DesignToastTone.success,
+        );
       }
     } catch (_) {
       if (mounted) {
-        showDesignToast(context, 'Speichern fehlgeschlagen.');
+        showDesignToast(
+          context,
+          'Speichern fehlgeschlagen.',
+          tone: DesignToastTone.danger,
+        );
       }
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -162,7 +179,11 @@ class _ColorHuntExportSheetState extends State<_ColorHuntExportSheet> {
       );
     } catch (_) {
       if (mounted) {
-        showDesignToast(context, 'Teilen fehlgeschlagen.');
+        showDesignToast(
+          context,
+          'Teilen fehlgeschlagen.',
+          tone: DesignToastTone.danger,
+        );
       }
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -172,243 +193,197 @@ class _ColorHuntExportSheetState extends State<_ColorHuntExportSheet> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
+    final variant = DesignScope.variantOf(context);
+    final customAccent = DesignScope.customAccentOf(context);
+    final darkTokens = AppDesign.resolve(
+      variant,
+      Brightness.dark,
+      customAccent: customAccent,
+    );
+    final lightTokens = AppDesign.resolve(
+      variant,
+      Brightness.light,
+      customAccent: customAccent,
+    );
     final accent = widget.targetColor.color;
 
+    final accentBg =
+        Color.lerp(accent, darkTokens.mediaBackdrop, 0.35) ?? accent;
+    final accentFg = DesignTokens.contrastForeground(accentBg);
     final (bg, fg, sub, border) = switch (_theme) {
       _ExportTheme.dark => (
-        const Color(0xFF0F172A),
-        const Color(0xFFF8FAFC),
-        const Color(0xFF94A3B8),
-        const Color(0xFF334155),
+        darkTokens.surface,
+        darkTokens.textHigh,
+        darkTokens.textLow,
+        darkTokens.border,
       ),
       _ExportTheme.light => (
-        const Color(0xFFFAFAF9),
-        const Color(0xFF1C1917),
-        const Color(0xFF78716C),
-        const Color(0xFFE7E5E4),
+        lightTokens.surface,
+        lightTokens.textHigh,
+        lightTokens.textLow,
+        lightTokens.border,
       ),
       _ExportTheme.accent => (
-        Color.lerp(accent, Colors.black, 0.35) ?? accent,
-        Colors.white,
-        Colors.white.withValues(alpha: 0.78),
+        accentBg,
+        accentFg,
+        accentFg.withValues(alpha: 0.78),
         accent,
       ),
     };
 
-    return Container(
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        MediaQuery.of(context).padding.bottom + 16,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                DesignText(
-                  'Board exportieren',
-                  style: DesignTextStyle.title,
-                  color: tokens.textHigh,
-                ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(Icons.close_rounded, color: tokens.textLow),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (_loadingPhotos)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 48),
-                child: Center(child: DesignSpinner()),
-              )
-            else
-              RepaintBoundary(
-                key: _repaintKey,
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: bg,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        DesignText(
+          'Board exportieren',
+          style: DesignTextStyle.subtitle,
+          color: tokens.textHigh,
+        ),
+        SizedBox(height: tokens.spaceXs),
+        DesignText(
+          'Erstelle eine PNG-Collage zum Speichern oder Teilen.',
+          style: DesignTextStyle.body,
+          color: tokens.textLow,
+        ),
+        SizedBox(height: tokens.spaceLg),
+        if (_loadingPhotos)
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceXxl),
+            child: const Center(child: DesignSpinner()),
+          )
+        else
+          RepaintBoundary(
+            key: _repaintKey,
+            child: Container(
+              padding: EdgeInsets.all(tokens.spaceLg),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(tokens.radiusMd),
+                border: Border.all(color: border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
                     children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  widget.roundTitle,
-                                  style: TextStyle(
-                                    color: fg,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${widget.targetColor.name} · ${widget.totalPoints} Punkte',
-                                  style: TextStyle(color: sub, fontSize: 12),
-                                ),
-                              ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            DesignText(
+                              widget.roundTitle,
+                              style: DesignTextStyle.subtitle,
+                              color: fg,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          Container(
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(
-                              color: accent,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.35),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: widget.gridSize * widget.gridSize,
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: widget.gridSize,
-                          crossAxisSpacing: 6,
-                          mainAxisSpacing: 6,
-                        ),
-                        itemBuilder: (context, index) {
-                          final bytes = _slotPhotos[index];
-                          return ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: bytes != null
-                                ? Image.memory(bytes, fit: BoxFit.cover)
-                                : Container(
-                                    color: accent.withValues(alpha: 0.16),
-                                  ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: <Widget>[
-                          Text(
-                            'Sinclear Beyond · Color Hunt',
-                            style: TextStyle(color: sub, fontSize: 11),
-                          ),
-                          Text(
-                            widget.playerName,
-                            style: TextStyle(
+                            SizedBox(height: tokens.spaceXs / 2),
+                            DesignText(
+                              '${widget.targetColor.name} · ${widget.totalPoints} Punkte',
+                              style: DesignTextStyle.label,
                               color: sub,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
                             ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(width: tokens.spaceSm),
+                      Container(
+                        width: tokens.spaceXl,
+                        height: tokens.spaceXl,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          borderRadius: BorderRadius.circular(
+                            tokens.spaceXs * 1.5,
                           ),
-                        ],
+                          border: Border.all(color: fg.withValues(alpha: 0.35)),
+                        ),
                       ),
                     ],
                   ),
-                ),
+                  SizedBox(height: tokens.spaceMd),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    clipBehavior: Clip.none,
+                    itemCount: widget.gridSize * widget.gridSize,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: widget.gridSize,
+                      crossAxisSpacing: tokens.spaceXs + tokens.spaceXs / 2,
+                      mainAxisSpacing: tokens.spaceXs + tokens.spaceXs / 2,
+                    ),
+                    itemBuilder: (context, index) {
+                      final bytes = _slotPhotos[index];
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(tokens.spaceSm),
+                        child: bytes != null
+                            ? Image.memory(bytes, fit: BoxFit.cover)
+                            : Container(color: accent.withValues(alpha: 0.16)),
+                      );
+                    },
+                  ),
+                  SizedBox(height: tokens.spaceMd),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: <Widget>[
+                      Flexible(
+                        child: DesignText(
+                          'Sinclear Beyond · Color Hunt',
+                          style: DesignTextStyle.label,
+                          color: sub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      SizedBox(width: tokens.spaceSm),
+                      DesignText(
+                        widget.playerName,
+                        style: DesignTextStyle.label,
+                        color: sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                _ThemeChip(
-                  label: 'Beyond Dark',
-                  selected: _theme == _ExportTheme.dark,
-                  onTap: () => setState(() => _theme = _ExportTheme.dark),
-                ),
-                const SizedBox(width: 8),
-                _ThemeChip(
-                  label: 'Klassisch Hell',
-                  selected: _theme == _ExportTheme.light,
-                  onTap: () => setState(() => _theme = _ExportTheme.light),
-                ),
-                const SizedBox(width: 8),
-                _ThemeChip(
-                  label: 'Zielfarbe',
-                  selected: _theme == _ExportTheme.accent,
-                  onTap: () => setState(() => _theme = _ExportTheme.accent),
-                ),
-              ],
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: DesignButton(
-                    label: 'In Galerie',
-                    icon: Icons.download_rounded,
-                    variant: DesignButtonVariant.outlined,
-                    loading: _exporting,
-                    onPressed: _loadingPhotos ? null : _saveToGallery,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: DesignButton(
-                    label: 'Teilen',
-                    icon: Icons.share_rounded,
-                    loading: _exporting,
-                    onPressed: _loadingPhotos ? null : _shareCollage,
-                  ),
-                ),
-              ],
+          ),
+        SizedBox(height: tokens.spaceLg),
+        DesignTabBar(
+          size: DesignTabBarSize.compact,
+          items: const <DesignTabBarItem>[
+            DesignTabBarItem(label: 'Beyond Dark'),
+            DesignTabBarItem(label: 'Klassisch Hell'),
+            DesignTabBarItem(label: 'Zielfarbe'),
+          ],
+          index: _theme.index,
+          onChanged: (i) => setState(() => _theme = _ExportTheme.values[i]),
+        ),
+        SizedBox(height: tokens.spaceLg),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: DesignButton(
+                label: 'In Galerie',
+                icon: Icons.download_rounded,
+                variant: DesignButtonVariant.outlined,
+                loading: _exporting,
+                onPressed: _loadingPhotos ? null : _saveToGallery,
+              ),
+            ),
+            SizedBox(width: tokens.spaceSm),
+            Expanded(
+              child: DesignButton(
+                label: 'Teilen',
+                icon: Icons.share_rounded,
+                loading: _exporting,
+                onPressed: _loadingPhotos ? null : _shareCollage,
+              ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ThemeChip extends StatelessWidget {
-  const _ThemeChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = DesignTheme.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? tokens.accentA : tokens.surfaceVariant,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected
-                ? tokens.accentA
-                : tokens.textLow.withValues(alpha: 0.25),
-          ),
-        ),
-        child: DesignText(
-          label,
-          style: DesignTextStyle.label,
-          color: selected ? tokens.onPrimary : tokens.textHigh,
-        ),
-      ),
+      ],
     );
   }
 }

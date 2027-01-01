@@ -620,9 +620,9 @@ außerhalb der Brand-Badges bleiben `DesignText`; Tap-Ziele bleiben ≥ 48 px.
   der Parent das Padding steuert). `DesignCard.list` trennt Kinder automatisch
   mit `spaceMd`.
 - **`DesignChip`** – Interaktive oder statische Pill (`label`, Emoji-`icon`,
-  `selected`, `onTap`, `semanticLabel`). Interaktive Chips garantieren ≥ 40 px
-  Höhe. Nicht für Hauptnavigation oder exklusive Seiten-Tabs einsetzen (dafür
-  `DesignTabBar`).
+  optionaler runder Farbpunkt `dotColor`, `selected`, `onTap`, `semanticLabel`).
+  Interaktive Chips garantieren ≥ 40 px Höhe. Nicht für Hauptnavigation oder
+  exklusive Seiten-Tabs einsetzen (dafür `DesignTabBar`).
 - **`DesignBadge`** – Kompakte Status-Pill (`label`, optionale `color`).
   Berechnet Textfarbe automatisch über `DesignTokens.contrastForeground`
   (≥ 4,5:1). Nicht interaktiv.
@@ -827,6 +827,43 @@ Media-Overlay-Tokens (`mediaBackdrop`, `mediaScrim`, `mediaForeground`,
 - **`StoryDeepLinkScreen`** (`screens/story_deep_link_screen.dart`) – löst
   `/stories/:id` zunächst aus dem aktiven Feed und fällt für abgelaufene
   Moderations- oder Erinnerungs-Stories auf `GET /stories/{id}` zurück.
+
+### Feature-Adapter: Color Hunt
+
+Der Color-Hunt-Bereich (`lib/features/color_hunt/`, Routen
+`/arcade/color-hunt`, `/arcade/color-hunt/:roundId`) nutzt ausschließlich den
+Katalog (`DesignSurface`, `DesignSubpageHeader`, `DesignTabBar`, `DesignCard`,
+`DesignBadge`, `DesignChip` inkl. `dotColor`, `DesignButton`,
+`DesignIconButton`, `DesignText`, `DesignTextField`, `DesignAvatar`,
+`DesignListTile`, `DesignDivider`, `DesignSpinner`, `DesignRefreshIndicator`,
+`DesignMediaViewer`, `PressScale`, `showDesignSheet`, `showDesignDialog`,
+`showDesignToast`) und `AppDesign.resolve`. Feature-spezifisch bleiben:
+
+- **`ColorHuntHubScreen`** (`screens/color_hunt_hub_screen.dart`) –
+  Subpage unterhalb der Shell-AppBar (`DesignSubpageHeader`) mit
+  `DesignTabBar` (**Meine | Offen | Beendet**) und `DesignCard`-Rundenliste
+  inkl. `DesignPulseGlow` (`pulseColor`) für ungelesene Einladungen/Enden.
+- **`ColorHuntRoundScreen`** (`screens/color_hunt_round_screen.dart`) –
+  Runden-Detail mit `DesignSubpageHeader`, Verwaltungs-Sheet
+  (`showDesignSheet` + `DesignListTile`), `DesignTabBar`
+  (**Mein Board | Rangliste**), Foto-Raster (`clipBehavior: Clip.none`),
+  Soft-Farbcheck-Dialog (`showDesignDialog`) und Export-Sheet.
+- **`ColorHuntPlayerBoardScreen`**
+  (`screens/color_hunt_player_board_screen.dart`) – schreibgeschütztes Board
+  nach Rundenende; Fotos öffnen einen wischbaren Vollbild-Viewer auf Basis von
+  `DesignMediaViewer` (`media*`-Overlay-Tokens, Pinch-Zoom, Melde-Flag).
+- **`showColorHuntCreateSheet`** (`screens/color_hunt_create_sheet.dart`) –
+  `showDesignSheet` mit `DesignTabBar(size: DesignTabBarSize.compact)` für
+  exklusive Einstellungen, `DesignChip(dotColor: ...)` für die Zielfarbe und
+  `DesignChip` für die Mehrfachauswahl eingeladener Spieler.
+- **`showColorHuntExportSheet`** (`screens/color_hunt_export_sheet.dart`) –
+  `showDesignSheet` mit `DesignText`-Collage-Vorschau; die Export-Themes
+  **Beyond Dark** und **Klassisch Hell** werden über `AppDesign.resolve` aus der
+  aktiven Design-Variante (inkl. Custom-Akzent) abgeleitet, **Zielfarbe** nutzt
+  `DesignTokens.contrastForeground` für ≥ 4,5:1 Kontrast.
+- **`ColorHuntMiniGrid`** & **`ColorHuntPhotoTile`** (`widgets/`) –
+  Fortschritts-Raster mit `Semantics`-Label bzw. `PressScale`-Fotokachel mit
+  `mediaScrim`/`mediaForeground`-Punkte-Badge.
 
 ### Feature-Adapter: Fotos
 

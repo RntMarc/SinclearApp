@@ -8,6 +8,7 @@ class DesignChip extends StatelessWidget {
   const DesignChip({
     required this.label,
     this.icon,
+    this.dotColor,
     this.selected = false,
     this.onTap,
     this.semanticLabel,
@@ -18,6 +19,9 @@ class DesignChip extends StatelessWidget {
 
   /// Optional emoji rendered before [label] as text (not an [IconData]).
   final String? icon;
+
+  /// Optional circular color swatch rendered before [label].
+  final Color? dotColor;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -50,6 +54,21 @@ class DesignChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
+          if (dotColor != null) ...<Widget>[
+            Container(
+              width: tokens.spaceMd,
+              height: tokens.spaceMd,
+              decoration: BoxDecoration(
+                color: dotColor,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: (selected ? tokens.onPrimary : tokens.border)
+                      .withValues(alpha: 0.7),
+                ),
+              ),
+            ),
+            SizedBox(width: tokens.spaceXs + tokens.spaceXs / 2),
+          ],
           if (icon != null) ...<Widget>[
             DesignText(
               icon!,

@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
+import '../../../design/widgets/primitives/design_spinner.dart';
+import '../../../design/widgets/primitives/press_scale.dart';
 import '../models/color_hunt_models.dart';
 
 /// Einzelne Raster-Kachel im Color-Hunt-Board (entweder leere Kamera-Kachel
@@ -81,77 +83,105 @@ class _ColorHuntPhotoTileState extends State<ColorHuntPhotoTile> {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final entry = widget.entry;
+    final radius = BorderRadius.circular(tokens.radiusSm);
 
     if (entry == null) {
-      return GestureDetector(
-        onTap: widget.interactive ? widget.onTapEmpty : null,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: widget.accentColor.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: widget.accentColor.withValues(
-                alpha: widget.interactive ? 0.45 : 0.20,
-              ),
-              width: 1.2,
+      final tile = DecoratedBox(
+        decoration: BoxDecoration(
+          color: widget.accentColor.withValues(alpha: 0.10),
+          borderRadius: radius,
+          border: Border.all(
+            color: widget.accentColor.withValues(
+              alpha: widget.interactive ? 0.45 : 0.22,
             ),
           ),
-          child: Center(
-            child: widget.interactive
-                ? Icon(
-                    Icons.camera_alt_rounded,
-                    size: 22,
-                    color: widget.accentColor.withValues(alpha: 0.85),
-                  )
-                : const SizedBox.shrink(),
-          ),
         ),
+        child: Center(
+          child: widget.interactive
+              ? Icon(
+                  Icons.camera_alt_rounded,
+                  size: 22,
+                  color: tokens.textHigh,
+                )
+              : const SizedBox.shrink(),
+        ),
+      );
+
+      if (!widget.interactive || widget.onTapEmpty == null) {
+        return tile;
+      }
+
+      return PressScale(
+        onTap: widget.onTapEmpty,
+        borderRadius: radius,
+        semanticLabel: 'Feld ${widget.slotIndex + 1} fotografieren',
+        semanticButton: true,
+        child: tile,
       );
     }
 
-    return GestureDetector(
-      onTap: widget.onTapEntry,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            if (_thumbBytes != null)
-              Image.memory(_thumbBytes!, fit: BoxFit.cover)
-            else
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: widget.accentColor.withValues(alpha: 0.22),
-                ),
-                child: Center(
-                  child: Icon(
-                    widget.photosPurged
-                        ? Icons.auto_delete_outlined
-                        : Icons.photo_rounded,
-                    size: 20,
-                    color: tokens.textLow,
-                  ),
-                ),
+    final filledTile = ClipRRect(
+      borderRadius: radius,
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          if (_thumbBytes != null)
+            Image.memory(_thumbBytes!, fit: BoxFit.cover)
+          else
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: widget.accentColor.withValues(alpha: 0.22),
               ),
-            Positioned(
-              right: 4,
-              bottom: 4,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.62),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: DesignText(
-                  '${entry.points}',
-                  style: DesignTextStyle.label,
-                  color: Colors.white,
-                ),
+              child: Center(
+                child: _loading
+                    ? DesignSpinner(
+                        size: 18,
+                        strokeWidth: 2,
+                        color: tokens.textLow,
+                      )
+                    : Icon(
+                        widget.photosPurged
+                            ? Icons.auto_delete_outlined
+                            : Icons.photo_rounded,
+                        size: 20,
+                        color: tokens.textLow,
+                      ),
               ),
             ),
-          ],
-        ),
+          Positioned(
+            right: tokens.spaceXs,
+            bottom: tokens.spaceXs,
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: tokens.spaceXs + tokens.spaceXs / 2,
+                vertical: tokens.spaceXs / 2,
+              ),
+              decoration: BoxDecoration(
+                color: tokens.mediaScrim,
+                borderRadius: BorderRadius.circular(tokens.spaceXs * 1.5),
+              ),
+              child: DesignText(
+                '${entry.points}',
+                style: DesignTextStyle.label,
+                color: tokens.mediaForeground,
+              ),
+            ),
+          ),
+        ],
       ),
+    );
+
+    if (widget.onTapEntry == null) {
+      return filledTile;
+    }
+
+    return PressScale(
+      onTap: widget.onTapEntry,
+      borderRadius: radius,
+      semanticLabel:
+          'Feld ${widget.slotIndex + 1}, ${entry.points} Punkte öffnen',
+      semanticButton: true,
+      child: filledTile,
     );
   }
 }

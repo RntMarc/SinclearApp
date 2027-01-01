@@ -1,16 +1,25 @@
 import 'dart:typed_data';
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/di/app_scope.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_dialog.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_subpage_header.dart';
+import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
+import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
+import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
 import '../../moderation/models/moderation_models.dart';
 import '../../moderation/widgets/moderation_request_sheet.dart';
@@ -131,11 +140,16 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
         showDesignToast(
           context,
           'Gespeichert! +${res.points} Pkt (${res.colorMatchPercent}% ${targetColor.name})',
+          tone: DesignToastTone.success,
         );
         await _load();
       } catch (_) {
         if (mounted) {
-          showDesignToast(context, 'Foto konnte nicht hochgeladen werden.');
+          showDesignToast(
+            context,
+            'Foto konnte nicht hochgeladen werden.',
+            tone: DesignToastTone.danger,
+          );
         }
       } finally {
         if (mounted) setState(() => _busy = false);
@@ -147,37 +161,108 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
   Future<void> _openOwnEntryDialog(ColorHuntEntry entry) async {
     final round = _round;
     if (round == null) return;
+    final tokens = DesignTheme.of(context);
 
-    await showDialog<void>(
+    await showDesignDialog<void>(
       context: context,
-      builder: (dialogContext) => _OwnEntryDialog(
+      title: 'Feld #${entry.slotIndex + 1}',
+      content: _OwnEntryDialogContent(
         entry: entry,
-        roundEnded: round.isEnded,
         photosPurged: round.photosPurged,
-        onRetake: () {
-          Navigator.of(dialogContext).pop();
-          _captureSlot(entry.slotIndex);
-        },
-        onDelete: () async {
-          Navigator.of(dialogContext).pop();
-          setState(() => _busy = true);
-          try {
-            await AppScope.of(
-              context,
-            ).colorHunt.deleteSlotPhoto(round.id, entry.slotIndex);
-            if (!mounted) return;
-            showDesignToast(context, 'Feld gelöscht.');
-            await _load();
-          } catch (_) {
-            if (mounted) {
-              showDesignToast(context, 'Löschen fehlgeschlagen.');
-            }
-          } finally {
-            if (mounted) setState(() => _busy = false);
-          }
-        },
+      ),
+      actions: round.isEnded
+          ? <Widget>[
+              Expanded(
+                child: DesignButton(
+                  label: 'Schließen',
+                  onPressed: () =>
+                      Navigator.of(context, rootNavigator: true).pop(),
+                ),
+              ),
+            ]
+          : <Widget>[
+              Expanded(
+                child: DesignButton(
+                  label: 'Löschen',
+                  variant: DesignButtonVariant.outlined,
+                  onPressed: () async {
+                    Navigator.of(context, rootNavigator: true).pop();
+                    setState(() => _busy = true);
+                    try {
+                      await AppScope.of(
+                        context,
+                      ).colorHunt.deleteSlotPhoto(round.id, entry.slotIndex);
+                      if (!mounted) return;
+                      showDesignToast(context, 'Feld gelöscht.');
+                      await _load();
+                    } catch (_) {
+                      if (mounted) {
+                        showDesignToast(
+                          context,
+                          'Löschen fehlgeschlagen.',
+                          tone: DesignToastTone.danger,
+                        );
+                      }
+                    } finally {
+                      if (mounted) setState(() => _busy = false);
+                    }
+                  },
+                ),
+              ),
+              SizedBox(width: tokens.spaceSm),
+              Expanded(
+                child: DesignButton(
+                  label: 'Neu knipsen',
+                  icon: Icons.camera_alt_rounded,
+                  onPressed: () {
+                    Navigator.of(context, rootNavigator: true).pop();
+                    _captureSlot(entry.slotIndex);
+                  },
+                ),
+              ),
+            ],
+    );
+  }
+
+  Future<void> _openManageSheet(ColorHuntRound round) async {
+    final tokens = DesignTheme.of(context);
+    final action = await showDesignSheet<String>(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          DesignText(
+            'Runde verwalten',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          if (!round.isEnded) ...<Widget>[
+            DesignListTile(
+              leading: Icon(Icons.flag_circle_rounded, color: tokens.primary),
+              title: 'Runde jetzt beenden',
+              subtitle: 'Schaltet alle Boards und die Rangliste sofort frei.',
+              padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+              onTap: () => Navigator.of(context).pop('finish'),
+            ),
+            SizedBox(height: tokens.spaceMd),
+            const DesignDivider(),
+            SizedBox(height: tokens.spaceMd),
+          ],
+          DesignListTile(
+            leading: Icon(Icons.delete_outline_rounded, color: tokens.danger),
+            title: 'Runde löschen',
+            subtitle: 'Entfernt alle Fotos und Scores unwiderruflich.',
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+            onTap: () => Navigator.of(context).pop('delete'),
+          ),
+        ],
       ),
     );
+    if (!mounted) return;
+    if (action == 'finish') await _finishRound();
+    if (action == 'delete') await _deleteRound();
   }
 
   Future<void> _join() async {
@@ -188,9 +273,19 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
       ).colorHunt.joinRound(widget.roundId);
       if (!mounted) return;
       setState(() => _round = updated);
-      showDesignToast(context, 'Du bist der Runde beigetreten!');
+      showDesignToast(
+        context,
+        'Du bist der Runde beigetreten!',
+        tone: DesignToastTone.success,
+      );
     } catch (_) {
-      if (mounted) showDesignToast(context, 'Beitritt fehlgeschlagen.');
+      if (mounted) {
+        showDesignToast(
+          context,
+          'Beitritt fehlgeschlagen.',
+          tone: DesignToastTone.danger,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -202,9 +297,19 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
       await AppScope.of(context).colorHunt.declineRound(widget.roundId);
       if (!mounted) return;
       showDesignToast(context, 'Einladung abgelehnt.');
-      Navigator.of(context).maybePop();
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/arcade/color-hunt');
+      }
     } catch (_) {
-      if (mounted) showDesignToast(context, 'Aktion fehlgeschlagen.');
+      if (mounted) {
+        showDesignToast(
+          context,
+          'Aktion fehlgeschlagen.',
+          tone: DesignToastTone.danger,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -221,10 +326,15 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
       showDesignToast(
         context,
         'Neue Zielfarbe: ${updated.myColor?.name ?? ''}',
+        tone: DesignToastTone.success,
       );
     } catch (_) {
       if (mounted) {
-        showDesignToast(context, 'Farbe konnte nicht neu gewürfelt werden.');
+        showDesignToast(
+          context,
+          'Farbe konnte nicht neu gewürfelt werden.',
+          tone: DesignToastTone.danger,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -239,33 +349,32 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
       ).colorHunt.finishRound(widget.roundId);
       if (!mounted) return;
       setState(() => _round = updated);
-      showDesignToast(context, 'Runde beendet — alle Boards sind sichtbar!');
+      showDesignToast(
+        context,
+        'Runde beendet — alle Boards sind sichtbar!',
+        tone: DesignToastTone.success,
+      );
     } catch (_) {
-      if (mounted) showDesignToast(context, 'Beenden fehlgeschlagen.');
+      if (mounted) {
+        showDesignToast(
+          context,
+          'Beenden fehlgeschlagen.',
+          tone: DesignToastTone.danger,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _deleteRound() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showDesignDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Runde löschen?'),
-        content: const Text(
+      title: 'Runde löschen?',
+      message:
           'Alle Fotos und Scores dieser Runde werden unwiderruflich gelöscht.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Abbrechen'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Löschen'),
-          ),
-        ],
-      ),
+      cancelLabel: 'Abbrechen',
+      confirmLabel: 'Löschen',
     );
     if (confirmed != true || !mounted) return;
 
@@ -274,9 +383,19 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
       await AppScope.of(context).colorHunt.deleteRound(widget.roundId);
       if (!mounted) return;
       showDesignToast(context, 'Runde gelöscht.');
-      Navigator.of(context).maybePop(true);
+      if (context.canPop()) {
+        context.pop(true);
+      } else {
+        context.go('/arcade/color-hunt');
+      }
     } catch (_) {
-      if (mounted) showDesignToast(context, 'Löschen fehlgeschlagen.');
+      if (mounted) {
+        showDesignToast(
+          context,
+          'Löschen fehlgeschlagen.',
+          tone: DesignToastTone.danger,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -318,6 +437,13 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
     return 'Noch ${diff.inMinutes.clamp(1, 59)}m';
   }
 
+  bool _isRoundEnded(ColorHuntRound round) {
+    if (round.isEnded) return true;
+    final endsAt = round.endsAt;
+    return endsAt != null &&
+        endsAt.difference(DateTime.now().toUtc()).isNegative;
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
@@ -326,211 +452,256 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
     final canManage = round != null && round.creatorId == meId;
 
     return DesignSurface(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
+        children: <Widget>[
+          Column(
             children: <Widget>[
-              DesignText(
-                round?.title ?? 'Color Hunt',
-                style: DesignTextStyle.title,
-                color: tokens.textHigh,
-              ),
-              if (round != null)
-                DesignText(
-                  _formatRemaining(round),
-                  style: DesignTextStyle.label,
-                  color: round.isEnded ? tokens.textLow : Colors.green,
+              DesignSubpageHeader(
+                leading: DesignIconButton(
+                  icon: Icons.arrow_back_rounded,
+                  tooltip: 'Zurück',
+                  onPressed: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go('/arcade/color-hunt');
+                    }
+                  },
                 ),
+                title: round?.title ?? 'Color Hunt',
+                actions: <Widget>[
+                  if (round != null && round.isJoined && !round.photosPurged)
+                    DesignIconButton(
+                      icon: Icons.ios_share_rounded,
+                      tooltip: 'Board exportieren & teilen',
+                      onPressed: _openExport,
+                    ),
+                  if (canManage)
+                    DesignIconButton(
+                      icon: Icons.more_vert_rounded,
+                      tooltip: 'Runde verwalten',
+                      onPressed: () => _openManageSheet(round),
+                    ),
+                ],
+              ),
+              Expanded(
+                child: _loading
+                    ? const Center(child: DesignSpinner())
+                    : _error != null || round == null
+                    ? Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(tokens.spaceXl),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              DesignText(
+                                _error ?? 'Fehler',
+                                color: tokens.textLow,
+                                textAlign: TextAlign.center,
+                              ),
+                              SizedBox(height: tokens.spaceMd),
+                              DesignButton(
+                                label: 'Erneut laden',
+                                variant: DesignButtonVariant.outlined,
+                                onPressed: _load,
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : DesignRefreshIndicator(
+                        onRefresh: _load,
+                        child: ListView(
+                          padding: EdgeInsets.fromLTRB(
+                            tokens.spaceLg,
+                            tokens.spaceSm,
+                            tokens.spaceLg,
+                            tokens.spaceXl,
+                          ),
+                          children: <Widget>[
+                            if (round.isInvited) ...<Widget>[
+                              _buildInviteCard(round, tokens),
+                              SizedBox(height: tokens.spaceMd),
+                            ],
+                            if (!round.isJoined &&
+                                !round.isInvited &&
+                                !round.isEnded) ...<Widget>[
+                              _buildJoinOpenCard(round, tokens),
+                              SizedBox(height: tokens.spaceMd),
+                            ],
+                            if (round.isJoined && round.myColor != null)
+                              _buildTargetColorBanner(round, tokens)
+                            else
+                              _buildStatusRow(round, tokens),
+                            if (round.isEnded) ...<Widget>[
+                              SizedBox(height: tokens.spaceMd),
+                              _buildRetentionBanner(round, tokens),
+                            ],
+                            if (!round.isSolo) ...<Widget>[
+                              SizedBox(height: tokens.spaceLg),
+                              _buildSubTabs(round),
+                            ],
+                            SizedBox(height: tokens.spaceMd),
+                            if (_tabIndex == 0 && round.isJoined)
+                              _buildOwnBoard(round, tokens)
+                            else
+                              _buildLeaderboard(round, tokens),
+                            if (round.isJoined &&
+                                !round.photosPurged &&
+                                round.myFilledCount > 0) ...<Widget>[
+                              SizedBox(height: tokens.spaceXl),
+                              DesignButton(
+                                label: 'Board speichern & teilen',
+                                icon: Icons.share_rounded,
+                                fullWidth: true,
+                                onPressed: _openExport,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+              ),
             ],
           ),
-          actions: <Widget>[
-            if (round != null && round.isJoined && !round.photosPurged)
-              IconButton(
-                tooltip: 'Board exportieren & teilen',
-                icon: Icon(Icons.ios_share_rounded, color: tokens.textHigh),
-                onPressed: _openExport,
-              ),
-            if (canManage)
-              PopupMenuButton<String>(
-                onSelected: (value) {
-                  if (value == 'finish') _finishRound();
-                  if (value == 'delete') _deleteRound();
-                },
-                itemBuilder: (_) => <PopupMenuEntry<String>>[
-                  if (!round.isEnded)
-                    const PopupMenuItem<String>(
-                      value: 'finish',
-                      child: Text('Runde jetzt beenden'),
-                    ),
-                  const PopupMenuItem<String>(
-                    value: 'delete',
-                    child: Text('Runde löschen'),
-                  ),
-                ],
-              ),
-          ],
-        ),
-        body: _loading
-            ? const Center(child: DesignSpinner())
-            : _error != null || round == null
-            ? Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    DesignText(_error ?? 'Fehler', color: tokens.textLow),
-                    const SizedBox(height: 12),
-                    DesignButton(label: 'Erneut laden', onPressed: _load),
-                  ],
+          if (_busy)
+            Positioned.fill(
+              child: ColoredBox(
+                color: tokens.mediaScrim.withValues(alpha: 0.55),
+                child: Center(
+                  child: DesignSpinner(color: tokens.mediaForeground),
                 ),
-              )
-            : Stack(
-                children: <Widget>[
-                  DesignRefreshIndicator(
-                    onRefresh: _load,
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                      children: <Widget>[
-                        if (round.isInvited) _buildInviteCard(round, tokens),
-                        if (!round.isJoined &&
-                            !round.isInvited &&
-                            !round.isEnded)
-                          _buildJoinOpenCard(round, tokens),
-                        if (round.isJoined && round.myColor != null)
-                          _buildTargetColorBanner(round, tokens),
-                        if (round.isEnded) _buildRetentionBanner(round, tokens),
-                        const SizedBox(height: 12),
-                        if (!round.isSolo) _buildSubTabs(round, tokens),
-                        const SizedBox(height: 12),
-                        if (_tabIndex == 0 && round.isJoined)
-                          _buildOwnBoard(round)
-                        else
-                          _buildLeaderboard(round, tokens),
-                        if (round.isJoined &&
-                            !round.photosPurged &&
-                            round.myFilledCount > 0) ...<Widget>[
-                          const SizedBox(height: 20),
-                          DesignButton(
-                            label: 'Board speichern & teilen',
-                            icon: Icons.share_rounded,
-                            fullWidth: true,
-                            onPressed: _openExport,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (_busy)
-                    const Positioned.fill(
-                      child: ColoredBox(
-                        color: Color(0x55000000),
-                        child: Center(child: DesignSpinner()),
-                      ),
-                    ),
-                ],
               ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatusRow(ColorHuntRound round, DesignTokens tokens) {
+    final ended = _isRoundEnded(round);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: DesignBadge(
+        label: _formatRemaining(round),
+        color: ended ? tokens.surfaceVariant : tokens.success,
       ),
     );
   }
 
   Widget _buildInviteCard(ColorHuntRound round, DesignTokens tokens) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: DesignCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            DesignText(
-              'Einladung von ${round.creatorDisplayName}',
-              style: DesignTextStyle.subtitle,
-              color: tokens.textHigh,
-            ),
-            const SizedBox(height: 4),
-            DesignText(
-              '${round.gridSize}×${round.gridSize} Raster · ${round.colorMode == 'shared' ? 'Gemeinsame Farbe' : 'Individuelle Farben'}',
-              style: DesignTextStyle.label,
-              color: tokens.textLow,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: DesignButton(label: 'Beitreten', onPressed: _join),
-                ),
-                const SizedBox(width: 8),
-                DesignButton(
+    return DesignCard(
+      margin: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          DesignText(
+            'Einladung von ${round.creatorDisplayName}',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceXs),
+          DesignText(
+            '${round.gridSize}×${round.gridSize} Raster · ${round.colorMode == 'shared' ? 'Gemeinsame Farbe' : 'Individuelle Farben'}',
+            style: DesignTextStyle.label,
+            color: tokens.textLow,
+          ),
+          SizedBox(height: tokens.spaceMd),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: DesignButton(label: 'Beitreten', onPressed: _join),
+              ),
+              SizedBox(width: tokens.spaceSm),
+              Expanded(
+                child: DesignButton(
                   label: 'Ablehnen',
                   variant: DesignButtonVariant.outlined,
                   onPressed: _decline,
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildJoinOpenCard(ColorHuntRound round, DesignTokens tokens) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: DesignCard(
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: DesignText(
-                'Offene Community-Runde · ${round.joinedCount} Spieler aktiv',
-                color: tokens.textHigh,
-              ),
+    return DesignCard(
+      margin: EdgeInsets.zero,
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: DesignText(
+              'Offene Community-Runde · ${round.joinedCount} Spieler aktiv',
+              color: tokens.textHigh,
             ),
-            DesignButton(label: 'Mitspielen', onPressed: _join),
-          ],
-        ),
+          ),
+          SizedBox(width: tokens.spaceSm),
+          DesignButton(label: 'Mitspielen', onPressed: _join),
+        ],
       ),
     );
   }
 
   Widget _buildTargetColorBanner(ColorHuntRound round, DesignTokens tokens) {
     final color = round.myColor!;
+    final ended = _isRoundEnded(round);
     return DesignCard(
-      child: Row(
+      margin: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: color.color,
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                DesignText(
-                  'Deine Farbe: ${color.name}',
-                  style: DesignTextStyle.subtitle,
-                  color: tokens.textHigh,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: color.color,
+                  borderRadius: BorderRadius.circular(tokens.radiusSm),
+                  border: Border.all(
+                    color: tokens.border.withValues(alpha: 0.6),
+                  ),
                 ),
-                DesignText(
-                  '${round.myFilledCount}/${round.totalSlots} Felder · ${round.myPoints} Punkte',
-                  style: DesignTextStyle.label,
-                  color: tokens.textLow,
+              ),
+              SizedBox(width: tokens.spaceMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    DesignText(
+                      'Deine Farbe: ${color.name}',
+                      style: DesignTextStyle.subtitle,
+                      color: tokens.textHigh,
+                    ),
+                    SizedBox(height: tokens.spaceXs / 2),
+                    DesignText(
+                      '${round.myFilledCount}/${round.totalSlots} Felder · ${round.myPoints} Punkte',
+                      style: DesignTextStyle.label,
+                      color: tokens.textLow,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              SizedBox(width: tokens.spaceSm),
+              DesignBadge(
+                label: _formatRemaining(round),
+                color: ended ? tokens.surfaceVariant : tokens.success,
+              ),
+            ],
           ),
-          if (round.canRerollColor)
+          if (round.canRerollColor) ...<Widget>[
+            SizedBox(height: tokens.spaceMd),
             DesignButton(
               label: 'Neu würfeln',
               variant: DesignButtonVariant.outlined,
               icon: Icons.casino_rounded,
+              fullWidth: true,
               onPressed: _rerollColor,
             ),
+          ],
         ],
       ),
     );
@@ -540,20 +711,26 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
     final text = round.photosPurged
         ? 'Die Fotos dieser Runde wurden nach 60 Tagen gelöscht. Rangliste & Mini-Grids bleiben erhalten.'
         : _retentionCountdownText(round);
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.amber.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.amber.withValues(alpha: 0.35)),
-        ),
-        child: DesignText(
-          text,
-          style: DesignTextStyle.label,
-          color: tokens.textHigh,
-        ),
+    return Container(
+      padding: EdgeInsets.all(tokens.spaceMd),
+      decoration: BoxDecoration(
+        color: tokens.warning.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(tokens.radiusMd),
+        border: Border.all(color: tokens.warning.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(Icons.info_outline_rounded, size: 18, color: tokens.warning),
+          SizedBox(width: tokens.spaceSm),
+          Expanded(
+            child: DesignText(
+              text,
+              style: DesignTextStyle.label,
+              color: tokens.textHigh,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -567,38 +744,23 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
     return 'Fotos noch ca. $days Tage gespeichert — exportiere dein Board bei Bedarf vorher.';
   }
 
-  Widget _buildSubTabs(ColorHuntRound round, DesignTokens tokens) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: tokens.surfaceVariant,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: tokens.textLow.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        children: <Widget>[
-          if (round.isJoined)
-            Expanded(
-              child: _TabPill(
-                label: 'Mein Board',
-                selected: _tabIndex == 0,
-                onTap: () => setState(() => _tabIndex = 0),
-              ),
-            ),
-          Expanded(
-            child: _TabPill(
-              label: 'Rangliste (${round.leaderboard.length})',
-              selected: _tabIndex == 1 || !round.isJoined,
-              onTap: () => setState(() => _tabIndex = 1),
-            ),
-          ),
-        ],
-      ),
+  Widget _buildSubTabs(ColorHuntRound round) {
+    final items = <DesignTabBarItem>[
+      if (round.isJoined) const DesignTabBarItem(label: 'Mein Board'),
+      DesignTabBarItem(label: 'Rangliste (${round.leaderboard.length})'),
+    ];
+    final activeIndex = round.isJoined ? _tabIndex.clamp(0, 1) : 0;
+
+    return DesignTabBar(
+      items: items,
+      index: activeIndex,
+      padding: EdgeInsets.zero,
+      onChanged: (i) => setState(() => _tabIndex = round.isJoined ? i : 1),
     );
   }
 
-  Widget _buildOwnBoard(ColorHuntRound round) {
-    final accent = round.myColor?.color ?? Colors.blue;
+  Widget _buildOwnBoard(ColorHuntRound round, DesignTokens tokens) {
+    final accent = round.myColor?.color ?? tokens.primary;
     final bySlot = <int, ColorHuntEntry>{
       for (final e in round.myEntries) e.slotIndex: e,
     };
@@ -607,11 +769,12 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
+          clipBehavior: Clip.none,
           itemCount: round.totalSlots,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: round.gridSize,
-            crossAxisSpacing: 8,
-            mainAxisSpacing: 8,
+            crossAxisSpacing: tokens.spaceSm,
+            mainAxisSpacing: tokens.spaceSm,
           ),
           itemBuilder: (context, index) {
             final entry = bySlot[index];
@@ -629,11 +792,12 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
           },
         ),
         if (!round.isEnded) ...<Widget>[
-          const SizedBox(height: 10),
+          SizedBox(height: tokens.spaceMd),
           DesignText(
             'Tippe ein leeres Feld für die Live-Kamera · Tippe ein Foto zum Ersetzen.',
             style: DesignTextStyle.label,
-            color: DesignTheme.of(context).textLow,
+            color: tokens.textLow,
+            textAlign: TextAlign.center,
           ),
         ],
       ],
@@ -644,14 +808,13 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (!round.isEnded)
+        if (!round.isEnded) ...<Widget>[
           Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(10),
+            padding: EdgeInsets.all(tokens.spaceMd),
             decoration: BoxDecoration(
               color: tokens.surfaceVariant,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: tokens.textLow.withValues(alpha: 0.2)),
+              borderRadius: BorderRadius.circular(tokens.radiusMd),
+              border: Border.all(color: tokens.border.withValues(alpha: 0.6)),
             ),
             child: Row(
               children: <Widget>[
@@ -660,7 +823,7 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
                   size: 16,
                   color: tokens.textLow,
                 ),
-                const SizedBox(width: 8),
+                SizedBox(width: tokens.spaceSm),
                 Expanded(
                   child: DesignText(
                     'Anti-Spoiler aktiv: Fremde Fotos werden erst nach Rundenende freigeschaltet.',
@@ -671,151 +834,137 @@ class _ColorHuntRoundScreenState extends State<ColorHuntRoundScreen> {
               ],
             ),
           ),
-        for (final player in round.leaderboard)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: GestureDetector(
-              onTap: round.isEnded
-                  ? () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ColorHuntPlayerBoardScreen(
-                            roundId: round.id,
-                            roundTitle: round.title,
-                            userId: player.userId,
-                            playerName: player.displayName,
-                          ),
+          SizedBox(height: tokens.spaceMd),
+        ],
+        for (final (index, player) in round.leaderboard.indexed) ...<Widget>[
+          if (index > 0) SizedBox(height: tokens.spaceMd),
+          DesignCard(
+            margin: EdgeInsets.zero,
+            semanticLabel:
+                'Rang ${player.rank}, ${player.displayName}, ${player.totalPoints} Punkte',
+            onTap: round.isEnded
+                ? () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ColorHuntPlayerBoardScreen(
+                          roundId: round.id,
+                          roundTitle: round.title,
+                          userId: player.userId,
+                          playerName: player.displayName,
                         ),
-                      );
-                    }
-                  : null,
-              child: DesignCard(
-                child: Row(
-                  children: <Widget>[
-                    SizedBox(
-                      width: 24,
-                      child: DesignText(
-                        '#${player.rank}',
-                        style: DesignTextStyle.label,
-                        color: tokens.textLow,
                       ),
-                    ),
-                    DesignAvatar(
-                      name: player.displayName,
-                      imageUrl: player.avatar,
-                      userId: player.userId,
-                      size: 36,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    );
+                  }
+                : null,
+            child: Row(
+              children: <Widget>[
+                DesignText(
+                  '#${player.rank}',
+                  style: DesignTextStyle.label,
+                  color: tokens.textLow,
+                ),
+                SizedBox(width: tokens.spaceSm),
+                DesignAvatar(
+                  name: player.displayName,
+                  imageUrl: player.avatar,
+                  userId: player.userId,
+                  size: 36,
+                ),
+                SizedBox(width: tokens.spaceMd),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      DesignText(
+                        player.isMe
+                            ? '${player.displayName} (Du)'
+                            : player.displayName,
+                        style: DesignTextStyle.subtitle,
+                        color: tokens.textHigh,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Row(
                         children: <Widget>[
-                          DesignText(
-                            player.isMe
-                                ? '${player.displayName} (Du)'
-                                : player.displayName,
-                            style: DesignTextStyle.subtitle,
-                            color: tokens.textHigh,
-                          ),
-                          DesignText(
-                            round.isEnded
-                                ? 'Board ansehen →'
-                                : player.isMe
-                                ? 'Dein Board'
-                                : 'Fotos bis Ende verborgen',
-                            style: DesignTextStyle.label,
-                            color: round.isEnded
-                                ? tokens.accentA
-                                : tokens.textLow,
+                          if (player.color != null) ...<Widget>[
+                            Container(
+                              width: tokens.spaceSm,
+                              height: tokens.spaceSm,
+                              decoration: BoxDecoration(
+                                color: player.color!.color,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: tokens.border.withValues(alpha: 0.7),
+                                ),
+                              ),
+                            ),
+                            SizedBox(width: tokens.spaceXs),
+                          ],
+                          Expanded(
+                            child: DesignText(
+                              round.isEnded
+                                  ? 'Board ansehen →'
+                                  : player.isMe
+                                  ? 'Dein Board'
+                                  : 'Fotos bis Ende verborgen',
+                              style: DesignTextStyle.label,
+                              color: round.isEnded
+                                  ? tokens.primary
+                                  : tokens.textLow,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ],
                       ),
+                    ],
+                  ),
+                ),
+                SizedBox(width: tokens.spaceSm),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    DesignText(
+                      '${player.totalPoints} Pkt',
+                      style: DesignTextStyle.subtitle,
+                      color: tokens.textHigh,
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: <Widget>[
-                        DesignText(
-                          '${player.totalPoints} Pkt',
-                          style: DesignTextStyle.subtitle,
-                          color: player.color?.color ?? tokens.accentA,
-                        ),
-                        DesignText(
-                          '${player.filledCount}/${round.totalSlots}',
-                          style: DesignTextStyle.label,
-                          color: tokens.textLow,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(width: 10),
-                    ColorHuntMiniGrid(
-                      gridSize: round.gridSize,
-                      filledSlots: player.filledSlots,
-                      color: player.color?.color ?? tokens.accentA,
+                    DesignText(
+                      '${player.filledCount}/${round.totalSlots}',
+                      style: DesignTextStyle.label,
+                      color: tokens.textLow,
                     ),
                   ],
                 ),
-              ),
+                SizedBox(width: tokens.spaceMd),
+                ColorHuntMiniGrid(
+                  gridSize: round.gridSize,
+                  filledSlots: player.filledSlots,
+                  color: player.color?.color ?? tokens.accentA,
+                ),
+              ],
             ),
           ),
+        ],
       ],
     );
   }
 }
 
-class _TabPill extends StatelessWidget {
-  const _TabPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = DesignTheme.of(context);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? tokens.accentA : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
-        ),
-        alignment: Alignment.center,
-        child: DesignText(
-          label,
-          style: DesignTextStyle.label,
-          color: selected ? tokens.onPrimary : tokens.textLow,
-        ),
-      ),
-    );
-  }
-}
-
-class _OwnEntryDialog extends StatefulWidget {
-  const _OwnEntryDialog({
+class _OwnEntryDialogContent extends StatefulWidget {
+  const _OwnEntryDialogContent({
     required this.entry,
-    required this.roundEnded,
     required this.photosPurged,
-    required this.onRetake,
-    required this.onDelete,
   });
 
   final ColorHuntEntry entry;
-  final bool roundEnded;
   final bool photosPurged;
-  final VoidCallback onRetake;
-  final VoidCallback onDelete;
 
   @override
-  State<_OwnEntryDialog> createState() => _OwnEntryDialogState();
+  State<_OwnEntryDialogContent> createState() => _OwnEntryDialogContentState();
 }
 
-class _OwnEntryDialogState extends State<_OwnEntryDialog> {
+class _OwnEntryDialogContentState extends State<_OwnEntryDialogContent> {
   Uint8List? _bytes;
   bool _loading = true;
 
@@ -848,73 +997,51 @@ class _OwnEntryDialogState extends State<_OwnEntryDialog> {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
-    return AlertDialog(
-      backgroundColor: tokens.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Row(
-        children: <Widget>[
-          Expanded(
-            child: DesignText(
-              'Feld #${widget.entry.slotIndex + 1}',
-              style: DesignTextStyle.title,
-              color: tokens.textHigh,
-            ),
-          ),
-          IconButton(
-            tooltip: 'Melden',
-            icon: Icon(Icons.flag_rounded, size: 20, color: tokens.textLow),
-            onPressed: () {
-              showModerationRequestSheet(
-                context,
-                objectType: ModerationObjectType.colorHuntEntry,
-                objectId: widget.entry.id,
-                objectName: 'Color-Hunt-Foto #${widget.entry.slotIndex + 1}',
-                isOwn: true,
-              );
-            },
-          ),
-        ],
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          AspectRatio(
-            aspectRatio: 1,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: _loading
-                  ? const Center(child: DesignSpinner())
-                  : _bytes != null
-                  ? Image.memory(_bytes!, fit: BoxFit.cover)
-                  : Center(
-                      child: DesignText(
-                        'Foto nicht mehr verfügbar',
-                        color: tokens.textLow,
-                      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        AspectRatio(
+          aspectRatio: 1,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(tokens.radiusMd),
+            child: _loading
+                ? const Center(child: DesignSpinner())
+                : _bytes != null
+                ? Image.memory(_bytes!, fit: BoxFit.cover)
+                : Center(
+                    child: DesignText(
+                      'Foto nicht mehr verfügbar',
+                      color: tokens.textLow,
                     ),
+                  ),
+          ),
+        ),
+        SizedBox(height: tokens.spaceMd),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: DesignText(
+                '${widget.entry.colorMatchPercent}% Farbanteil · ${widget.entry.points}/10 Punkte',
+                style: DesignTextStyle.label,
+                color: tokens.textLow,
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          DesignText(
-            '${widget.entry.colorMatchPercent}% Farbanteil · ${widget.entry.points}/10 Punkte',
-            style: DesignTextStyle.label,
-            color: tokens.textLow,
-          ),
-        ],
-      ),
-      actions: <Widget>[
-        if (!widget.roundEnded) ...<Widget>[
-          TextButton(onPressed: widget.onDelete, child: const Text('Löschen')),
-          DesignButton(
-            label: 'Neu knipsen',
-            icon: Icons.camera_alt_rounded,
-            onPressed: widget.onRetake,
-          ),
-        ] else
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Schließen'),
-          ),
+            SizedBox(width: tokens.spaceSm),
+            DesignIconButton(
+              icon: Icons.flag_rounded,
+              tooltip: 'Melden',
+              onPressed: () {
+                showModerationRequestSheet(
+                  context,
+                  objectType: ModerationObjectType.colorHuntEntry,
+                  objectId: widget.entry.id,
+                  objectName: 'Color-Hunt-Foto #${widget.entry.slotIndex + 1}',
+                  isOwn: true,
+                );
+              },
+            ),
+          ],
+        ),
       ],
     );
   }
