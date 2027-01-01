@@ -238,8 +238,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     final next = !post.keepForever;
     setState(() => _post = post.copyWith(keepForever: next));
     try {
-      final updated = await AppScope.of(context).forum
-          .setPostKeepForever(widget.forumId, post.id, keepForever: next);
+      final updated = await AppScope.of(
+        context,
+      ).forum.setPostKeepForever(widget.forumId, post.id, keepForever: next);
       if (!mounted) return;
       setState(() => _post = updated);
       showDesignToast(

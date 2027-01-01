@@ -445,8 +445,9 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
           .toList();
     });
     try {
-      final updated = await AppScope.of(context).forum
-          .setPostKeepForever(widget.id, post.id, keepForever: next);
+      final updated = await AppScope.of(
+        context,
+      ).forum.setPostKeepForever(widget.id, post.id, keepForever: next);
       if (!mounted) return;
       setState(() {
         _posts = _posts.map((p) => p.id == post.id ? updated : p).toList();
@@ -678,8 +679,9 @@ class _ForumDetailScreenState extends State<ForumDetailScreen> {
                 currentUserId: auth.userId ?? '',
                 isAdmin: auth.isAdmin,
                 forumId: widget.id,
-                unreadPostIds: AppScope.of(context).notification
-                    .unreadPostIdsForForum(widget.id),
+                unreadPostIds: AppScope.of(
+                  context,
+                ).notification.unreadPostIdsForForum(widget.id),
                 onVote: _votePost,
                 onDelete: _deletePost,
                 onToggleKeepForever: auth.isAdmin ? _toggleKeepForever : null,

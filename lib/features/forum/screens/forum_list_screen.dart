@@ -141,10 +141,9 @@ class _ForumListScreenState extends State<ForumListScreen> {
                     ListenableBuilder(
                       listenable: AppScope.of(context).notification,
                       builder: (context, _) {
-                        final hasUnread = AppScope.of(context)
-                            .notification
-                            .unreadForumIds
-                            .isNotEmpty;
+                        final hasUnread = AppScope.of(
+                          context,
+                        ).notification.unreadForumIds.isNotEmpty;
                         return Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -447,8 +446,9 @@ class _ForumFeedTabState extends State<_ForumFeedTab>
           .toList();
     });
     try {
-      final updated = await AppScope.of(context).forum
-          .setPostKeepForever(post.forumId, post.id, keepForever: next);
+      final updated = await AppScope.of(
+        context,
+      ).forum.setPostKeepForever(post.forumId, post.id, keepForever: next);
       if (!mounted) return;
       setState(() {
         _posts = _posts.map((p) => p.id == post.id ? updated : p).toList();
