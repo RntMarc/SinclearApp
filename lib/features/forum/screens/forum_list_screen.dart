@@ -1,4 +1,5 @@
 import 'dart:developer' as developer;
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -140,9 +141,10 @@ class _ForumListScreenState extends State<ForumListScreen> {
                     ListenableBuilder(
                       listenable: AppScope.of(context).notification,
                       builder: (context, _) {
-                        final hasUnread = AppScope.of(
-                          context,
-                        ).notification.unreadForumIds.isNotEmpty;
+                        final hasUnread = AppScope.of(context)
+                            .notification
+                            .unreadForumIds
+                            .isNotEmpty;
                         return Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -437,6 +439,42 @@ class _ForumFeedTabState extends State<_ForumFeedTab>
     }
   }
 
+  Future<void> _toggleKeepForever(FeedPost post) async {
+    final next = !post.keepForever;
+    setState(() {
+      _posts = _posts
+          .map((p) => p.id == post.id ? p.copyWith(keepForever: next) : p)
+          .toList();
+    });
+    try {
+      final updated = await AppScope.of(context).forum
+          .setPostKeepForever(post.forumId, post.id, keepForever: next);
+      if (!mounted) return;
+      setState(() {
+        _posts = _posts.map((p) => p.id == post.id ? updated : p).toList();
+      });
+      showDesignToast(
+        context,
+        updated.keepForever
+            ? 'Beitrag wird dauerhaft behalten.'
+            : 'Löschschutz aufgehoben.',
+      );
+    } catch (e) {
+      developer.log('Toggle keepForever failed', error: e);
+      if (!mounted) return;
+      setState(() {
+        _posts = _posts
+            .map(
+              (p) => p.id == post.id
+                  ? p.copyWith(keepForever: post.keepForever)
+                  : p,
+            )
+            .toList();
+      });
+      showDesignToast(context, 'Aufbewahrung konnte nicht geändert werden.');
+    }
+  }
+
   void _reportPost(FeedPost post) {
     showModerationRequestSheet(
       context,
@@ -567,6 +605,9 @@ class _ForumFeedTabState extends State<_ForumFeedTab>
                         onVote: () => _votePost(post),
                         onDelete: (post.userId == currentUserId || auth.isAdmin)
                             ? () => _deletePost(post)
+                            : null,
+                        onToggleKeepForever: auth.isAdmin
+                            ? () => _toggleKeepForever(post)
                             : null,
                         onReport: () => _reportPost(post),
                       ),

@@ -200,6 +200,21 @@ class ForumService {
     return FeedPost.fromJson(data['data'] as Map<String, dynamic>);
   }
 
+  /// Setzt oder hebt den automatischen Löschschutz (3-Jahres-Frist) auf.
+  /// Nur für Administratoren erlaubt.
+  Future<FeedPost> setPostKeepForever(
+    String forumId,
+    String postId, {
+    required bool keepForever,
+  }) async {
+    final data = await _api.put(
+      '/forums/$forumId/posts/$postId/retention',
+      body: {'keepForever': keepForever},
+      token: await _token(),
+    );
+    return FeedPost.fromJson(data['data'] as Map<String, dynamic>);
+  }
+
   Future<void> votePost(String forumId, String postId) async {
     await _api.post(
       '/forums/$forumId/posts/$postId/vote',

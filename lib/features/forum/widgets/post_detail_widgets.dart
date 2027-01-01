@@ -1,11 +1,15 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../design/widgets/primitives/design_spinner.dart';
+
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../../core/utils/date_utils.dart' as app_date;
 import '../../../core/utils/spotify_helper.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
+import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
@@ -89,6 +93,7 @@ class PostDetailCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
+    final hasForumBadge = post.forumName != null && post.forumName!.isNotEmpty;
     return DesignCard(
       margin: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
       padding: EdgeInsets.all(tokens.spaceLg),
@@ -96,39 +101,53 @@ class PostDetailCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildHeader(tokens),
-          if (post.forumName != null && post.forumName!.isNotEmpty) ...[
+          if (hasForumBadge || post.keepForever) ...[
             SizedBox(height: tokens.spaceSm),
-            PressScale(
-              onTap: onForumTap,
-              borderRadius: BorderRadius.circular(tokens.radiusPill),
-              semanticButton: onForumTap != null,
-              semanticLabel: 'Forum ${post.forumName}',
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.spaceSm,
-                  vertical: tokens.spaceXs / 2 + 2,
-                ),
-                decoration: BoxDecoration(
-                  color: tokens.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(tokens.radiusPill),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.forum_rounded, size: 13, color: tokens.primary),
-                    SizedBox(width: tokens.spaceXs),
-                    Flexible(
-                      child: DesignText(
-                        post.forumName!,
-                        style: DesignTextStyle.label,
-                        color: tokens.primary,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+            Wrap(
+              spacing: tokens.spaceXs,
+              runSpacing: tokens.spaceXs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (hasForumBadge)
+                  PressScale(
+                    onTap: onForumTap,
+                    borderRadius: BorderRadius.circular(tokens.radiusPill),
+                    semanticButton: onForumTap != null,
+                    semanticLabel: 'Forum ${post.forumName}',
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: tokens.spaceSm,
+                        vertical: tokens.spaceXs / 2 + 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(tokens.radiusPill),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.forum_rounded,
+                            size: 13,
+                            color: tokens.primary,
+                          ),
+                          SizedBox(width: tokens.spaceXs),
+                          Flexible(
+                            child: DesignText(
+                              post.forumName!,
+                              style: DesignTextStyle.label,
+                              color: tokens.primary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                if (post.keepForever)
+                  DesignBadge(label: 'Dauerhaft', color: tokens.primary),
+              ],
             ),
           ],
           if (post.text != null && post.text!.isNotEmpty) ...[

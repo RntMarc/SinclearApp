@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/utils/date_utils.dart' as app_date;
 import '../../../core/utils/spotify_helper.dart';
 import '../../../design/theme/design_theme.dart';
 import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
+import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
@@ -21,6 +24,7 @@ class PostCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onVote;
   final VoidCallback? onDelete;
+  final VoidCallback? onToggleKeepForever;
   final VoidCallback? onReport;
 
   /// Admins dürfen fremde Beiträge löschen; die Aktion wird dann mit 👑
@@ -45,6 +49,7 @@ class PostCard extends StatelessWidget {
     required this.onTap,
     required this.onVote,
     this.onDelete,
+    this.onToggleKeepForever,
     this.onReport,
     this.isAdmin = false,
     this.hasUnread = false,
@@ -59,6 +64,10 @@ class PostCard extends StatelessWidget {
     final typeLabel = postTypeLabel(post.type);
     final isOwn = post.userId == currentUserId;
     final adminDelete = isAdmin && !isOwn;
+    final canToggleRetention = isAdmin && onToggleKeepForever != null;
+    final canDelete = (isOwn || isAdmin) && onDelete != null;
+    final hasForumBadge =
+        showForumBadge && post.forumName != null && post.forumName!.isNotEmpty;
 
     return DesignCard(
       onTap: onTap,
@@ -103,97 +112,74 @@ class PostCard extends StatelessWidget {
               ),
               if (onReport != null)
                 DesignIconButton(icon: Icons.flag_rounded, onPressed: onReport),
-              if ((isOwn || isAdmin) && onDelete != null)
+              if (canDelete || canToggleRetention)
                 DesignIconButton(
                   icon: Icons.more_vert_rounded,
                   onPressed: () {
-                    showDesignSheet(
-                      context: context,
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          bottom: MediaQuery.of(context).viewInsets.bottom,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            DesignText(
-                              adminDelete ? '👑 Post löschen' : 'Post löschen',
-                              style: DesignTextStyle.subtitle,
-                              color: tokens.textHigh,
-                            ),
-                            SizedBox(height: tokens.spaceLg),
-                            DesignText(
-                              'Möchtest du diesen Post wirklich löschen?',
-                              style: DesignTextStyle.body,
-                              color: tokens.textHigh,
-                            ),
-                            SizedBox(height: tokens.spaceLg),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: DesignButton(
-                                    variant: DesignButtonVariant.outlined,
-                                    label: 'Abbrechen',
-                                    onPressed: () => Navigator.pop(context),
-                                  ),
-                                ),
-                                SizedBox(width: tokens.spaceSm),
-                                Expanded(
-                                  child: DesignButton(
-                                    variant: DesignButtonVariant.filled,
-                                    label: 'Löschen',
-                                    onPressed: () {
-                                      Navigator.pop(context);
-                                      onDelete!();
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
+                    if (canToggleRetention) {
+                      _showAdminActionsSheet(
+                        context,
+                        tokens,
+                        adminDelete: adminDelete,
+                      );
+                    } else {
+                      _showDeleteConfirmSheet(
+                        context,
+                        tokens,
+                        adminDelete: adminDelete,
+                      );
+                    }
                   },
                 ),
             ],
           ),
-          if (showForumBadge &&
-              post.forumName != null &&
-              post.forumName!.isNotEmpty) ...[
+          if (hasForumBadge || post.keepForever) ...[
             SizedBox(height: tokens.spaceSm),
-            PressScale(
-              onTap: onForumTap,
-              borderRadius: BorderRadius.circular(tokens.radiusPill),
-              semanticButton: onForumTap != null,
-              semanticLabel: 'Forum ${post.forumName}',
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.spaceSm,
-                  vertical: tokens.spaceXs / 2 + 2,
-                ),
-                decoration: BoxDecoration(
-                  color: tokens.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(tokens.radiusPill),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.forum_rounded, size: 13, color: tokens.primary),
-                    SizedBox(width: tokens.spaceXs),
-                    Flexible(
-                      child: DesignText(
-                        post.forumName!,
-                        style: DesignTextStyle.label,
-                        color: tokens.primary,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+            Wrap(
+              spacing: tokens.spaceXs,
+              runSpacing: tokens.spaceXs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (hasForumBadge)
+                  PressScale(
+                    onTap: onForumTap,
+                    borderRadius: BorderRadius.circular(tokens.radiusPill),
+                    semanticButton: onForumTap != null,
+                    semanticLabel: 'Forum ${post.forumName}',
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: tokens.spaceSm,
+                        vertical: tokens.spaceXs / 2 + 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(tokens.radiusPill),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.forum_rounded,
+                            size: 13,
+                            color: tokens.primary,
+                          ),
+                          SizedBox(width: tokens.spaceXs),
+                          Flexible(
+                            child: DesignText(
+                              post.forumName!,
+                              style: DesignTextStyle.label,
+                              color: tokens.primary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                if (post.keepForever)
+                  DesignBadge(label: 'Dauerhaft', color: tokens.primary),
+              ],
             ),
           ],
           if (post.title != null && post.title!.isNotEmpty) ...[
@@ -305,6 +291,115 @@ class PostCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  void _showAdminActionsSheet(
+    BuildContext context,
+    DesignTokens tokens, {
+    required bool adminDelete,
+  }) {
+    final keepForever = post.keepForever;
+    showDesignSheet(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            'Beitrag-Aktionen',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          DesignListTile(
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+            leading: Icon(
+              keepForever
+                  ? Icons.bookmark_remove_rounded
+                  : Icons.bookmark_add_rounded,
+              color: tokens.primary,
+            ),
+            title: keepForever
+                ? '👑 Löschschutz aufheben'
+                : '👑 Dauerhaft behalten',
+            subtitle: keepForever
+                ? 'Wird wieder nach 3 Jahren automatisch gelöscht.'
+                : 'Von der automatischen Löschung nach 3 Jahren ausnehmen.',
+            onTap: () {
+              Navigator.pop(context);
+              onToggleKeepForever!();
+            },
+          ),
+          if (onDelete != null) ...[
+            SizedBox(height: tokens.spaceXs),
+            DesignListTile(
+              padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+              leading: Icon(Icons.delete_outline_rounded, color: tokens.danger),
+              title: adminDelete ? '👑 Post löschen' : 'Post löschen',
+              onTap: () {
+                Navigator.pop(context);
+                onDelete!();
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _showDeleteConfirmSheet(
+    BuildContext context,
+    DesignTokens tokens, {
+    required bool adminDelete,
+  }) {
+    showDesignSheet(
+      context: context,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DesignText(
+              adminDelete ? '👑 Post löschen' : 'Post löschen',
+              style: DesignTextStyle.subtitle,
+              color: tokens.textHigh,
+            ),
+            SizedBox(height: tokens.spaceLg),
+            DesignText(
+              'Möchtest du diesen Post wirklich löschen?',
+              style: DesignTextStyle.body,
+              color: tokens.textHigh,
+            ),
+            SizedBox(height: tokens.spaceLg),
+            Row(
+              children: [
+                Expanded(
+                  child: DesignButton(
+                    variant: DesignButtonVariant.outlined,
+                    label: 'Abbrechen',
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
+                SizedBox(width: tokens.spaceSm),
+                Expanded(
+                  child: DesignButton(
+                    variant: DesignButtonVariant.filled,
+                    label: 'Löschen',
+                    onPressed: () {
+                      Navigator.pop(context);
+                      onDelete!();
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
