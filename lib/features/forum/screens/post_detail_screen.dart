@@ -1,6 +1,10 @@
 import 'dart:developer' as developer;
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../design/widgets/composite/design_bottom_sheet.dart';
+import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_refresh_indicator.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
@@ -229,6 +233,67 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     );
   }
 
+  Future<void> _toggleKeepForever(FeedPost post) async {
+    final prev = post;
+    final next = !post.keepForever;
+    setState(() => _post = post.copyWith(keepForever: next));
+    try {
+      final updated = await AppScope.of(context).forum
+          .setPostKeepForever(widget.forumId, post.id, keepForever: next);
+      if (!mounted) return;
+      setState(() => _post = updated);
+      showDesignToast(
+        context,
+        updated.keepForever
+            ? 'Beitrag wird dauerhaft behalten.'
+            : 'Löschschutz aufgehoben.',
+      );
+    } catch (e) {
+      developer.log('Toggle keepForever failed', error: e);
+      if (!mounted) return;
+      setState(() => _post = prev);
+      showDesignToast(context, 'Aufbewahrung konnte nicht geändert werden.');
+    }
+  }
+
+  void _showAdminActionsSheet(DesignTokens tokens, FeedPost post) {
+    final keepForever = post.keepForever;
+    showDesignSheet(
+      context: context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DesignText(
+            'Beitrag-Aktionen',
+            style: DesignTextStyle.subtitle,
+            color: tokens.textHigh,
+          ),
+          SizedBox(height: tokens.spaceLg),
+          DesignListTile(
+            padding: EdgeInsets.symmetric(vertical: tokens.spaceSm),
+            leading: Icon(
+              keepForever
+                  ? Icons.bookmark_remove_rounded
+                  : Icons.bookmark_add_rounded,
+              color: tokens.primary,
+            ),
+            title: keepForever
+                ? '👑 Löschschutz aufheben'
+                : '👑 Dauerhaft behalten',
+            subtitle: keepForever
+                ? 'Wird wieder nach 3 Jahren automatisch gelöscht.'
+                : 'Von der automatischen Löschung nach 3 Jahren ausnehmen.',
+            onTap: () {
+              Navigator.pop(context);
+              _toggleKeepForever(post);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _handleVote(FeedPost post) async {
     final prev = post;
     setState(() {
@@ -273,6 +338,11 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             actions: [
               if (_post != null)
                 DesignIconButton(icon: Icons.flag_rounded, onPressed: _report),
+              if (isAdmin && _post != null)
+                DesignIconButton(
+                  icon: Icons.more_vert_rounded,
+                  onPressed: () => _showAdminActionsSheet(tokens, _post!),
+                ),
             ],
           ),
           Expanded(child: _buildBody(context, tokens, currentUserId, isAdmin)),
