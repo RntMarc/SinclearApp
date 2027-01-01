@@ -52,6 +52,22 @@ const CONTENT_BY_TYPE = {
     title: 'Color Hunt beendet',
     body: 'Eine Color-Hunt-Runde ist beendet — alle Boards sind freigeschaltet.',
   },
+  doomlings_invite: {
+    title: 'Einladung zu Doomlings',
+    body: 'Du wurdest zu einer Doomlings-Partie eingeladen.',
+  },
+  doomlings_your_turn: {
+    title: 'Du bist dran in Doomlings!',
+    body: 'Deine Mitspieler warten auf deinen nächsten Zug.',
+  },
+  doomlings_match_ended: {
+    title: 'Doomlings-Partie beendet',
+    body: 'Die Welt ist untergegangen – schau dir den Endstand an.',
+  },
+  doomlings_tabletop_added: {
+    title: 'Neue Doomlings-Tischrunde',
+    body: 'Du wurdest in einer Doomlings-Tischrunde eingetragen.',
+  },
   direct_message: {
     title: 'Neue Nachricht',
     body: 'Du hast eine neue Nachricht.',
@@ -286,6 +302,18 @@ function resolveRoute(type, data) {
     const roundId = relationId(data, 'color_hunt_round');
     if (roundId) return `/arcade/color-hunt/${roundId}`;
     return '/arcade/color-hunt';
+  }
+  if (
+    type === 'doomlings_invite' ||
+    type === 'doomlings_your_turn' ||
+    type === 'doomlings_match_ended'
+  ) {
+    const matchId = relationId(data, 'doomlings_match');
+    if (matchId) return `/arcade/doomlings/matches/${matchId}`;
+    return '/arcade/doomlings';
+  }
+  if (type === 'doomlings_tabletop_added') {
+    return '/karriere/doomlings';
   }
   if (type === 'direct_message') {
     const conversationId = relationId(data, 'conversation');

@@ -30,6 +30,8 @@ import 'package:sinclear_beyond/features/games/services/games_service.dart';
 import 'package:sinclear_beyond/features/arcade/services/arcade_service.dart';
 import 'package:sinclear_beyond/features/license_plates/services/license_plate_service.dart';
 import 'package:sinclear_beyond/features/color_hunt/services/color_hunt_service.dart';
+import 'package:sinclear_beyond/features/doomlings/services/doomlings_card_cache_service.dart';
+import 'package:sinclear_beyond/features/doomlings/services/doomlings_service.dart';
 import 'package:sinclear_beyond/features/home/dashboard_cache.dart';
 import 'package:sinclear_beyond/features/home/dashboard_controller.dart';
 import 'package:sinclear_beyond/features/home/dashboard_layout_store.dart';
@@ -818,6 +820,11 @@ AppScope _buildScope({
     arcade: arcade,
     licensePlates: LicensePlateService(api: api, auth: auth),
     colorHunt: ColorHuntService(api: api, auth: auth),
+    doomlings: DoomlingsService(
+      api: api,
+      auth: auth,
+      cardCache: DoomlingsCardCacheService(apiBaseUrl: api.baseUrl, auth: auth),
+    ),
     chat: chat,
     locationSharing: locationSharing,
     recipes: recipes,

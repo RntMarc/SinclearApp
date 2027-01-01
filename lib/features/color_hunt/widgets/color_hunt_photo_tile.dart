@@ -98,11 +98,7 @@ class _ColorHuntPhotoTileState extends State<ColorHuntPhotoTile> {
         ),
         child: Center(
           child: widget.interactive
-              ? Icon(
-                  Icons.camera_alt_rounded,
-                  size: 22,
-                  color: tokens.textHigh,
-                )
+              ? Icon(Icons.camera_alt_rounded, size: 22, color: tokens.textHigh)
               : const SizedBox.shrink(),
         ),
       );

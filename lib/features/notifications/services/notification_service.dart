@@ -374,6 +374,33 @@ class NotificationService extends ChangeNotifier {
     return ids;
   }
 
+  /// Gibt es ungelesene Doomlings-Benachrichtigungen?
+  bool get hasUnreadDoomlings {
+    for (final item in _unreadById.values) {
+      if (item.type == 'doomlings_invite' ||
+          item.type == 'doomlings_your_turn' ||
+          item.type == 'doomlings_match_ended' ||
+          item.type == 'doomlings_tabletop_added') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Notification-IDs, die eine bestimmte Doomlings-Partie betreffen.
+  List<String> unreadIdsForDoomlingsMatch(String matchId) {
+    final ids = <String>[];
+    for (final item in _unreadById.values) {
+      if ((item.type == 'doomlings_invite' ||
+              item.type == 'doomlings_your_turn' ||
+              item.type == 'doomlings_match_ended') &&
+          item.identifierFor('doomlings_match') == matchId) {
+        ids.add(item.id);
+      }
+    }
+    return ids;
+  }
+
   /// Gibt es eine ungelesene `@Mention` in einer Story (`story_mention`)?
   bool get hasUnreadStoryMention => unreadMentionStoryIds.isNotEmpty;
 

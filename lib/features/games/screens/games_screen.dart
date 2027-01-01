@@ -13,6 +13,7 @@ import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../models/bowling_models.dart';
+import '../../doomlings/models/doomlings_models.dart';
 import '../models/game_catalog.dart';
 import '../models/game_models.dart';
 import '../utils/game_error_messages.dart';
@@ -32,6 +33,7 @@ class _GamesScreenState extends State<GamesScreen> {
   List<GameAccount> _accounts = const <GameAccount>[];
   final Map<String, GameStatsResponse> _stats = <String, GameStatsResponse>{};
   BowlingUserSummary? _bowlingSummary;
+  DoomlingsUserStats? _doomlingsStats;
   bool _loading = true;
   String? _error;
   bool _hasLoaded = false;
@@ -56,6 +58,7 @@ class _GamesScreenState extends State<GamesScreen> {
       final accounts = await scope.games.listMine();
       final stats = <String, GameStatsResponse>{};
       BowlingUserSummary? bowlingSummary;
+      DoomlingsUserStats? doomlingsStats;
       if (userId != null) {
         for (final account in accounts) {
           try {
@@ -81,6 +84,16 @@ class _GamesScreenState extends State<GamesScreen> {
             name: 'games',
           );
         }
+        try {
+          doomlingsStats = await scope.doomlings.userStats(userId);
+        } catch (e, st) {
+          developer.log(
+            'Failed to load own doomlings stats',
+            error: e,
+            stackTrace: st,
+            name: 'games',
+          );
+        }
       }
       if (!mounted) return;
       setState(() {
@@ -89,6 +102,7 @@ class _GamesScreenState extends State<GamesScreen> {
           ..clear()
           ..addAll(stats);
         _bowlingSummary = bowlingSummary;
+        _doomlingsStats = doomlingsStats;
         _loading = false;
       });
     } catch (e, st) {
@@ -166,9 +180,16 @@ class _GamesScreenState extends State<GamesScreen> {
                   bowlingSummary: game.slug == 'bowling'
                       ? _bowlingSummary
                       : null,
+                  doomlingsStats: game.slug == 'doomlings'
+                      ? _doomlingsStats
+                      : null,
                   hasUnreadBowling:
-                      game.slug == 'bowling' &&
-                      AppScope.of(context).notification.hasUnreadBowlingMatches,
+                      (game.slug == 'bowling' &&
+                          AppScope.of(
+                            context,
+                          ).notification.hasUnreadBowlingMatches) ||
+                      (game.slug == 'doomlings' &&
+                          AppScope.of(context).notification.hasUnreadDoomlings),
                   onOpen: () => context.push('/karriere/${game.slug}'),
                   onManage: () => context.push('/einstellungen/spiele'),
                   margin: wide ? EdgeInsets.zero : null,
@@ -320,6 +341,7 @@ class _GameOverviewCard extends StatelessWidget {
     required this.account,
     required this.stats,
     this.bowlingSummary,
+    this.doomlingsStats,
     this.hasUnreadBowling = false,
     required this.onOpen,
     required this.onManage,
@@ -330,6 +352,7 @@ class _GameOverviewCard extends StatelessWidget {
   final GameAccount? account;
   final GameStatsResponse? stats;
   final BowlingUserSummary? bowlingSummary;
+  final DoomlingsUserStats? doomlingsStats;
   final bool hasUnreadBowling;
   final VoidCallback onOpen;
   final VoidCallback onManage;
@@ -339,7 +362,8 @@ class _GameOverviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final isBowling = game.slug == 'bowling';
-    final linked = isBowling || account != null;
+    final isDoomlings = game.slug == 'doomlings';
+    final linked = isBowling || isDoomlings || account != null;
     final isMinecraft = game.slug == 'minecraft';
     final isSiege = game.slug == 'siege';
     final minecraft = stats?.minecraft;
@@ -354,6 +378,10 @@ class _GameOverviewCard extends StatelessWidget {
                     ? 'Lieblingsbahn: ${bowlingSummary!.favoritePlace}'
                     : '${bowlingSummary!.matches} Abende erfasst')
               : 'Manuelle Scoreboards & Statistik')
+        : isDoomlings
+        ? (doomlingsStats != null && doomlingsStats!.matchesPlayed > 0
+              ? '${doomlingsStats!.onlineMatches} Online · ${doomlingsStats!.tabletopMatches} Tischrunden'
+              : 'Online-Partien, Compendium & Score-Rechner')
         : linked
         ? (isMinecraft
               ? (minecraft?.playerName ??
@@ -378,9 +406,19 @@ class _GameOverviewCard extends StatelessWidget {
                   (label: 'Bestwert', value: '${bowlingSummary!.bestScore}'),
                 ]
               : const <({String label, String value})>[])
+        : isDoomlings
+        ? (doomlingsStats != null && doomlingsStats!.matchesPlayed > 0
+              ? <({String label, String value})>[
+                  (label: 'Partien', value: '${doomlingsStats!.matchesPlayed}'),
+                  (label: 'Siege', value: '${doomlingsStats!.wins}'),
+                  (label: 'Rekord', value: '${doomlingsStats!.bestScore}'),
+                ]
+              : const <({String label, String value})>[])
         : _metrics(summary, minecraft, siege, isMinecraft, isSiege);
     final hasMetrics = linked && metrics.isNotEmpty;
-    final freshness = hasMetrics && !isBowling ? _freshnessLine() : null;
+    final freshness = hasMetrics && !isBowling && !isDoomlings
+        ? _freshnessLine()
+        : null;
 
     return DesignCard(
       margin: margin ?? EdgeInsets.symmetric(horizontal: tokens.spaceLg),
@@ -409,7 +447,7 @@ class _GameOverviewCard extends StatelessWidget {
                           ),
                         ),
                         SizedBox(width: tokens.spaceSm),
-                        isBowling
+                        (isBowling || isDoomlings)
                             ? Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: <Widget>[

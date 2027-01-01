@@ -200,6 +200,13 @@ class _AdminHubScreenState extends State<AdminHubScreen> {
                   subtitle: 'Regeln, Punkte und Stufen (1–10) konfigurieren',
                   onTap: () => context.push('/admin/on-fire'),
                 ),
+                _AdminModuleCard(
+                  icon: Icons.style_rounded,
+                  title: 'Doomlings-Karten',
+                  subtitle:
+                      'Kartenpaket (ZIP) exportieren & Client-Caches leeren',
+                  onTap: () => context.push('/admin/doomlings'),
+                ),
               ],
             );
           },

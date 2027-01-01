@@ -99,6 +99,10 @@ class NotificationTypeLabel {
       'license_plate_daily_digest' => '/arcade/kennzeichensammler',
       'bowling_match_added' => _bowlingMatchRoute(data),
       'color_hunt_invite' || 'color_hunt_ended' => _colorHuntRoute(data),
+      'doomlings_invite' ||
+      'doomlings_your_turn' ||
+      'doomlings_match_ended' => _doomlingsMatchRoute(data),
+      'doomlings_tabletop_added' => '/karriere/doomlings',
       _ when _tripTypes.contains(type) => _tripRoute(data),
       _ when _standaloneEventTypes.contains(type) => _standaloneEventRoute(
         data,
@@ -126,6 +130,10 @@ class NotificationTypeLabel {
       'bowling_match_added' => 'Neues Bowling-Match',
       'color_hunt_invite' => 'Einladung zu Color Hunt',
       'color_hunt_ended' => 'Color Hunt beendet',
+      'doomlings_invite' => 'Einladung zu Doomlings',
+      'doomlings_your_turn' => 'Du bist dran in Doomlings!',
+      'doomlings_match_ended' => 'Doomlings-Partie beendet',
+      'doomlings_tabletop_added' => 'Neue Doomlings-Tischrunde',
       'trip_user_added' => 'Du wurdest zu einer Reise hinzugefügt',
       'trip_user_added_others' => 'Neuer Teilnehmer auf der Reise',
       'trip_event_added' => 'Neues Event auf der Reise',
@@ -197,6 +205,13 @@ class NotificationTypeLabel {
       'color_hunt_invite' => 'Du wurdest zu einer Color-Hunt-Runde eingeladen.',
       'color_hunt_ended' =>
         'Eine Color-Hunt-Runde ist beendet — alle Boards sind freigeschaltet.',
+      'doomlings_invite' => 'Du wurdest zu einer Doomlings-Partie eingeladen.',
+      'doomlings_your_turn' =>
+        'Deine Mitspieler warten auf deinen nächsten Zug.',
+      'doomlings_match_ended' =>
+        'Die Welt ist untergegangen – schau dir den Endstand an.',
+      'doomlings_tabletop_added' =>
+        'Du wurdest in einer Doomlings-Tischrunde eingetragen.',
       'trip_user_added' => 'Du wurdest zu einer Reise hinzugefügt.',
       'trip_user_added_others' =>
         'Ein neuer Teilnehmer wurde zur Reise hinzugefügt.',
@@ -299,6 +314,10 @@ class NotificationTypeLabel {
       'poll_deadline_reminder' => Icons.alarm_rounded,
       'bowling_match_added' => Icons.sports_rounded,
       'color_hunt_invite' || 'color_hunt_ended' => Icons.palette_rounded,
+      'doomlings_invite' ||
+      'doomlings_your_turn' ||
+      'doomlings_match_ended' ||
+      'doomlings_tabletop_added' => Icons.style_rounded,
       'trip_planning_invite' ||
       'trip_planning_response' ||
       'trip_planning_finalized' ||
@@ -354,6 +373,13 @@ class NotificationTypeLabel {
     final roundId = _identifierFor(data, 'color_hunt_round');
     if (roundId == null) return '/arcade/color-hunt';
     return '/arcade/color-hunt/$roundId';
+  }
+
+  /// `/arcade/doomlings/matches/{matchId}` — ohne Match-ID Fallback auf Hub.
+  static String _doomlingsMatchRoute(List<NotificationRelation> data) {
+    final matchId = _identifierFor(data, 'doomlings_match');
+    if (matchId == null) return '/arcade/doomlings';
+    return '/arcade/doomlings/matches/$matchId';
   }
 
   /// `/reisen/{trip}` — die Trip-ID ist bei allen `trip_*`-Typen Pflicht.

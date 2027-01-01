@@ -18,6 +18,7 @@ import '../features/admin/screens/admin_submission_detail_screen.dart';
 import '../features/admin/screens/admin_submissions_screen.dart';
 import '../features/admin/screens/admin_user_detail_screen.dart';
 import '../features/admin/screens/admin_users_screen.dart';
+import '../features/admin/screens/admin_doomlings_screen.dart';
 import '../features/welcome/welcome_screen.dart';
 import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/verify_screen.dart';
@@ -113,6 +114,9 @@ import '../features/license_plates/screens/license_plate_player_screen.dart';
 import '../features/license_plates/screens/license_plate_screen.dart';
 import '../features/color_hunt/screens/color_hunt_hub_screen.dart';
 import '../features/color_hunt/screens/color_hunt_round_screen.dart';
+import '../features/doomlings/screens/doomlings_career_screen.dart';
+import '../features/doomlings/screens/doomlings_hub_screen.dart';
+import '../features/doomlings/screens/doomlings_match_screen.dart';
 
 GoRouter createRouter(AuthService auth, {String? initialLocation}) {
   return GoRouter(
@@ -525,6 +529,10 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
                 ],
               ),
               GoRoute(
+                path: 'doomlings',
+                builder: (context, state) => const DoomlingsCareerScreen(),
+              ),
+              GoRoute(
                 path: ':game',
                 builder: (context, state) => GameStatsScreen(
                   game: state.pathParameters['game']!,
@@ -560,6 +568,21 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
                     path: ':roundId',
                     builder: (context, state) => ColorHuntRoundScreen(
                       roundId: state.pathParameters['roundId']!,
+                    ),
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: 'doomlings',
+                builder: (context, state) => DoomlingsHubScreen(
+                  initialTab:
+                      int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0,
+                ),
+                routes: [
+                  GoRoute(
+                    path: 'matches/:matchId',
+                    builder: (context, state) => DoomlingsMatchScreen(
+                      matchId: state.pathParameters['matchId']!,
                     ),
                   ),
                 ],
@@ -862,6 +885,10 @@ GoRouter createRouter(AuthService auth, {String? initialLocation}) {
           GoRoute(
             path: 'ankuendigungen',
             builder: (context, state) => const AdminAnnouncementsScreen(),
+          ),
+          GoRoute(
+            path: 'doomlings',
+            builder: (context, state) => const AdminDoomlingsScreen(),
           ),
         ],
       ),

@@ -40,6 +40,8 @@ import 'features/games/services/games_service.dart';
 import 'features/arcade/services/arcade_service.dart';
 import 'features/license_plates/services/license_plate_service.dart';
 import 'features/color_hunt/services/color_hunt_service.dart';
+import 'features/doomlings/services/doomlings_card_cache_service.dart';
+import 'features/doomlings/services/doomlings_service.dart';
 import 'features/chat/services/chat_service.dart';
 import 'features/location_sharing/services/location_sharing_service.dart';
 import 'features/moderation/services/moderation_service.dart';
@@ -261,6 +263,15 @@ Future<void> _bootstrap() async {
   final arcade = ArcadeService(api: api, auth: auth);
   final licensePlates = LicensePlateService(api: api, auth: auth);
   final colorHunt = ColorHuntService(api: api, auth: auth);
+  final doomlingsCache = DoomlingsCardCacheService(
+    apiBaseUrl: baseUrl,
+    auth: auth,
+  );
+  final doomlings = DoomlingsService(
+    api: api,
+    auth: auth,
+    cardCache: doomlingsCache,
+  );
   final locationSharing = LocationSharingService(api: api, auth: auth);
   final recipes = RecipesService(api: api, auth: auth);
   final photos = PhotosService(api: api, auth: auth);
@@ -503,6 +514,7 @@ Future<void> _bootstrap() async {
       arcade: arcade,
       licensePlates: licensePlates,
       colorHunt: colorHunt,
+      doomlings: doomlings,
       chat: chat,
       locationSharing: locationSharing,
       recipes: recipes,

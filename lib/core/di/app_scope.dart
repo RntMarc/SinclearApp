@@ -19,6 +19,7 @@ import '../../features/games/services/games_service.dart';
 import '../../features/arcade/services/arcade_service.dart';
 import '../../features/license_plates/services/license_plate_service.dart';
 import '../../features/color_hunt/services/color_hunt_service.dart';
+import '../../features/doomlings/services/doomlings_service.dart';
 import '../../features/chat/services/chat_service.dart';
 import '../../features/location_sharing/services/location_sharing_service.dart';
 import '../../features/moderation/services/moderation_service.dart';
@@ -72,6 +73,7 @@ class AppScope extends InheritedWidget {
   final ArcadeService arcade;
   final LicensePlateService licensePlates;
   final ColorHuntService colorHunt;
+  final DoomlingsService doomlings;
   final ChatService chat;
   final LocationSharingService locationSharing;
   final RecipesService recipes;
@@ -149,6 +151,7 @@ class AppScope extends InheritedWidget {
     required this.arcade,
     required this.licensePlates,
     required this.colorHunt,
+    required this.doomlings,
     required this.chat,
     required this.locationSharing,
     required this.recipes,

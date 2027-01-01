@@ -42,6 +42,11 @@ const List<GameDefinition> gameCatalog = <GameDefinition>[
     icon: Icons.gps_fixed_rounded,
   ),
   GameDefinition(slug: 'bowling', name: 'Bowling', icon: Icons.sports_rounded),
+  GameDefinition(
+    slug: 'doomlings',
+    name: 'Doomlings',
+    icon: Icons.style_rounded,
+  ),
 ];
 
 /// Liefert die Definition zu einem Spiel-Slug, falls unterstützt.
