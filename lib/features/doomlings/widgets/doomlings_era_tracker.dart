@@ -70,11 +70,13 @@ DoomlingsEraProgress computeDoomlingsEraProgress(
     totalDeckSize,
   );
 
-  // Alle bisher aus dem 12er-Deck aufgedeckten Karten (ohne Birth of Life).
+  // Alle bisher aus dem 12er-Deck aufgedeckten Karten (ohne The Birth of Life).
   final revealedDeck = <String>[];
   for (final eraList in state.eras) {
     for (final key in eraList) {
-      if (key == 'age-birth-of-life') continue;
+      if (key == 'age-the-birth-of-life' || key == 'age-birth-of-life') {
+        continue;
+      }
       revealedDeck.add(key);
     }
   }
@@ -84,14 +86,27 @@ DoomlingsEraProgress computeDoomlingsEraProgress(
       state.catastrophesRevealed.contains(key);
 
   // Bilde die tatsächliche Reihenfolge der 12 Deck-Positionen ab.
-  // Falls Karten übersprungen wurden (z. B. Optimistischer Nihilismus),
-  // liegen diese direkt vor der jeweiligen Katastrophe im selben 4er-Stapel.
+  // Falls Karten durch Optimistic Nihilism übersprungen wurden, fehlten sie
+  // direkt vor der zuletzt gesprungenen Katastrophe – nie nach späteren Ären.
+  final skippedCount = (consumedTotal - revealedDeck.length).clamp(
+    0,
+    totalDeckSize,
+  );
   final timeline = <DoomlingsEraSlotKind>[];
+  var remainingSkips = skippedCount;
   for (final key in revealedDeck) {
+    final isCat = isCatastrophe(key);
+    if (isCat && remainingSkips > 0) {
+      // Übersprungene Ären liegen innerhalb desselben 4er-Stapels vor der Katastrophe.
+      final posInPile = timeline.length % 4;
+      final canFitBeforeCat = (3 - posInPile).clamp(0, remainingSkips);
+      for (var s = 0; s < canFitBeforeCat; s++) {
+        timeline.add(DoomlingsEraSlotKind.skipped);
+        remainingSkips--;
+      }
+    }
     timeline.add(
-      isCatastrophe(key)
-          ? DoomlingsEraSlotKind.catastrophe
-          : DoomlingsEraSlotKind.age,
+      isCat ? DoomlingsEraSlotKind.catastrophe : DoomlingsEraSlotKind.age,
     );
   }
   while (timeline.length < consumedTotal) {

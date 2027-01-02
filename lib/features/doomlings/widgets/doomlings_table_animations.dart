@@ -4,10 +4,14 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
 import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_card.dart';
+import '../../../design/widgets/primitives/design_chip.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
+import '../../../design/widgets/primitives/design_text_field.dart';
 import '../models/doomlings_models.dart';
 import '../services/doomlings_card_cache_service.dart';
 import 'doomlings_card_widget.dart';
@@ -341,61 +345,308 @@ class DoomlingsTablePilesCard extends StatelessWidget {
             ),
           ),
           SizedBox(width: tokens.spaceMd),
-          // Ablagestapel
+          // Ablagestapel (anklickbar zum Durchsuchen aller abgelegten Karten)
           Expanded(
-            child: Row(
-              children: [
-                KeyedSubtree(
-                  key: discardKey,
-                  child: topDiscard != null
-                      ? DoomlingsCardTile(
-                          card: topDiscard,
-                          cache: cache,
-                          width: 56,
-                          onTap: () => showDoomlingsCardDetailSheet(
-                            context,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => showDoomlingsDiscardPileSheet(
+                context,
+                state: state,
+                byKey: byKey,
+                cache: cache,
+              ),
+              child: Row(
+                children: [
+                  KeyedSubtree(
+                    key: discardKey,
+                    child: topDiscard != null
+                        ? DoomlingsCardTile(
                             card: topDiscard,
                             cache: cache,
-                          ),
-                        )
-                      : const _EmptyPileSlot(width: 56, label: 'Ablage'),
-                ),
-                SizedBox(width: tokens.spaceSm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const DesignText(
-                        'Ablagestapel',
-                        style: DesignTextStyle.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        linkify: false,
-                      ),
-                      SizedBox(height: tokens.spaceXs / 2),
-                      DesignText(
-                        '${state.discardPileCount} Karten',
-                        style: DesignTextStyle.body,
-                        color: tokens.textLow,
-                        linkify: false,
-                      ),
-                      if (topDiscard != null)
+                            width: 56,
+                          )
+                        : const _EmptyPileSlot(width: 56, label: 'Ablage'),
+                  ),
+                  SizedBox(width: tokens.spaceSm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: DesignText(
+                                'Ablagestapel',
+                                style: DesignTextStyle.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                linkify: false,
+                              ),
+                            ),
+                            if (state.discardPileCount > 0)
+                              Icon(
+                                Icons.search_rounded,
+                                size: 14,
+                                color: tokens.primary,
+                              ),
+                          ],
+                        ),
+                        SizedBox(height: tokens.spaceXs / 2),
                         DesignText(
-                          topDiscard.name(lang),
-                          style: DesignTextStyle.label,
+                          '${state.discardPileCount} Karten',
+                          style: DesignTextStyle.body,
                           color: tokens.textLow,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           linkify: false,
                         ),
-                    ],
+                        if (topDiscard != null)
+                          DesignText(
+                            topDiscard.name(lang),
+                            style: DesignTextStyle.label,
+                            color: tokens.textLow,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            linkify: false,
+                          ),
+                        if (state.discardPileCount > 0)
+                          DesignText(
+                            'Alle ansehen ›',
+                            style: DesignTextStyle.label,
+                            color: tokens.primary,
+                            linkify: false,
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Öffnet ein durchsuchbares Sheet mit allen Karten im Ablagestapel (neueste
+/// Karte zuerst).
+Future<void> showDoomlingsDiscardPileSheet(
+  BuildContext context, {
+  required DoomlingsGameState state,
+  required Map<String, DoomlingsCard> byKey,
+  required DoomlingsCardCacheService cache,
+}) {
+  final rawKeys = state.discardPile.isNotEmpty
+      ? state.discardPile
+      : <String>[
+          if (state.discardTopCardKey != null &&
+              state.discardTopCardKey!.isNotEmpty)
+            state.discardTopCardKey!,
+        ];
+  return showDesignSheet<void>(
+    context: context,
+    child: Builder(
+      builder: (ctx) => SizedBox(
+        height: MediaQuery.sizeOf(ctx).height * 0.76,
+        child: _DoomlingsDiscardPileBrowser(
+          cardKeys: rawKeys,
+          totalCount: state.discardPileCount,
+          byKey: byKey,
+          cache: cache,
+        ),
+      ),
+    ),
+  );
+}
+
+class _DoomlingsDiscardPileBrowser extends StatefulWidget {
+  const _DoomlingsDiscardPileBrowser({
+    required this.cardKeys,
+    required this.totalCount,
+    required this.byKey,
+    required this.cache,
+  });
+
+  final List<String> cardKeys;
+  final int totalCount;
+  final Map<String, DoomlingsCard> byKey;
+  final DoomlingsCardCacheService cache;
+
+  @override
+  State<_DoomlingsDiscardPileBrowser> createState() =>
+      _DoomlingsDiscardPileBrowserState();
+}
+
+class _DoomlingsDiscardPileBrowserState
+    extends State<_DoomlingsDiscardPileBrowser> {
+  final TextEditingController _search = TextEditingController();
+  String _colorFilter = 'all';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final q = _search.text.trim().toLowerCase();
+    // Neueste abgelegte Karte oben (Position 1 = oberste Karte)
+    final reversed = widget.cardKeys.reversed.toList(growable: false);
+    final filtered = <({int orderFromTop, String key, DoomlingsCard? card})>[];
+    for (var i = 0; i < reversed.length; i++) {
+      final key = reversed[i];
+      final card = widget.byKey[key];
+      if (_colorFilter != 'all') {
+        if (card == null || !card.colors.contains(_colorFilter)) continue;
+      }
+      if (q.isNotEmpty) {
+        final match = card != null
+            ? (card.nameEn.toLowerCase().contains(q) ||
+                  card.nameDe.toLowerCase().contains(q) ||
+                  card.textEn.toLowerCase().contains(q) ||
+                  card.textDe.toLowerCase().contains(q) ||
+                  card.cardKey.contains(q))
+            : key.toLowerCase().contains(q);
+        if (!match) continue;
+      }
+      filtered.add((orderFromTop: i + 1, key: key, card: card));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: DesignText(
+                'Ablagestapel',
+                style: DesignTextStyle.subtitle,
+                linkify: false,
+              ),
+            ),
+            DesignBadge(
+              label: '${widget.totalCount} Karten',
+              color: tokens.primary,
+            ),
+          ],
+        ),
+        SizedBox(height: tokens.spaceSm),
+        if (widget.cardKeys.isEmpty)
+          Expanded(
+            child: Center(
+              child: DesignText(
+                'Der Ablagestapel ist aktuell leer.',
+                style: DesignTextStyle.body,
+                color: tokens.textLow,
+                linkify: false,
+              ),
+            ),
+          )
+        else ...[
+          DesignTextField(
+            controller: _search,
+            label: 'Ablagestapel durchsuchen',
+            hint: 'Kartenname oder Effekt…',
+            prefixIcon: Icons.search_rounded,
+            onChanged: (_) => setState(() {}),
+          ),
+          SizedBox(height: tokens.spaceSm),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              children: [
+                for (final col in const [
+                  ('all', 'Alle'),
+                  ('blue', 'Blau'),
+                  ('green', 'Grün'),
+                  ('red', 'Rot'),
+                  ('purple', 'Violett'),
+                  ('colorless', 'Farblos'),
+                ]) ...[
+                  DesignChip(
+                    label: col.$2,
+                    selected: _colorFilter == col.$1,
+                    onTap: () => setState(() => _colorFilter = col.$1),
+                  ),
+                  SizedBox(width: tokens.spaceXs),
+                ],
+              ],
+            ),
+          ),
+          SizedBox(height: tokens.spaceSm),
+          const DesignDivider(),
+          SizedBox(height: tokens.spaceSm),
+          Expanded(
+            child: filtered.isEmpty
+                ? Center(
+                    child: DesignText(
+                      'Keine passenden Karten im Ablagestapel.',
+                      style: DesignTextStyle.body,
+                      color: tokens.textLow,
+                      linkify: false,
+                    ),
+                  )
+                : LayoutBuilder(
+                    builder: (ctx, constraints) {
+                      final cols = (constraints.maxWidth / 120).floor().clamp(
+                        2,
+                        5,
+                      );
+                      final tileWidth =
+                          (constraints.maxWidth - (cols - 1) * tokens.spaceMd) /
+                          cols;
+                      return GridView.builder(
+                        padding: EdgeInsets.only(bottom: tokens.spaceXl),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: cols,
+                          mainAxisSpacing: tokens.spaceMd,
+                          crossAxisSpacing: tokens.spaceMd,
+                          childAspectRatio: 1 / 1.54,
+                        ),
+                        itemCount: filtered.length,
+                        itemBuilder: (ctx, idx) {
+                          final item = filtered[idx];
+                          final card = item.card;
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (card != null)
+                                DoomlingsCardTile(
+                                  card: card,
+                                  cache: widget.cache,
+                                  width: tileWidth,
+                                  onTap: () => showDoomlingsCardDetailSheet(
+                                    ctx,
+                                    card: card,
+                                    cache: widget.cache,
+                                  ),
+                                )
+                              else
+                                DesignBadge(label: item.key),
+                              SizedBox(height: tokens.spaceXs / 2),
+                              DesignText(
+                                item.orderFromTop == 1
+                                    ? 'Oberste Karte'
+                                    : '#${item.orderFromTop}',
+                                style: DesignTextStyle.label,
+                                color: item.orderFromTop == 1
+                                    ? tokens.primary
+                                    : tokens.textLow,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                linkify: false,
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -921,7 +1172,10 @@ class _AgeRevealOverlayState extends State<_AgeRevealOverlay>
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
     final lang = widget.cache.language;
-    final accent = widget.isCatastrophe ? tokens.danger : tokens.primary;
+    final isWorldsEnd = widget.isCatastrophe && widget.catastropheCount >= 3;
+    final accent = isWorldsEnd
+        ? tokens.warning
+        : (widget.isCatastrophe ? tokens.danger : tokens.primary);
     final flip = Tween<double>(
       begin: math.pi / 2,
       end: 0,
@@ -930,33 +1184,36 @@ class _AgeRevealOverlayState extends State<_AgeRevealOverlay>
       parent: _ctrl,
       curve: const Interval(0.0, 0.5, curve: Curves.easeOut),
     );
+    final worldsEndText = widget.card.finalCatastrophe(lang);
 
     return Positioned.fill(
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onTap: _dismiss,
         child: Container(
-          color: tokens.mediaScrim.withValues(alpha: 0.45),
+          color: tokens.mediaScrim.withValues(alpha: 0.55),
           alignment: Alignment.center,
           padding: EdgeInsets.all(tokens.spaceLg),
           child: FadeTransition(
             opacity: fade,
             child: Container(
-              constraints: const BoxConstraints(maxWidth: 320),
+              constraints: const BoxConstraints(maxWidth: 340),
               padding: EdgeInsets.all(tokens.spaceLg),
               decoration: BoxDecoration(
                 color: tokens.surface,
                 borderRadius: BorderRadius.circular(tokens.radiusLg),
-                border: Border.all(color: accent, width: 2),
+                border: Border.all(color: accent, width: isWorldsEnd ? 2.5 : 2),
                 boxShadow: tokens.glowShadow,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DesignBadge(
-                    label: widget.isCatastrophe
-                        ? 'Katastrophe ${widget.catastropheCount}/3!'
-                        : 'Neue Ära · Ära ${widget.era}/3',
+                    label: isWorldsEnd
+                        ? 'WELTENDE · 3. Katastrophe!'
+                        : (widget.isCatastrophe
+                              ? 'Katastrophe ${widget.catastropheCount}/3!'
+                              : 'Neue Ära · Ära ${widget.era}/3'),
                     color: accent,
                   ),
                   SizedBox(height: tokens.spaceMd),
@@ -985,7 +1242,7 @@ class _AgeRevealOverlayState extends State<_AgeRevealOverlay>
                     textAlign: TextAlign.center,
                     linkify: false,
                   ),
-                  if (widget.card.text(lang).isNotEmpty) ...[
+                  if (!isWorldsEnd && widget.card.text(lang).isNotEmpty) ...[
                     SizedBox(height: tokens.spaceXs),
                     DesignText(
                       widget.card.text(lang),
@@ -995,6 +1252,49 @@ class _AgeRevealOverlayState extends State<_AgeRevealOverlay>
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       linkify: false,
+                    ),
+                  ],
+                  if (worldsEndText != null && worldsEndText.isNotEmpty) ...[
+                    SizedBox(height: tokens.spaceSm),
+                    Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.all(tokens.spaceSm),
+                      decoration: BoxDecoration(
+                        color: tokens.warning.withValues(
+                          alpha: isWorldsEnd ? 0.18 : 0.08,
+                        ),
+                        borderRadius: BorderRadius.circular(tokens.radiusSm),
+                        border: Border.all(
+                          color: tokens.warning.withValues(
+                            alpha: isWorldsEnd ? 0.85 : 0.4,
+                          ),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          DesignText(
+                            isWorldsEnd
+                                ? "WORLD'S END EFFEKT (AKTIV)"
+                                : "World's End (falls 3. Katastrophe)",
+                            style: DesignTextStyle.label,
+                            color: tokens.warning,
+                            textAlign: TextAlign.center,
+                            linkify: false,
+                          ),
+                          SizedBox(height: tokens.spaceXs / 2),
+                          DesignText(
+                            worldsEndText,
+                            style: isWorldsEnd
+                                ? DesignTextStyle.body
+                                : DesignTextStyle.label,
+                            color: isWorldsEnd
+                                ? tokens.textHigh
+                                : tokens.textLow,
+                            textAlign: TextAlign.center,
+                            linkify: false,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ],

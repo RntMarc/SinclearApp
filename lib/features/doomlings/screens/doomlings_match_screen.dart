@@ -27,6 +27,8 @@ import '../services/doomlings_card_cache_service.dart';
 import '../services/doomlings_service.dart';
 import '../widgets/doomlings_card_widget.dart';
 import '../widgets/doomlings_era_tracker.dart';
+import '../widgets/doomlings_event_log.dart';
+import '../widgets/doomlings_finish_celebration.dart';
 import '../widgets/doomlings_table_animations.dart';
 import '../widgets/doomlings_trait_piles.dart';
 
@@ -95,6 +97,7 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
   final List<OverlayEntry> _activeOverlays = <OverlayEntry>[];
   String? _recentlyPlayedCardKey;
   Timer? _highlightClearTimer;
+  bool _finishCelebrationShown = false;
 
   @override
   void initState() {
@@ -302,7 +305,7 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
       final nextState = next.state;
       if (nextState == null) return;
 
-      // 1. Ausgelegte eigene Karte: Hand → Eigenschaftsstapel
+      // 1. Ausgelegte eigene Karte: Hand → Trait Pile
       if (diff.viewerPlayedCardKeys.isNotEmpty) {
         showDoomlingsFlyingCards(
           context,
@@ -378,6 +381,25 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
         }
       }
 
+      // 6. Abschluss-Animation (Sieges-/Niederlagen-Wertung) beim Übergang
+      // auf 'finished' einmalig automatisch abspielen.
+      if (prev != null &&
+          prev.status != 'finished' &&
+          nextState.phase == 'finished' &&
+          nextState.scores != null &&
+          !_finishCelebrationShown) {
+        _finishCelebrationShown = true;
+        unawaited(
+          showDoomlingsFinishCelebration(
+            context,
+            state: nextState,
+            byKey: byKey,
+            cache: dl.cardCache,
+          ),
+        );
+        return;
+      }
+
       if (diff.turnChangedToSeat != null) {
         final isViewerTurn =
             nextState.viewerSeat != null &&
@@ -445,7 +467,7 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
       title: '${card.name(lang)} ausspielen?',
       message: card.text(lang).isNotEmpty
           ? card.text(lang)
-          : 'Eigenschaft (${card.pointsLabel} Pkt.) in deinen Stapel legen.',
+          : 'Eigenschaft (${card.pointsLabel} Pkt.) in deinen Trait Pile legen.',
       confirmLabel: 'Ausspielen',
       cancelLabel: 'Abbrechen',
     );
@@ -470,7 +492,7 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const DesignText(
-                'Selbstbewusstsein in gegnerischen Stapel spielen',
+                'Selbstbewusstsein in gegnerischen Trait Pile spielen',
                 style: DesignTextStyle.subtitle,
                 linkify: false,
               ),
@@ -524,7 +546,7 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
                     SizedBox(width: tokens.spaceSm),
                     Expanded(
                       child: DesignText(
-                        '${player.displayName} – Eigenschaftsstapel (${player.traitPile.length})',
+                        '${player.displayName} – Trait Pile (${player.traitPile.length})',
                         style: DesignTextStyle.subtitle,
                         linkify: false,
                       ),
@@ -543,7 +565,7 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
                   child: player.traitPile.isEmpty
                       ? Center(
                           child: DesignText(
-                            'Noch keine Eigenschaften ausgespielt.',
+                            'Noch keine Eigenschaften im Trait Pile.',
                             style: DesignTextStyle.body,
                             color: tokens.textLow,
                             linkify: false,
@@ -556,7 +578,7 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
                             byKey: byKey,
                             cache: dl.cardCache,
                             cardWidth: 112,
-                            overlapStep: 36,
+                            overlapStep: 44,
                             padding: EdgeInsets.zero,
                           ),
                         ),
@@ -591,6 +613,19 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
               },
             ),
             actions: [
+              // Chronologisches Zuglogbuch direkt aus dem Header aufrufbar
+              if (_match != null && _match!.status != 'lobby')
+                DesignIconButton(
+                  icon: Icons.receipt_long_rounded,
+                  tooltip: 'Zuglogbuch öffnen',
+                  onPressed: () => showDoomlingsEventLogSheet(
+                    context,
+                    events: _match!.events,
+                    players: _match!.players,
+                    byKey: _catalog?.byKey ?? const <String, DoomlingsCard>{},
+                    cache: dl.cardCache,
+                  ),
+                ),
               // Compendium immer direkt aus laufender Partie zugreifbar!
               DesignIconButton(
                 icon: Icons.menu_book_rounded,
@@ -866,9 +901,30 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
                       label: 'Deck: ${state.traitDeckCount}',
                       color: tokens.surfaceVariant,
                     ),
-                    DesignBadge(
-                      label: 'Ablage: ${state.discardPileCount}',
-                      color: tokens.surfaceVariant,
+                    GestureDetector(
+                      onTap: () => showDoomlingsDiscardPileSheet(
+                        context,
+                        state: state,
+                        byKey: byKey,
+                        cache: dl.cardCache,
+                      ),
+                      child: DesignBadge(
+                        label: 'Ablage: ${state.discardPileCount}',
+                        color: tokens.surfaceVariant,
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => showDoomlingsEventLogSheet(
+                        context,
+                        events: m.events,
+                        players: m.players,
+                        byKey: byKey,
+                        cache: dl.cardCache,
+                      ),
+                      child: DesignBadge(
+                        label: 'Logbuch (${m.events.length})',
+                        color: tokens.primary,
+                      ),
                     ),
                   ],
                 ),
@@ -904,13 +960,67 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
                               color: tokens.textLow,
                               linkify: false,
                             ),
-                            if (currentAge.finalCatastrophe(lang) != null) ...[
-                              SizedBox(height: tokens.spaceXs),
-                              DesignText(
-                                'Weltende: ${currentAge.finalCatastrophe(lang)!}',
-                                style: DesignTextStyle.label,
-                                color: tokens.warning,
-                                linkify: false,
+                            if (currentAge.finalCatastrophe(lang) != null &&
+                                currentAge
+                                    .finalCatastrophe(lang)!
+                                    .isNotEmpty) ...[
+                              SizedBox(height: tokens.spaceSm),
+                              Container(
+                                width: double.infinity,
+                                padding: EdgeInsets.all(tokens.spaceSm),
+                                decoration: BoxDecoration(
+                                  color: tokens.warning.withValues(
+                                    alpha:
+                                        state.effectiveFinalCatastropheKey ==
+                                            currentAge.cardKey
+                                        ? 0.18
+                                        : 0.10,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    tokens.radiusSm,
+                                  ),
+                                  border: Border.all(
+                                    color: tokens.warning.withValues(
+                                      alpha:
+                                          state.effectiveFinalCatastropheKey ==
+                                              currentAge.cardKey
+                                          ? 0.9
+                                          : 0.45,
+                                    ),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.public_off_rounded,
+                                          size: 14,
+                                          color: tokens.warning,
+                                        ),
+                                        SizedBox(width: tokens.spaceXs / 2),
+                                        Expanded(
+                                          child: DesignText(
+                                            state.effectiveFinalCatastropheKey ==
+                                                    currentAge.cardKey
+                                                ? "WORLD'S END (AKTIV)"
+                                                : "World's End (bei 3. Katastrophe)",
+                                            style: DesignTextStyle.label,
+                                            color: tokens.warning,
+                                            linkify: false,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    SizedBox(height: tokens.spaceXs / 2),
+                                    DesignText(
+                                      currentAge.finalCatastrophe(lang)!,
+                                      style: DesignTextStyle.body,
+                                      linkify: false,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ],
@@ -937,10 +1047,36 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
             ),
           ),
 
-          // Endstand bei beendeter Partie
+          // World's End Übersicht (prominent bei 3. Katastrophe oder World's-End-Karten)
+          if (state.catastrophesRevealed.length >= 3 ||
+              state.effectiveFinalCatastropheKey != null ||
+              state.players.any(
+                (p) => p.traitPile.any(
+                  (k) => byKey[k]?.subtypes.contains('worlds_end') == true,
+                ),
+              )) ...[
+            SizedBox(height: tokens.spaceMd),
+            DoomlingsWorldsEndCard(
+              state: state,
+              byKey: byKey,
+              cache: dl.cardCache,
+            ),
+          ],
+
+          // Endstand bei beendeter Partie (inkl. Punkte-Aufschlüsselung & Replay)
           if (state.phase == 'finished' && state.scores != null) ...[
             SizedBox(height: tokens.spaceMd),
-            _buildScoreboardCard(tokens, state),
+            DoomlingsScoreboardCard(
+              state: state,
+              byKey: byKey,
+              cache: dl.cardCache,
+              onReplayCelebration: () => showDoomlingsFinishCelebration(
+                context,
+                state: state,
+                byKey: byKey,
+                cache: dl.cardCache,
+              ),
+            ),
           ],
 
           // Kompaktes Spieltisch-Feld: Nachziehstapel & Ablagestapel
@@ -1001,7 +1137,7 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
                             linkify: false,
                           ),
                           DesignText(
-                            'Stapel ${p.traitPile.length} · Dom ${p.dominantCount}/2',
+                            'Trait Pile ${p.traitPile.length} · Dom ${p.dominantCount}/2',
                             style: DesignTextStyle.label,
                             color: tokens.textLow,
                             linkify: false,
@@ -1034,8 +1170,10 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
             ),
           ],
 
-          // Eigene Hand (falls aktiver Teilnehmer)
-          if (viewer != null && viewer.hand != null) ...[
+          // Eigene Hand (nur bei laufender Partie & aktivem Teilnehmer)
+          if (state.phase != 'finished' &&
+              viewer != null &&
+              viewer.hand != null) ...[
             SizedBox(height: tokens.spaceLg),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
@@ -1111,12 +1249,12 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
               child: _buildHandStrip(tokens, dl, state, viewer, byKey),
             ),
 
-            // Eigener Eigenschaftsstapel (farblich getrennte Stapel)
+            // Eigener Trait Pile (Dominants + farblich getrennte Stapel)
             SizedBox(height: tokens.spaceLg),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
               child: DesignText(
-                'Dein Eigenschaftsstapel (${viewer.traitPile.length} · Dominants ${viewer.dominantCount}/2)',
+                'Dein Trait Pile (${viewer.traitPile.length} · Dominants ${viewer.dominantCount}/2)',
                 style: DesignTextStyle.subtitle,
                 linkify: false,
               ),
@@ -1129,10 +1267,92 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
                 byKey: byKey,
                 cache: dl.cardCache,
                 cardWidth: 108,
-                overlapStep: 36,
+                overlapStep: 44,
                 highlightedCardKey: _recentlyPlayedCardKey,
                 emptyText:
                     'Tippe eine hervorgehobene Handkarte an, um sie auszuspielen (lange drücken für Details).',
+              ),
+            ),
+          ],
+
+          // Vollständiger Endzustand bei beendeter Partie (Trait Piles aller
+          // Spieler + chronologisches Zuglogbuch – auch aus Karriere abrufbar)
+          if (state.phase == 'finished') ...[
+            SizedBox(height: tokens.spaceLg),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+              child: const DesignText(
+                'Alle Trait Piles (Endzustand)',
+                style: DesignTextStyle.subtitle,
+                linkify: false,
+              ),
+            ),
+            for (final p in state.players) ...[
+              SizedBox(height: tokens.spaceMd),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
+                child: Row(
+                  children: [
+                    DesignAvatar(
+                      imageUrl: p.avatarUrl,
+                      name: p.displayName,
+                      size: 28,
+                    ),
+                    SizedBox(width: tokens.spaceSm),
+                    Expanded(
+                      child: DesignText(
+                        '${p.displayName} – Trait Pile (${p.traitPile.length})',
+                        style: DesignTextStyle.subtitle,
+                        linkify: false,
+                      ),
+                    ),
+                    DesignBadge(
+                      label: 'Genpool ${p.genePool}',
+                      color: tokens.surfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: tokens.spaceXs),
+              DoomlingsColorTraitPiles(
+                traitKeys: p.traitPile,
+                byKey: byKey,
+                cache: dl.cardCache,
+                cardWidth: 104,
+                overlapStep: 44,
+                emptyText: 'Keine Karten im Trait Pile.',
+              ),
+            ],
+            SizedBox(height: tokens.spaceLg),
+            DesignCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: DesignText(
+                          'Zuglogbuch (chronologisch)',
+                          style: DesignTextStyle.subtitle,
+                          linkify: false,
+                        ),
+                      ),
+                      DesignBadge(
+                        label: '${m.events.length} Einträge',
+                        color: tokens.primary,
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: tokens.spaceSm),
+                  const DesignDivider(),
+                  SizedBox(height: tokens.spaceSm),
+                  DoomlingsEventLogEmbedded(
+                    events: m.events,
+                    players: m.players,
+                    byKey: byKey,
+                    cache: dl.cardCache,
+                  ),
+                ],
               ),
             ),
           ],
@@ -1367,6 +1587,76 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
     final kind = prompt['kind'] as String? ?? '';
     final op = prompt['op'] as String? ?? '';
     final title = prompt['titleDe'] as String? ?? 'Entscheidung erforderlich';
+    final isWorldsEndPrompt = op.startsWith('we_');
+    final sourceKey = prompt['sourceCardKey'] as String?;
+    final sourceCard = sourceKey != null ? byKey[sourceKey] : null;
+    final promptPulse = isWorldsEndPrompt ? tokens.warning : tokens.accentA;
+
+    Widget promptHeader() {
+      if (!isWorldsEndPrompt && sourceCard == null) {
+        return DesignText(
+          title,
+          style: DesignTextStyle.subtitle,
+          linkify: false,
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isWorldsEndPrompt) ...[
+            Row(
+              children: [
+                Icon(Icons.public_off_rounded, size: 16, color: tokens.warning),
+                SizedBox(width: tokens.spaceXs / 2),
+                DesignBadge(label: "WORLD'S END EFFEKT", color: tokens.warning),
+              ],
+            ),
+            SizedBox(height: tokens.spaceXs),
+          ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (sourceCard != null) ...[
+                DoomlingsCardTile(
+                  card: sourceCard,
+                  cache: dl.cardCache,
+                  width: 58,
+                  onTap: () => showDoomlingsCardDetailSheet(
+                    context,
+                    card: sourceCard,
+                    cache: dl.cardCache,
+                  ),
+                ),
+                SizedBox(width: tokens.spaceSm),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DesignText(
+                      title,
+                      style: DesignTextStyle.subtitle,
+                      linkify: false,
+                    ),
+                    if (sourceCard != null &&
+                        sourceCard.text(lang).isNotEmpty) ...[
+                      SizedBox(height: tokens.spaceXs / 2),
+                      DesignText(
+                        sourceCard.text(lang),
+                        style: DesignTextStyle.label,
+                        color: tokens.textLow,
+                        linkify: false,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
     final options = (prompt['options'] as List<dynamic>? ?? const [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
@@ -1396,11 +1686,11 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
 
     if (kind == 'confirm') {
       return DesignCard(
-        pulseColor: tokens.accentA,
+        pulseColor: promptPulse,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DesignText(title, style: DesignTextStyle.subtitle, linkify: false),
+            promptHeader(),
             SizedBox(height: tokens.spaceMd),
             for (final (i, opt) in options.indexed) ...[
               if (i > 0) SizedBox(height: tokens.spaceSm),
@@ -1429,11 +1719,11 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
           ? _promptMultiSelection.first
           : null;
       return DesignCard(
-        pulseColor: tokens.accentA,
+        pulseColor: promptPulse,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DesignText(title, style: DesignTextStyle.subtitle, linkify: false),
+            promptHeader(),
             SizedBox(height: tokens.spaceSm),
             DesignText(
               'Von Farbe:',
@@ -1554,11 +1844,11 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
       final actionLabel = _ownHandActionLabel(op, selectedKeys.length);
 
       return DesignCard(
-        pulseColor: tokens.accentA,
+        pulseColor: promptPulse,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DesignText(title, style: DesignTextStyle.subtitle, linkify: false),
+            promptHeader(),
             SizedBox(height: tokens.spaceXs),
             DesignText(
               effectiveMin == effectiveMax
@@ -1705,11 +1995,11 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
           if (idx >= 0 && idx < options.length) options[idx]['id'].toString(),
       ];
       return DesignCard(
-        pulseColor: tokens.accentA,
+        pulseColor: promptPulse,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DesignText(title, style: DesignTextStyle.subtitle, linkify: false),
+            promptHeader(),
             SizedBox(height: tokens.spaceXs),
             DesignText(
               minSelect == maxSelect
@@ -1755,11 +2045,11 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
     // Nicht-Karten-Auswahl (Farben, Gegner)
     final isColorPrompt = kind == 'select_color';
     return DesignCard(
-      pulseColor: tokens.accentA,
+      pulseColor: promptPulse,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DesignText(title, style: DesignTextStyle.subtitle, linkify: false),
+          promptHeader(),
           SizedBox(height: tokens.spaceXs),
           DesignText(
             minSelect == maxSelect
@@ -1947,79 +2237,6 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
       'play_hand_card_now' || 'we_eloquence' => 'Karte ausspielen',
       _ => 'Auswahl bestätigen',
     };
-  }
-
-  Widget _buildScoreboardCard(dynamic tokens, DoomlingsGameState state) {
-    final scores = List<Map<String, dynamic>>.from(state.scores ?? const []);
-    scores.sort(
-      (a, b) => ((a['placement'] as num?)?.toInt() ?? 99).compareTo(
-        (b['placement'] as num?)?.toInt() ?? 99,
-      ),
-    );
-
-    return DesignCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const DesignText(
-            'Endwertung',
-            style: DesignTextStyle.subtitle,
-            linkify: false,
-          ),
-          SizedBox(height: tokens.spaceSm),
-          const DesignDivider(),
-          SizedBox(height: tokens.spaceSm),
-          for (final sc in scores) ...[
-            Builder(
-              builder: (_) {
-                final seat = (sc['seatIndex'] as num?)?.toInt() ?? 0;
-                final p = state.players
-                    .where((pl) => pl.seatIndex == seat)
-                    .firstOrNull;
-                return Padding(
-                  padding: EdgeInsets.only(bottom: tokens.spaceSm),
-                  child: Row(
-                    children: [
-                      DesignBadge(
-                        label: '#${sc['placement']}',
-                        color: sc['isWinner'] == true
-                            ? tokens.warning
-                            : tokens.surfaceVariant,
-                      ),
-                      SizedBox(width: tokens.spaceSm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            DesignText(
-                              p?.displayName ?? 'Spieler $seat',
-                              style: DesignTextStyle.subtitle,
-                              linkify: false,
-                            ),
-                            DesignText(
-                              'Basis ${sc['faceValueScore']} · Bonus ${sc['bonusScore']} · Katastrophe ${sc['catastropheScore']}',
-                              style: DesignTextStyle.label,
-                              color: tokens.textLow,
-                              linkify: false,
-                            ),
-                          ],
-                        ),
-                      ),
-                      DesignBadge(
-                        label: '${sc['totalScore']} Pkt.',
-                        color: sc['isWinner'] == true
-                            ? tokens.success
-                            : tokens.primary,
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
-        ],
-      ),
-    );
   }
 }
 

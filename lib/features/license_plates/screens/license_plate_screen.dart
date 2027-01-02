@@ -13,6 +13,7 @@ import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_list_tile.dart';
 import '../../../design/widgets/composite/design_map_attribution.dart';
 import '../../../design/widgets/composite/design_refresh_indicator.dart';
+import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/composite/design_tab_bar.dart';
 import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
@@ -449,38 +450,86 @@ class _LicensePlateScreenState extends State<LicensePlateScreen> {
       if (item.isCaughtByCommunity) item.id,
   };
 
+  Widget _buildHeader(BuildContext context, {bool showActions = true}) {
+    return DesignSubpageHeader(
+      title: 'Kennzeichensammler',
+      leading: DesignIconButton(
+        icon: Icons.arrow_back_rounded,
+        tooltip: 'Zurück zur Arcade',
+        semanticLabel: 'Zurück zur Arcade',
+        onPressed: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/arcade');
+          }
+        },
+      ),
+      actions: showActions
+          ? <Widget>[
+              DesignIconButton(
+                icon: Icons.compare_arrows_rounded,
+                tooltip: 'Mit Spieler vergleichen',
+                semanticLabel: 'Mit Spieler vergleichen',
+                onPressed: _startCompareWithPicker,
+              ),
+              DesignIconButton(
+                icon: Icons.settings_outlined,
+                tooltip: 'Kennzeichensammler-Einstellungen',
+                semanticLabel: 'Kennzeichensammler-Einstellungen',
+                onPressed: _openSettings,
+              ),
+            ]
+          : const <Widget>[],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = DesignTheme.of(context);
 
     if (_loading) {
       return DesignSurface(
-        child: Center(child: DesignSpinner(color: tokens.primary)),
+        child: Column(
+          children: <Widget>[
+            _buildHeader(context, showActions: false),
+            Expanded(
+              child: Center(child: DesignSpinner(color: tokens.primary)),
+            ),
+          ],
+        ),
       );
     }
 
     if (_error != null) {
       return DesignSurface(
-        child: Center(
-          child: Padding(
-            padding: EdgeInsets.all(tokens.spaceXl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                DesignText(
-                  _error!,
-                  style: DesignTextStyle.body,
-                  textAlign: TextAlign.center,
+        child: Column(
+          children: <Widget>[
+            _buildHeader(context, showActions: false),
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.all(tokens.spaceXl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      DesignText(
+                        _error!,
+                        style: DesignTextStyle.body,
+                        textAlign: TextAlign.center,
+                      ),
+                      SizedBox(height: tokens.spaceMd),
+                      DesignButton(
+                        label: 'Erneut versuchen',
+                        variant: DesignButtonVariant.outlined,
+                        onPressed: _loadAll,
+                      ),
+                    ],
+                  ),
                 ),
-                SizedBox(height: tokens.spaceMd),
-                DesignButton(
-                  label: 'Erneut versuchen',
-                  variant: DesignButtonVariant.outlined,
-                  onPressed: _loadAll,
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       );
     }
@@ -499,59 +548,46 @@ class _LicensePlateScreenState extends State<LicensePlateScreen> {
         children: <Widget>[
           Column(
             children: <Widget>[
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  tokens.spaceLg,
-                  tokens.spaceSm,
-                  tokens.spaceSm,
-                  tokens.spaceXs,
-                ),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        clipBehavior: Clip.none,
-                        child: Row(
-                          children: <Widget>[
-                            for (final (idx, c)
-                                in _countries.indexed) ...<Widget>[
-                              if (idx > 0) SizedBox(width: tokens.spaceXs),
-                              DesignChip(
-                                label: '${c.code} · ${c.name}',
-                                selected: c.code == _selectedCountry,
-                                onTap: () {
-                                  if (_selectedCountry == c.code) return;
-                                  setState(() {
-                                    _selectedCountry = c.code;
-                                    _subdivisionFilter = '';
-                                    _districtPlateFilterIds = null;
-                                    _districtFilterLabel = '';
-                                    _mapSelectedState = null;
-                                  });
-                                  _loadAll();
-                                },
-                              ),
-                            ],
+              _buildHeader(context),
+              if (_countries.length > 1)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    tokens.spaceLg,
+                    0,
+                    tokens.spaceLg,
+                    tokens.spaceXs,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
+                      child: Row(
+                        children: <Widget>[
+                          for (final (idx, c)
+                              in _countries.indexed) ...<Widget>[
+                            if (idx > 0) SizedBox(width: tokens.spaceXs),
+                            DesignChip(
+                              label: '${c.code} · ${c.name}',
+                              selected: c.code == _selectedCountry,
+                              onTap: () {
+                                if (_selectedCountry == c.code) return;
+                                setState(() {
+                                  _selectedCountry = c.code;
+                                  _subdivisionFilter = '';
+                                  _districtPlateFilterIds = null;
+                                  _districtFilterLabel = '';
+                                  _mapSelectedState = null;
+                                });
+                                _loadAll();
+                              },
+                            ),
                           ],
-                        ),
+                        ],
                       ),
                     ),
-                    DesignIconButton(
-                      icon: Icons.compare_arrows_rounded,
-                      tooltip: 'Mit Spieler vergleichen',
-                      semanticLabel: 'Mit Spieler vergleichen',
-                      onPressed: _startCompareWithPicker,
-                    ),
-                    DesignIconButton(
-                      icon: Icons.settings_outlined,
-                      tooltip: 'Kennzeichensammler-Einstellungen',
-                      semanticLabel: 'Kennzeichensammler-Einstellungen',
-                      onPressed: _openSettings,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
               Padding(
                 padding: EdgeInsets.symmetric(
                   horizontal: tokens.spaceLg,

@@ -241,6 +241,10 @@ class _ArcadeScreenState extends State<ArcadeScreen> {
   }
 
   void _openScoreboard(ArcadeGame game) {
+    if (game.slug == 'doomlings') {
+      context.push('/karriere/doomlings');
+      return;
+    }
     context.push('/arcade/${game.slug}', extra: game);
   }
 

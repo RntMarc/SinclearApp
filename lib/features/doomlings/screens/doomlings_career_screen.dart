@@ -6,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/theme/design_theme.dart';
+import '../../../design/widgets/composite/design_bottom_sheet.dart';
 import '../../../design/widgets/composite/design_refresh_indicator.dart';
 import '../../../design/widgets/composite/design_stat_tile.dart';
 import '../../../design/widgets/composite/design_subpage_header.dart';
 import '../../../design/widgets/composite/design_tab_bar.dart';
+import '../../../design/widgets/composite/design_toast.dart';
 import '../../../design/widgets/foundation/design_surface.dart';
 import '../../../design/widgets/foundation/design_text.dart';
 import '../../../design/widgets/primitives/design_avatar.dart';
@@ -17,10 +19,12 @@ import '../../../design/widgets/primitives/design_badge.dart';
 import '../../../design/widgets/primitives/design_button.dart';
 import '../../../design/widgets/primitives/design_card.dart';
 import '../../../design/widgets/primitives/design_chip.dart';
+import '../../../design/widgets/primitives/design_divider.dart';
 import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
 import '../models/doomlings_models.dart';
 import '../widgets/doomlings_card_widget.dart';
+import '../widgets/doomlings_trait_piles.dart';
 
 /// Karriere-Ansicht für Doomlings (`/karriere/doomlings`, analog Bowling).
 ///
@@ -44,6 +48,7 @@ class _DoomlingsCareerScreenState extends State<DoomlingsCareerScreen> {
   DoomlingsUserStats? _myStats;
   List<DoomlingsLeaderboardEntry> _leaderboard = const [];
   List<Map<String, dynamic>> _tabletop = const [];
+  DoomlingsCatalog? _catalog;
 
   @override
   void didChangeDependencies() {
@@ -52,6 +57,241 @@ class _DoomlingsCareerScreenState extends State<DoomlingsCareerScreen> {
       _hasLoaded = true;
       unawaited(_load());
     }
+  }
+
+  Future<DoomlingsCatalog?> _ensureCatalog() async {
+    if (_catalog != null) return _catalog;
+    try {
+      final cat = await AppScope.of(context).doomlings.getCatalog();
+      if (mounted) setState(() => _catalog = cat);
+      return cat;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _openHistoryMatch(Map<String, dynamic> h) async {
+    final matchId = h['matchId'] as String? ?? '';
+    if (matchId.isEmpty) return;
+    if (h['source'] == 'online') {
+      await context.push('/arcade/doomlings/matches/$matchId');
+      return;
+    }
+    await _openTabletopMatchDetail(matchId);
+  }
+
+  Future<void> _openTabletopMatchDetail(
+    String matchId, {
+    Map<String, dynamic>? initialData,
+  }) async {
+    final dl = AppScope.of(context).doomlings;
+    Map<String, dynamic>? match = initialData;
+    DoomlingsCatalog? catalog;
+    try {
+      final results = await Future.wait([
+        _ensureCatalog(),
+        if (match == null)
+          dl.getTabletopMatch(matchId)
+        else
+          Future.value(match),
+      ]);
+      catalog = results[0] as DoomlingsCatalog?;
+      match = results[1] as Map<String, dynamic>?;
+    } catch (e) {
+      if (!mounted) return;
+      showDesignToast(
+        context,
+        describeApiError(
+          e,
+          fallback: 'Tischrunde konnte nicht geladen werden.',
+        ),
+        tone: DesignToastTone.danger,
+      );
+      return;
+    }
+    if (!mounted || match == null) return;
+    final detail = match;
+    final byKey = catalog?.byKey ?? const <String, DoomlingsCard>{};
+    final lang = dl.cardCache.language;
+    final finalCatKey = detail['finalCatastropheKey'] as String?;
+    final finalCat = finalCatKey != null ? byKey[finalCatKey] : null;
+    final players = (detail['players'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+
+    await showDesignSheet<void>(
+      context: context,
+      child: Builder(
+        builder: (ctx) {
+          final tokens = DesignTheme.of(ctx);
+          return SizedBox(
+            height: MediaQuery.sizeOf(ctx).height * 0.82,
+            child: ListView(
+              padding: EdgeInsets.only(bottom: tokens.spaceXl),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: DesignText(
+                        detail['title'] as String? ?? 'Tischrunde',
+                        style: DesignTextStyle.subtitle,
+                        linkify: false,
+                      ),
+                    ),
+                    DesignBadge(
+                      label: detail['playedDate'] as String? ?? 'Tischrunde',
+                      color: tokens.surfaceVariant,
+                    ),
+                  ],
+                ),
+                if (detail['locationName'] is String &&
+                    (detail['locationName'] as String).isNotEmpty) ...[
+                  SizedBox(height: tokens.spaceXs),
+                  DesignText(
+                    'Ort: ${detail['locationName']}',
+                    style: DesignTextStyle.label,
+                    color: tokens.textLow,
+                    linkify: false,
+                  ),
+                ],
+                if (detail['notes'] is String &&
+                    (detail['notes'] as String).isNotEmpty) ...[
+                  SizedBox(height: tokens.spaceXs),
+                  DesignText(
+                    detail['notes'] as String,
+                    style: DesignTextStyle.body,
+                    color: tokens.textLow,
+                    linkify: false,
+                  ),
+                ],
+                if (finalCat != null) ...[
+                  SizedBox(height: tokens.spaceMd),
+                  Container(
+                    padding: EdgeInsets.all(tokens.spaceSm),
+                    decoration: BoxDecoration(
+                      color: tokens.warning.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(tokens.radiusMd),
+                      border: Border.all(
+                        color: tokens.warning.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        DoomlingsCardTile(
+                          card: finalCat,
+                          cache: dl.cardCache,
+                          width: 64,
+                          onTap: () => showDoomlingsCardDetailSheet(
+                            ctx,
+                            card: finalCat,
+                            cache: dl.cardCache,
+                          ),
+                        ),
+                        SizedBox(width: tokens.spaceSm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              DesignBadge(
+                                label: "World's End",
+                                color: tokens.warning,
+                              ),
+                              SizedBox(height: tokens.spaceXs / 2),
+                              DesignText(
+                                finalCat.name(lang),
+                                style: DesignTextStyle.subtitle,
+                                linkify: false,
+                              ),
+                              if (finalCat.finalCatastrophe(lang) != null)
+                                DesignText(
+                                  finalCat.finalCatastrophe(lang)!,
+                                  style: DesignTextStyle.label,
+                                  color: tokens.textLow,
+                                  linkify: false,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                SizedBox(height: tokens.spaceMd),
+                const DesignDivider(),
+                SizedBox(height: tokens.spaceMd),
+                for (final (idx, p) in players.indexed) ...[
+                  if (idx > 0) SizedBox(height: tokens.spaceMd),
+                  Builder(
+                    builder: (_) {
+                      final name =
+                          p['displayName'] as String? ??
+                          p['guestName'] as String? ??
+                          'Spieler';
+                      final cards = (p['cards'] as List<dynamic>? ?? const [])
+                          .map((e) => e.toString())
+                          .toList();
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              DesignBadge(
+                                label: '#${p['placement'] ?? idx + 1}',
+                                color: p['isWinner'] == true
+                                    ? tokens.warning
+                                    : tokens.surfaceVariant,
+                              ),
+                              SizedBox(width: tokens.spaceSm),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    DesignText(
+                                      name,
+                                      style: DesignTextStyle.subtitle,
+                                      linkify: false,
+                                    ),
+                                    DesignText(
+                                      "Basis ${p['faceValueScore'] ?? 0} · Bonus ${p['bonusScore'] ?? 0} · World's End ${p['catastropheScore'] ?? 0} · Genpool ${p['genePool'] ?? 5}",
+                                      style: DesignTextStyle.label,
+                                      color: tokens.textLow,
+                                      linkify: false,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              DesignBadge(
+                                label: '${p['totalScore'] ?? 0} Pkt.',
+                                color: p['isWinner'] == true
+                                    ? tokens.success
+                                    : tokens.primary,
+                              ),
+                            ],
+                          ),
+                          if (cards.isNotEmpty) ...[
+                            SizedBox(height: tokens.spaceSm),
+                            DoomlingsColorTraitPiles(
+                              traitKeys: cards,
+                              byKey: byKey,
+                              cache: dl.cardCache,
+                              cardWidth: 96,
+                              overlapStep: 40,
+                              padding: EdgeInsets.zero,
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _load() async {
@@ -280,6 +520,7 @@ class _DoomlingsCareerScreenState extends State<DoomlingsCareerScreen> {
           for (final (idx, h) in s.history.take(20).indexed) ...[
             if (idx > 0) SizedBox(height: tokens.spaceMd),
             DesignCard(
+              onTap: () => unawaited(_openHistoryMatch(h)),
               child: Row(
                 children: [
                   Expanded(
@@ -293,7 +534,7 @@ class _DoomlingsCareerScreenState extends State<DoomlingsCareerScreen> {
                         ),
                         SizedBox(height: tokens.spaceXs),
                         DesignText(
-                          '${h['source'] == 'online' ? 'Online' : 'Tischrunde'} · Platz ${h['placement']}',
+                          '${h['source'] == 'online' ? 'Online · Endzustand & Log' : 'Tischrunde · Details'} · Platz ${h['placement']}',
                           style: DesignTextStyle.label,
                           color: tokens.textLow,
                           linkify: false,
@@ -306,6 +547,12 @@ class _DoomlingsCareerScreenState extends State<DoomlingsCareerScreen> {
                     color: h['isWinner'] == true
                         ? tokens.success
                         : tokens.surfaceVariant,
+                  ),
+                  SizedBox(width: tokens.spaceXs),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: tokens.textLow,
                   ),
                 ],
               ),
@@ -431,6 +678,12 @@ class _DoomlingsCareerScreenState extends State<DoomlingsCareerScreen> {
           for (final (idx, m) in _tabletop.indexed) ...[
             if (idx > 0) SizedBox(height: tokens.spaceMd),
             DesignCard(
+              onTap: () => unawaited(
+                _openTabletopMatchDetail(
+                  m['id'] as String? ?? '',
+                  initialData: m,
+                ),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

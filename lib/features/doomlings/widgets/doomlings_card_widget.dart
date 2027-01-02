@@ -152,13 +152,26 @@ class _DoomlingsCardTileState extends State<DoomlingsCardTile> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        DesignText(
-                          widget.card.nameDe,
-                          style: DesignTextStyle.label,
-                          color: tokens.mediaForeground,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          linkify: false,
+                        Row(
+                          children: [
+                            if (widget.card.pointsLabel.isNotEmpty) ...[
+                              DesignBadge(
+                                label: widget.card.pointsLabel,
+                                color: tokens.primary,
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Expanded(
+                              child: DesignText(
+                                widget.card.nameDe,
+                                style: DesignTextStyle.label,
+                                color: tokens.mediaForeground,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                linkify: false,
+                              ),
+                            ),
+                          ],
                         ),
                         if (widget.card.textDe.isNotEmpty &&
                             widget.width >= 150)

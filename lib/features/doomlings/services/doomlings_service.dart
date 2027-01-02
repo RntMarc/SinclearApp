@@ -408,6 +408,14 @@ class DoomlingsService {
     return data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
+  Future<Map<String, dynamic>> getTabletopMatch(String matchId) async {
+    final json = await _api.get(
+      '/games/doomlings/tabletop-matches/$matchId',
+      token: await _token(),
+    );
+    return json['data'] as Map<String, dynamic>? ?? const {};
+  }
+
   Future<Map<String, dynamic>> createTabletopMatch(
     Map<String, dynamic> payload,
   ) async {

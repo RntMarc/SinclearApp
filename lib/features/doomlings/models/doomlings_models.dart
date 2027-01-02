@@ -296,6 +296,10 @@ class DoomlingsPlayerState {
     required this.traitPile,
     required this.dominantCount,
     required this.denialActive,
+    this.faithColorMap,
+    this.sentienceColor,
+    this.viralColor,
+    this.deusExBonus = 0,
   });
 
   final int seatIndex;
@@ -309,8 +313,21 @@ class DoomlingsPlayerState {
   final List<String> traitPile;
   final int dominantCount;
   final bool denialActive;
+  final Map<String, String>? faithColorMap;
+  final String? sentienceColor;
+  final String? viralColor;
+  final int deusExBonus;
 
   factory DoomlingsPlayerState.fromJson(Map<String, dynamic> json) {
+    final rawFaith = json['faithColorMap'];
+    Map<String, String>? faithMap;
+    if (rawFaith is Map) {
+      final from = rawFaith['from']?.toString();
+      final to = rawFaith['to']?.toString();
+      if (from != null && to != null && from.isNotEmpty && to.isNotEmpty) {
+        faithMap = {'from': from, 'to': to};
+      }
+    }
     return DoomlingsPlayerState(
       seatIndex: (json['seatIndex'] as num?)?.toInt() ?? 0,
       userId: json['userId'] as String? ?? '',
@@ -326,6 +343,10 @@ class DoomlingsPlayerState {
           .toList(),
       dominantCount: (json['dominantCount'] as num?)?.toInt() ?? 0,
       denialActive: json['denialActive'] == true,
+      faithColorMap: faithMap,
+      sentienceColor: json['sentienceColor'] as String?,
+      viralColor: json['viralColor'] as String?,
+      deusExBonus: (json['deusExBonus'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -339,6 +360,7 @@ class DoomlingsGameState {
     required this.catastrophesRevealed,
     this.effectiveFinalCatastropheKey,
     required this.traitDeckCount,
+    this.discardPile = const <String>[],
     required this.discardPileCount,
     this.discardTopCardKey,
     required this.ageDeckRemaining,
@@ -365,6 +387,7 @@ class DoomlingsGameState {
   final List<String> catastrophesRevealed;
   final String? effectiveFinalCatastropheKey;
   final int traitDeckCount;
+  final List<String> discardPile;
   final int discardPileCount;
   final String? discardTopCardKey;
   final int ageDeckRemaining;
@@ -401,6 +424,9 @@ class DoomlingsGameState {
               : const <String>[],
         )
         .toList();
+    final parsedDiscard = (json['discardPile'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .toList();
 
     return DoomlingsGameState(
       phase: json['phase'] as String? ?? 'player_turn',
@@ -414,6 +440,7 @@ class DoomlingsGameState {
       effectiveFinalCatastropheKey:
           json['effectiveFinalCatastropheKey'] as String?,
       traitDeckCount: (json['traitDeckCount'] as num?)?.toInt() ?? 0,
+      discardPile: parsedDiscard,
       discardPileCount: (json['discardPileCount'] as num?)?.toInt() ?? 0,
       discardTopCardKey: json['discardTopCardKey'] as String?,
       ageDeckRemaining: (json['ageDeckRemaining'] as num?)?.toInt() ?? 0,

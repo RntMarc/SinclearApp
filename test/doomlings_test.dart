@@ -9,6 +9,7 @@ import 'package:sinclear_beyond/features/doomlings/screens/doomlings_match_scree
 import 'package:sinclear_beyond/features/doomlings/services/doomlings_card_cache_service.dart';
 import 'package:sinclear_beyond/features/doomlings/services/doomlings_service.dart';
 import 'package:sinclear_beyond/features/doomlings/widgets/doomlings_era_tracker.dart';
+import 'package:sinclear_beyond/features/doomlings/widgets/doomlings_event_log.dart';
 import 'package:sinclear_beyond/features/doomlings/widgets/doomlings_table_animations.dart';
 import 'package:sinclear_beyond/features/doomlings/widgets/doomlings_trait_piles.dart';
 import 'package:sinclear_beyond/features/notifications/models/notification_item.dart';
@@ -240,17 +241,22 @@ void main() {
   });
 
   group('Doomlings color-grouped trait piles', () {
-    DoomlingsCard card(String key, List<String> colors) =>
-        DoomlingsCard.fromJson({
-          'cardKey': key,
-          'cardType': 'trait',
-          'colors': colors,
-          'en': {'name': key, 'text': ''},
-          'de': {'name': key, 'text': ''},
-        });
+    DoomlingsCard card(
+      String key,
+      List<String> colors, {
+      List<String> subtypes = const [],
+    }) => DoomlingsCard.fromJson({
+      'cardKey': key,
+      'cardType': 'trait',
+      'colors': colors,
+      'subtypes': subtypes,
+      'en': {'name': key, 'text': ''},
+      'de': {'name': key, 'text': ''},
+    });
 
-    test('groups traits into color buckets with dedicated multi column', () {
+    test('groups dominants separately first, then color buckets and multi', () {
       final byKey = <String, DoomlingsCard>{
+        't-dom': card('t-dom', ['red'], subtypes: const ['dominant']),
         't-red': card('t-red', ['red']),
         't-blue': card('t-blue', ['blue']),
         't-dual': card('t-dual', ['green', 'purple']),
@@ -261,20 +267,24 @@ void main() {
       final groups = groupDoomlingsTraitsByColor([
         't-cl',
         't-red',
+        't-dom',
         't-dual',
         't-blue',
         't-blue-2',
       ], byKey);
 
       expect(groups.map((g) => g.bucketKey).toList(), [
+        'dominant',
         'blue',
         'red',
         'multi',
         'colorless',
       ]);
-      expect(groups[0].cardKeys, ['t-blue', 't-blue-2']);
-      expect(groups[2].label, 'Mehrfarbig');
-      expect(groups[2].cardKeys, ['t-dual']);
+      expect(groups[0].label, 'Dominant');
+      expect(groups[0].cardKeys, ['t-dom']);
+      expect(groups[1].cardKeys, ['t-blue', 't-blue-2']);
+      expect(groups[3].label, 'Mehrfarbig');
+      expect(groups[3].cardKeys, ['t-dual']);
     });
   });
 
@@ -496,5 +506,110 @@ void main() {
         expect(progress.nextCatastropheNumber, 3);
       },
     );
+
+    test(
+      'ignores age-the-birth-of-life so Age of Dracula is never mislabeled as catastrophe',
+      () {
+        final byKey = <String, DoomlingsCard>{
+          'age-the-birth-of-life': DoomlingsCard.fromJson({
+            'cardKey': 'age-the-birth-of-life',
+            'cardType': 'age',
+            'en': {'name': 'The Birth of Life', 'text': ''},
+            'de': {'name': 'Die Geburt des Lebens', 'text': ''},
+          }),
+          'age-age-of-dracula': DoomlingsCard.fromJson({
+            'cardKey': 'age-age-of-dracula',
+            'cardType': 'age',
+            'en': {'name': 'Age of Dracula', 'text': ''},
+            'de': {'name': 'Zeitalter von Dracula', 'text': ''},
+          }),
+          'catastrophe-ice-age': DoomlingsCard.fromJson({
+            'cardKey': 'catastrophe-ice-age',
+            'cardType': 'catastrophe',
+            'en': {'name': 'Ice Age', 'text': ''},
+            'de': {'name': 'Eiszeit', 'text': ''},
+          }),
+        };
+        final state = makeState(
+          ageDeckRemaining: 7,
+          eras: [
+            [
+              'age-the-birth-of-life',
+              'age-1',
+              'age-2',
+              'age-3',
+              'catastrophe-ice-age',
+            ],
+            ['age-age-of-dracula'],
+            const [],
+          ],
+          cats: ['catastrophe-ice-age'],
+        );
+        final progress = computeDoomlingsEraProgress(state, byKey);
+        expect(progress.consumedTotal, 5);
+        expect(progress.piles[0].slots, [
+          DoomlingsEraSlotKind.age,
+          DoomlingsEraSlotKind.age,
+          DoomlingsEraSlotKind.age,
+          DoomlingsEraSlotKind.catastrophe,
+        ]);
+        expect(progress.piles[1].slots[0], DoomlingsEraSlotKind.age);
+      },
+    );
+  });
+
+  group('Doomlings discard pile & chronological event log', () {
+    test('parses discardPile and formats events chronologically', () {
+      final state = DoomlingsGameState.fromJson({
+        'phase': 'player_turn',
+        'currentEra': 1,
+        'currentAgeKey': 'age-the-birth-of-life',
+        'catastrophesRevealed': const [],
+        'traitDeckCount': 30,
+        'discardPile': ['trait-bark', 'trait-adorable'],
+        'discardPileCount': 2,
+        'discardTopCardKey': 'trait-adorable',
+        'ageDeckRemaining': 12,
+        'firstPlayerSeat': 0,
+        'activePlayerSeat': 0,
+        'players': const [],
+      });
+      expect(state.discardPile, ['trait-bark', 'trait-adorable']);
+
+      final players = [
+        DoomlingsMatchPlayer.fromJson({
+          'seatIndex': 0,
+          'userId': 'u-1',
+          'displayName': 'Marc',
+        }),
+      ];
+      final byKey = {
+        'trait-adorable': DoomlingsCard.fromJson({
+          'cardKey': 'trait-adorable',
+          'cardType': 'trait',
+          'en': {'name': 'Adorable', 'text': ''},
+          'de': {'name': 'Bezaubernd', 'text': ''},
+        }),
+      };
+
+      final log = formatDoomlingsEventLog(
+        events: [
+          {
+            'seq': 2,
+            'actorUserId': 'u-1',
+            'eventType': 'trait_played',
+            'payload': {'cardKey': 'trait-adorable'},
+          },
+          {'seq': 1, 'eventType': 'match_started', 'payload': {}},
+        ],
+        players: players,
+        byKey: byKey,
+        lang: DoomlingsCardLanguage.english,
+      );
+      expect(log.map((e) => e.seq).toList(), [1, 2]);
+      expect(log[1].summary, contains('Marc'));
+      expect(log[1].summary, contains('Adorable'));
+      expect(log[1].summary, contains('Trait Pile'));
+    });
   });
 }
