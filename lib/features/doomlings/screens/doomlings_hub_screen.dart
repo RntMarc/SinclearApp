@@ -43,7 +43,8 @@ class DoomlingsHubScreen extends StatefulWidget {
   State<DoomlingsHubScreen> createState() => _DoomlingsHubScreenState();
 }
 
-class _DoomlingsHubScreenState extends State<DoomlingsHubScreen> {
+class _DoomlingsHubScreenState extends State<DoomlingsHubScreen>
+    with WidgetsBindingObserver {
   late int _tabIndex = widget.initialTab.clamp(0, 2);
   String _matchFilter = 'mine';
   List<DoomlingsMatchSummary> _matches = const [];
@@ -51,6 +52,13 @@ class _DoomlingsHubScreenState extends State<DoomlingsHubScreen> {
   bool _loadingMatches = true;
   String? _error;
   bool _hasLoaded = false;
+  Future<void> Function()? _unwatchUser;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void didChangeDependencies() {
@@ -61,11 +69,44 @@ class _DoomlingsHubScreenState extends State<DoomlingsHubScreen> {
     }
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_loadMatches(silent: true));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_unwatchUser?.call());
+    super.dispose();
+  }
+
   Future<void> _bootstrap() async {
-    final dl = AppScope.of(context).doomlings;
+    final scope = AppScope.of(context);
+    final dl = scope.doomlings;
     await dl.cardCache.ensureInitialized();
     unawaited(_loadCatalog());
     await _loadMatches();
+    if (!mounted) return;
+    final userId = scope.auth.userId;
+    if (userId != null && userId.isNotEmpty) {
+      final cleanup = await dl.watchUserMatches(
+        userId,
+        () {
+          if (mounted) unawaited(_loadMatches(silent: true));
+        },
+        onResync: () {
+          if (mounted) unawaited(_loadMatches(silent: true));
+        },
+      );
+      if (!mounted) {
+        await cleanup();
+      } else {
+        _unwatchUser = cleanup;
+      }
+    }
   }
 
   Future<void> _loadCatalog() async {
@@ -78,11 +119,13 @@ class _DoomlingsHubScreenState extends State<DoomlingsHubScreen> {
     }
   }
 
-  Future<void> _loadMatches() async {
-    setState(() {
-      _loadingMatches = true;
-      _error = null;
-    });
+  Future<void> _loadMatches({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loadingMatches = true;
+        _error = null;
+      });
+    }
     try {
       final list = await AppScope.of(
         context,
@@ -91,16 +134,19 @@ class _DoomlingsHubScreenState extends State<DoomlingsHubScreen> {
       setState(() {
         _matches = list;
         _loadingMatches = false;
+        _error = null;
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _error = describeApiError(
-          e,
-          fallback: 'Partien konnten nicht geladen werden.',
-        );
-        _loadingMatches = false;
-      });
+      if (!silent) {
+        setState(() {
+          _error = describeApiError(
+            e,
+            fallback: 'Partien konnten nicht geladen werden.',
+          );
+          _loadingMatches = false;
+        });
+      }
     }
   }
 

@@ -231,14 +231,66 @@ class DoomlingsService {
     );
   }
 
+  /// Entscheidet, ob ein eingehendes Echtzeit-Event einen Reload auslösen muss.
+  ///
+  /// Lobby-Events (`player_joined`, `player_left`, `player_declined`,
+  /// `players_invited`) erhöhen `stateVersion` serverseitig nicht, müssen aber
+  /// trotzdem sofort neu geladen werden.
+  static bool shouldReloadMatch({
+    required DoomlingsMatchDetail? current,
+    required int remoteVersion,
+    required String eventType,
+  }) {
+    if (current == null) return true;
+    if (remoteVersion > current.stateVersion) return true;
+    if (current.status == 'lobby') return true;
+    return eventType == 'match_deleted';
+  }
+
   /// Öffnet eine Echtzeit-Subscription auf `doomlings:<matchId>` über Centrifugo.
   ///
+  /// Meldet Spielzug-Updates (`stateVersion`) und Lobby-Events (`eventType`).
+  /// Nach Reconnects oder Recovery-Lücken wird [onResync] aufgerufen.
   /// Gibt ein Cleanup-Callback zurück. Fehler degradieren still auf Pull/Polling.
   Future<Future<void> Function()> watchMatch(
     String matchId,
-    void Function(int stateVersion) onUpdate,
-  ) async {
+    void Function(int stateVersion, String eventType) onUpdate, {
+    void Function()? onResync,
+  }) => _watchChannel(
+    'doomlings:$matchId',
+    onPublication: (data) {
+      final ver = (data['stateVersion'] as num?)?.toInt() ?? 0;
+      final eventType = data['eventType'] as String? ?? '';
+      onUpdate(ver, eventType);
+    },
+    onResync: onResync,
+  );
+
+  /// Öffnet eine Echtzeit-Subscription auf `user:<userId>` für Lobby-Einladungen
+  /// und Zug-Updates in der Partien-Übersicht.
+  Future<Future<void> Function()> watchUserMatches(
+    String userId,
+    void Function() onUpdate, {
+    void Function()? onResync,
+  }) => _watchChannel(
+    'user:$userId',
+    onPublication: (data) {
+      if (data['type'] == 'doomlings_match_updated') {
+        onUpdate();
+      }
+    },
+    onResync: onResync,
+  );
+
+  Future<Future<void> Function()> _watchChannel(
+    String channel, {
+    required void Function(Map<String, dynamic> data) onPublication,
+    void Function()? onResync,
+  }) async {
     centrifuge.Client? client;
+    var closed = false;
+    var everConnected = false;
+
     try {
       final tokenInfo = await _auth.getCentrifugoToken();
       if (tokenInfo.url.isEmpty || tokenInfo.token.isEmpty) {
@@ -254,26 +306,74 @@ class DoomlingsService {
           },
         ),
       );
-      final sub = client.newSubscription('doomlings:$matchId');
+
+      client.connected.listen((_) {
+        if (closed) return;
+        if (everConnected) {
+          _log.info('Reconnected to Centrifugo ($channel)');
+          onResync?.call();
+        } else {
+          _log.info('Connected to Centrifugo ($channel)');
+        }
+        everConnected = true;
+      });
+      client.disconnected.listen((event) {
+        if (closed) return;
+        _log.warning(
+          'Disconnected from Centrifugo ($channel): '
+          'code=${event.code} reason=${event.reason}',
+        );
+      });
+      client.error.listen((event) {
+        if (closed) return;
+        _log.warning('Centrifugo client error ($channel): ${event.error}');
+      });
+
+      final sub = client.newSubscription(channel);
       sub.publication.listen((event) {
+        if (closed) return;
         try {
-          final data =
-              jsonDecode(utf8.decode(event.data)) as Map<String, dynamic>;
-          final ver = (data['stateVersion'] as num?)?.toInt() ?? 0;
-          onUpdate(ver);
+          final decoded = jsonDecode(utf8.decode(event.data));
+          if (decoded is Map<String, dynamic>) {
+            onPublication(decoded);
+          }
         } catch (e) {
-          _log.fine('Failed to parse doomlings realtime event: $e');
+          _log.fine('Failed to parse doomlings realtime event ($channel): $e');
         }
       });
-      await sub.subscribe();
-      await client.connect();
-    } catch (e) {
-      _log.warning('Centrifugo doomlings watch failed: $e');
+      sub.subscribed.listen((event) {
+        if (closed) return;
+        _log.info(
+          'Subscribed to $channel '
+          '(wasRecovering=${event.wasRecovering}, '
+          'recovered=${event.recovered})',
+        );
+        if (event.wasRecovering && !event.recovered) {
+          onResync?.call();
+        }
+      });
+      sub.unsubscribed.listen((event) {
+        if (closed) return;
+        _log.warning(
+          'Unsubscribed from $channel: '
+          'code=${event.code} reason=${event.reason}',
+        );
+      });
+      sub.error.listen((event) {
+        if (closed) return;
+        _log.warning('Subscription error on $channel: ${event.error}');
+      });
+
+      unawaited(sub.subscribe());
+      unawaited(client.connect());
+    } catch (e, st) {
+      _log.warning('Centrifugo doomlings watch failed ($channel)', e, st);
     }
 
     return () async {
+      closed = true;
       try {
-        await client?.disconnect();
+        await client?.close();
       } catch (_) {}
     };
   }

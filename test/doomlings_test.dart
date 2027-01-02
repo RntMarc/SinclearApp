@@ -5,7 +5,12 @@ import 'package:sinclear_beyond/core/network/api_client.dart';
 import 'package:sinclear_beyond/core/storage/token_storage.dart';
 import 'package:sinclear_beyond/features/auth/services/auth_service.dart';
 import 'package:sinclear_beyond/features/doomlings/models/doomlings_models.dart';
+import 'package:sinclear_beyond/features/doomlings/screens/doomlings_match_screen.dart';
 import 'package:sinclear_beyond/features/doomlings/services/doomlings_card_cache_service.dart';
+import 'package:sinclear_beyond/features/doomlings/services/doomlings_service.dart';
+import 'package:sinclear_beyond/features/doomlings/widgets/doomlings_era_tracker.dart';
+import 'package:sinclear_beyond/features/doomlings/widgets/doomlings_table_animations.dart';
+import 'package:sinclear_beyond/features/doomlings/widgets/doomlings_trait_piles.dart';
 import 'package:sinclear_beyond/features/notifications/models/notification_item.dart';
 import 'package:sinclear_beyond/features/notifications/services/notification_service.dart';
 
@@ -173,5 +178,323 @@ void main() {
       expect(service.unreadIdsForDoomlingsMatch('match-99'), ['notif-2']);
       expect(service.unreadIdsForDoomlingsMatch('other'), isEmpty);
     });
+  });
+
+  group('DoomlingsService realtime reload rules', () {
+    DoomlingsMatchDetail makeMatch({
+      required String status,
+      required int stateVersion,
+    }) => DoomlingsMatchDetail.fromJson({
+      'id': 'match-1',
+      'title': 'Test',
+      'mode': 'live',
+      'status': status,
+      'stateVersion': stateVersion,
+      'currentEra': 1,
+      'catastropheCount': 0,
+      'phase': status == 'lobby' ? 'lobby' : 'player_turn',
+      'timezone': 'Europe/Berlin',
+      'players': const [],
+      'events': const [],
+    });
+
+    test('reloads lobby events even when stateVersion did not change', () {
+      final lobby = makeMatch(status: 'lobby', stateVersion: 1);
+      expect(
+        DoomlingsService.shouldReloadMatch(
+          current: lobby,
+          remoteVersion: 1,
+          eventType: 'player_joined',
+        ),
+        isTrue,
+      );
+    });
+
+    test('reloads active match on higher stateVersion or match_deleted', () {
+      final active = makeMatch(status: 'active', stateVersion: 5);
+      expect(
+        DoomlingsService.shouldReloadMatch(
+          current: active,
+          remoteVersion: 5,
+          eventType: 'action_applied',
+        ),
+        isFalse,
+      );
+      expect(
+        DoomlingsService.shouldReloadMatch(
+          current: active,
+          remoteVersion: 6,
+          eventType: 'action_applied',
+        ),
+        isTrue,
+      );
+      expect(
+        DoomlingsService.shouldReloadMatch(
+          current: active,
+          remoteVersion: 5,
+          eventType: 'match_deleted',
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  group('Doomlings color-grouped trait piles', () {
+    DoomlingsCard card(String key, List<String> colors) =>
+        DoomlingsCard.fromJson({
+          'cardKey': key,
+          'cardType': 'trait',
+          'colors': colors,
+          'en': {'name': key, 'text': ''},
+          'de': {'name': key, 'text': ''},
+        });
+
+    test('groups traits into color buckets with dedicated multi column', () {
+      final byKey = <String, DoomlingsCard>{
+        't-red': card('t-red', ['red']),
+        't-blue': card('t-blue', ['blue']),
+        't-dual': card('t-dual', ['green', 'purple']),
+        't-cl': card('t-cl', ['colorless']),
+        't-blue-2': card('t-blue-2', ['blue']),
+      };
+
+      final groups = groupDoomlingsTraitsByColor([
+        't-cl',
+        't-red',
+        't-dual',
+        't-blue',
+        't-blue-2',
+      ], byKey);
+
+      expect(groups.map((g) => g.bucketKey).toList(), [
+        'blue',
+        'red',
+        'multi',
+        'colorless',
+      ]);
+      expect(groups[0].cardKeys, ['t-blue', 't-blue-2']);
+      expect(groups[2].label, 'Mehrfarbig');
+      expect(groups[2].cardKeys, ['t-dual']);
+    });
+  });
+
+  group('Doomlings prompt classification & transition diff', () {
+    test('distinguishes own-hand prompts from opponent-hand prompts', () {
+      expect(isDoomlingsOwnHandPrompt({'op': 'discard_hand'}), isTrue);
+      expect(isDoomlingsOwnHandPrompt({'op': 'stabilize_discard'}), isTrue);
+      expect(isDoomlingsOwnHandPrompt({'op': 'give_hand_card'}), isTrue);
+      expect(isDoomlingsOwnHandPrompt({'op': 'play_hand_card_now'}), isTrue);
+      expect(isDoomlingsOwnHandPrompt({'op': 'brave_actor_steal'}), isFalse);
+      expect(isDoomlingsOwnHandPrompt({'op': 'nosy_steal_and_play'}), isFalse);
+      expect(
+        isDoomlingsOwnHandPrompt({'op': 'replay_action_from_pile'}),
+        isFalse,
+      );
+      expect(isDoomlingsOwnHandPrompt(null), isFalse);
+    });
+
+    test('detects played, discarded, drawn cards, turn & age changes', () {
+      DoomlingsMatchDetail snapshot({
+        required int version,
+        required String ageKey,
+        required int waitingSeat,
+        required List<String> hand,
+        required List<String> pile,
+        List<Map<String, dynamic>> events = const [],
+        List<String> cats = const [],
+      }) => DoomlingsMatchDetail.fromJson({
+        'id': 'm-1',
+        'title': 'Live',
+        'mode': 'live',
+        'status': 'active',
+        'stateVersion': version,
+        'currentEra': 1,
+        'catastropheCount': cats.length,
+        'phase': 'player_turn',
+        'players': const [],
+        'events': events,
+        'state': {
+          'phase': 'player_turn',
+          'currentEra': 1,
+          'currentAgeKey': ageKey,
+          'catastrophesRevealed': cats,
+          'traitDeckCount': 50,
+          'discardPileCount': 2,
+          'ageDeckRemaining': 8,
+          'firstPlayerSeat': 0,
+          'activePlayerSeat': waitingSeat,
+          'waitingOnSeat': waitingSeat,
+          'viewerSeat': 0,
+          'players': [
+            {
+              'seatIndex': 0,
+              'userId': 'u-0',
+              'username': 'Alice',
+              'displayName': 'Alice',
+              'genePool': 5,
+              'handCount': hand.length,
+              'hand': hand,
+              'traitPile': pile,
+              'dominantCount': 0,
+              'denialActive': false,
+            },
+            {
+              'seatIndex': 1,
+              'userId': 'u-1',
+              'username': 'Bob',
+              'displayName': 'Bob',
+              'genePool': 5,
+              'handCount': 4,
+              'traitPile': const [],
+              'dominantCount': 0,
+              'denialActive': false,
+            },
+          ],
+        },
+      });
+
+      final prev = snapshot(
+        version: 2,
+        ageKey: 'age-birth',
+        waitingSeat: 0,
+        hand: ['t-a', 't-a', 't-b'],
+        pile: ['t-old'],
+        events: [
+          {'seq': 1, 'eventType': 'match_started', 'payload': {}},
+        ],
+      );
+      final next = snapshot(
+        version: 3,
+        ageKey: 'cat-ice-age',
+        waitingSeat: 1,
+        hand: ['t-c', 't-d'],
+        pile: ['t-old', 't-a'],
+        cats: ['cat-ice-age'],
+        events: [
+          {'seq': 1, 'eventType': 'match_started', 'payload': {}},
+          {
+            'seq': 2,
+            'actorUserId': 'u-1',
+            'eventType': 'trait_played',
+            'payload': {'cardKey': 't-opp'},
+          },
+        ],
+      );
+
+      final diff = analyzeDoomlingsTransition(prev, next, const {});
+      expect(diff.revealedAgeKey, 'cat-ice-age');
+      expect(diff.revealedIsCatastrophe, isTrue);
+      expect(diff.turnChangedFromSeat, 0);
+      expect(diff.turnChangedToSeat, 1);
+      expect(diff.viewerDrawnCount, 2);
+      expect(diff.viewerPlayedCardKeys, ['t-a']);
+      expect(diff.viewerDiscardedCardKeys, ['t-a', 't-b']);
+      expect(diff.opponentPlayed.length, 1);
+      expect(diff.opponentPlayed.first.seatIndex, 1);
+      expect(diff.opponentPlayed.first.cardKey, 't-opp');
+    });
+  });
+
+  group('Doomlings 3x4 era progress tracker', () {
+    DoomlingsGameState makeState({
+      required int ageDeckRemaining,
+      required List<List<String>> eras,
+      List<String> cats = const [],
+      String phase = 'player_turn',
+    }) => DoomlingsGameState.fromJson({
+      'phase': phase,
+      'currentEra': (cats.length + 1).clamp(1, 3),
+      'currentAgeKey': eras.expand((e) => e).lastOrNull ?? 'age-birth-of-life',
+      'eras': eras,
+      'catastrophesRevealed': cats,
+      'traitDeckCount': 40,
+      'discardPileCount': 0,
+      'ageDeckRemaining': ageDeckRemaining,
+      'firstPlayerSeat': 0,
+      'activePlayerSeat': 0,
+      'players': const [],
+    });
+
+    test('parses eras and starts at 0/12 with 4 remaining in pile 1', () {
+      final state = makeState(
+        ageDeckRemaining: 12,
+        eras: [
+          ['age-birth-of-life'],
+          const [],
+          const [],
+        ],
+      );
+      expect(state.eras[0], ['age-birth-of-life']);
+      final progress = computeDoomlingsEraProgress(state, const {});
+      expect(progress.consumedTotal, 0);
+      expect(progress.activePileIndex, 0);
+      expect(progress.remainingInActivePile, 4);
+      expect(progress.nextCatastropheGuaranteed, isFalse);
+      expect(progress.activePileCatastrophePassed, isFalse);
+    });
+
+    test(
+      'flags guaranteed catastrophe when 3/4 in pile have no catastrophe',
+      () {
+        final state = makeState(
+          ageDeckRemaining: 9,
+          eras: [
+            ['age-birth-of-life', 'age-1', 'age-2', 'age-3'],
+            const [],
+            const [],
+          ],
+        );
+        final progress = computeDoomlingsEraProgress(state, const {});
+        expect(progress.consumedTotal, 3);
+        expect(progress.activePileIndex, 0);
+        expect(progress.remainingInActivePile, 1);
+        expect(progress.nextCatastropheGuaranteed, isTrue);
+        expect(progress.nextCatastropheNumber, 1);
+      },
+    );
+
+    test('marks remaining cards in pile as safe after early catastrophe', () {
+      final state = makeState(
+        ageDeckRemaining: 10,
+        eras: [
+          ['age-birth-of-life', 'age-1', 'cat-1'],
+          const [],
+          const [],
+        ],
+        cats: ['cat-1'],
+      );
+      final progress = computeDoomlingsEraProgress(state, const {});
+      expect(progress.consumedTotal, 2);
+      expect(progress.activePileIndex, 0);
+      expect(progress.activePileCatastrophePassed, isTrue);
+      expect(progress.remainingInActivePile, 2);
+      expect(progress.nextCatastropheGuaranteed, isFalse);
+      expect(progress.piles[0].slots, [
+        DoomlingsEraSlotKind.age,
+        DoomlingsEraSlotKind.catastrophe,
+        DoomlingsEraSlotKind.unrevealed,
+        DoomlingsEraSlotKind.unrevealed,
+      ]);
+    });
+
+    test(
+      'flags guaranteed World End on 11/12 with 2 catastrophes revealed',
+      () {
+        final state = makeState(
+          ageDeckRemaining: 1,
+          eras: [
+            ['age-birth-of-life', 'age-1', 'age-2', 'age-3', 'cat-1'],
+            ['age-4', 'age-5', 'age-6', 'cat-2'],
+            ['age-7', 'age-8', 'age-9'],
+          ],
+          cats: ['cat-1', 'cat-2'],
+        );
+        final progress = computeDoomlingsEraProgress(state, const {});
+        expect(progress.consumedTotal, 11);
+        expect(progress.activePileIndex, 2);
+        expect(progress.nextCatastropheGuaranteed, isTrue);
+        expect(progress.nextCatastropheNumber, 3);
+      },
+    );
   });
 }

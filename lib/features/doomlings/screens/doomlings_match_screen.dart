@@ -23,8 +23,34 @@ import '../../../design/widgets/primitives/design_icon_button.dart';
 import '../../../design/widgets/primitives/design_pulse_dot.dart';
 import '../../../design/widgets/primitives/design_spinner.dart';
 import '../models/doomlings_models.dart';
+import '../services/doomlings_card_cache_service.dart';
 import '../services/doomlings_service.dart';
 import '../widgets/doomlings_card_widget.dart';
+import '../widgets/doomlings_era_tracker.dart';
+import '../widgets/doomlings_table_animations.dart';
+import '../widgets/doomlings_trait_piles.dart';
+
+/// Prompt-Operationen, bei denen Karten direkt auf der eigenen Hand gewählt
+/// werden (Abwerfen, Stabilisieren, Weitergeben, Ausspielen).
+const Set<String> doomlingsOwnHandPromptOps = <String>{
+  'discard_hand',
+  'stabilize_discard',
+  'age_enlightenment_discard',
+  'age_alien_terraform',
+  'give_hand_card_to_seat',
+  'give_hand_card',
+  'age_of_reason_keep',
+  'play_hand_card_now',
+  'we_eloquence',
+};
+
+/// Gibt `true` zurück, wenn der Prompt Karten aus der eigenen Hand auswählen
+/// lässt (und deshalb direkt auf der normalen Hand selektiert wird).
+bool isDoomlingsOwnHandPrompt(Map<String, dynamic>? prompt) {
+  if (prompt == null) return false;
+  final op = prompt['op'] as String?;
+  return op != null && doomlingsOwnHandPromptOps.contains(op);
+}
 
 /// Online-Spieltisch & Lobby für Doomlings (`/arcade/doomlings/matches/:matchId`).
 ///
@@ -40,11 +66,14 @@ class DoomlingsMatchScreen extends StatefulWidget {
   State<DoomlingsMatchScreen> createState() => _DoomlingsMatchScreenState();
 }
 
-class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
+class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen>
+    with WidgetsBindingObserver {
   DoomlingsMatchDetail? _match;
   DoomlingsCatalog? _catalog;
   bool _loading = true;
   bool _submitting = false;
+  bool _reloading = false;
+  bool _reloadQueued = false;
   String? _error;
   bool _hasLoaded = false;
 
@@ -53,8 +82,25 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
 
   // Lokale Auswahlzustände für interaktive Prompts
   final List<String> _promptMultiSelection = <String>[];
+  final Set<int> _selectedHandIndices = <int>{};
+  final Set<int> _selectedOptionIndices = <int>{};
   String? _promptSecondaryChoice;
   int? _promptOpponentChoice;
+
+  // Anker & Overlays für Spieltisch-Animationen
+  final GlobalKey _deckKey = GlobalKey();
+  final GlobalKey _discardKey = GlobalKey();
+  final GlobalKey _handKey = GlobalKey();
+  final GlobalKey _traitPileKey = GlobalKey();
+  final List<OverlayEntry> _activeOverlays = <OverlayEntry>[];
+  String? _recentlyPlayedCardKey;
+  Timer? _highlightClearTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void didChangeDependencies() {
@@ -66,15 +112,28 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_reloadMatchOnly());
+      unawaited(_restartWatch());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _fallbackPoll?.cancel();
+    _highlightClearTimer?.cancel();
+    for (final entry in _activeOverlays) {
+      if (entry.mounted) entry.remove();
+    }
+    _activeOverlays.clear();
     unawaited(_unwatch?.call());
     super.dispose();
   }
 
   Future<void> _init() async {
     final scope = AppScope.of(context);
-    final dl = scope.doomlings;
 
     // Ungelesene Benachrichtigungen für diese Partie als gelesen markieren
     final unreadIds = scope.notification.unreadIdsForDoomlingsMatch(
@@ -89,19 +148,47 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
     }
 
     await _loadAll();
-
-    _unwatch = await dl.watchMatch(widget.matchId, (remoteVersion) {
-      if (!mounted) return;
-      if (_match == null || remoteVersion > _match!.stateVersion) {
-        unawaited(_reloadMatchOnly());
-      }
-    });
+    if (!mounted) return;
 
     _fallbackPoll = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted && _match?.status != 'finished' && !_submitting) {
         unawaited(_reloadMatchOnly());
       }
     });
+
+    await _restartWatch();
+  }
+
+  Future<void> _restartWatch() async {
+    final previous = _unwatch;
+    _unwatch = null;
+    if (previous != null) {
+      await previous();
+    }
+    if (!mounted || _match?.status == 'finished') return;
+
+    final dl = AppScope.of(context).doomlings;
+    final cleanup = await dl.watchMatch(
+      widget.matchId,
+      (remoteVersion, eventType) {
+        if (!mounted) return;
+        if (DoomlingsService.shouldReloadMatch(
+          current: _match,
+          remoteVersion: remoteVersion,
+          eventType: eventType,
+        )) {
+          unawaited(_reloadMatchOnly());
+        }
+      },
+      onResync: () {
+        if (mounted) unawaited(_reloadMatchOnly());
+      },
+    );
+    if (!mounted) {
+      await cleanup();
+      return;
+    }
+    _unwatch = cleanup;
   }
 
   Future<void> _loadAll() async {
@@ -132,22 +219,186 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
   }
 
   Future<void> _reloadMatchOnly() async {
+    if (_reloading) {
+      _reloadQueued = true;
+      return;
+    }
+    _reloading = true;
     try {
       final detail = await AppScope.of(
         context,
       ).doomlings.getMatch(widget.matchId);
       if (!mounted) return;
+      final prev = _match;
+      final stateChanged =
+          prev == null ||
+          detail.stateVersion != prev.stateVersion ||
+          detail.status != prev.status;
       setState(() {
         _match = detail;
-        _resetPromptSelections();
+        if (stateChanged) {
+          _resetPromptSelections();
+        }
       });
-    } catch (_) {}
+      if (stateChanged) {
+        _scheduleTransitionAnimations(prev, detail);
+      }
+    } on ApiException catch (e) {
+      if (e.statusCode == 404 && mounted) {
+        showDesignToast(
+          context,
+          'Diese Partie wurde gelöscht.',
+          tone: DesignToastTone.warning,
+        );
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go('/arcade/doomlings');
+        }
+      }
+    } catch (_) {
+    } finally {
+      _reloading = false;
+      if (_reloadQueued && mounted) {
+        _reloadQueued = false;
+        unawaited(_reloadMatchOnly());
+      }
+    }
   }
 
   void _resetPromptSelections() {
     _promptMultiSelection.clear();
+    _selectedHandIndices.clear();
+    _selectedOptionIndices.clear();
     _promptSecondaryChoice = null;
     _promptOpponentChoice = null;
+  }
+
+  void _trackOverlay(OverlayEntry? entry) {
+    if (entry == null) return;
+    _activeOverlays.removeWhere((e) => !e.mounted);
+    _activeOverlays.add(entry);
+  }
+
+  void _scheduleTransitionAnimations(
+    DoomlingsMatchDetail? prev,
+    DoomlingsMatchDetail next,
+  ) {
+    final byKey = _catalog?.byKey ?? const <String, DoomlingsCard>{};
+    final diff = analyzeDoomlingsTransition(prev, next, byKey);
+    if (diff.isEmpty) return;
+
+    if (diff.viewerPlayedCardKeys.isNotEmpty) {
+      _highlightClearTimer?.cancel();
+      setState(() => _recentlyPlayedCardKey = diff.viewerPlayedCardKeys.last);
+      _highlightClearTimer = Timer(const Duration(milliseconds: 1400), () {
+        if (mounted) setState(() => _recentlyPlayedCardKey = null);
+      });
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final dl = AppScope.of(context).doomlings;
+      final nextState = next.state;
+      if (nextState == null) return;
+
+      // 1. Ausgelegte eigene Karte: Hand → Eigenschaftsstapel
+      if (diff.viewerPlayedCardKeys.isNotEmpty) {
+        showDoomlingsFlyingCards(
+          context,
+          fromKey: _handKey,
+          toKey: _traitPileKey,
+          cards: [for (final k in diff.viewerPlayedCardKeys) byKey[k]],
+          cache: dl.cardCache,
+          fallbackFromFraction: const Offset(0.5, 0.65),
+          fallbackToFraction: const Offset(0.5, 0.85),
+        );
+      }
+
+      // 2. Abgeworfene eigene Karte(n): Hand → Ablagestapel
+      if (diff.viewerDiscardedCardKeys.isNotEmpty) {
+        showDoomlingsFlyingCards(
+          context,
+          fromKey: _handKey,
+          toKey: _discardKey,
+          cards: [for (final k in diff.viewerDiscardedCardKeys) byKey[k]],
+          cache: dl.cardCache,
+          fallbackFromFraction: const Offset(0.5, 0.68),
+          fallbackToFraction: const Offset(0.74, 0.34),
+        );
+      }
+
+      // 3. Gezogene Karte(n): Nachziehstapel → Hand
+      if (diff.viewerDrawnCount > 0) {
+        showDoomlingsFlyingCards(
+          context,
+          fromKey: _deckKey,
+          toKey: _handKey,
+          cards: List<DoomlingsCard?>.filled(diff.viewerDrawnCount, null),
+          cache: dl.cardCache,
+          fallbackFromFraction: const Offset(0.26, 0.34),
+          fallbackToFraction: const Offset(0.5, 0.68),
+        );
+      }
+
+      // 4. Gegner-Zug kurz oben einblenden
+      if (diff.opponentPlayed.isNotEmpty) {
+        final ev = diff.opponentPlayed.last;
+        final player = nextState.players
+            .where((p) => p.seatIndex == ev.seatIndex)
+            .firstOrNull;
+        final card = byKey[ev.cardKey];
+        if (player != null && card != null) {
+          _trackOverlay(
+            showDoomlingsOpponentMoveOverlay(
+              context,
+              player: player,
+              card: card,
+              cache: dl.cardCache,
+            ),
+          );
+        }
+      }
+
+      // 5. Neue Ära / Katastrophe oder Spielerwechsel-Overlay
+      if (diff.revealedAgeKey != null) {
+        final ageCard = byKey[diff.revealedAgeKey!];
+        if (ageCard != null) {
+          _trackOverlay(
+            showDoomlingsAgeRevealOverlay(
+              context,
+              card: ageCard,
+              cache: dl.cardCache,
+              era: nextState.currentEra,
+              isCatastrophe: diff.revealedIsCatastrophe,
+              catastropheCount: nextState.catastrophesRevealed.length,
+            ),
+          );
+          return;
+        }
+      }
+
+      if (diff.turnChangedToSeat != null) {
+        final isViewerTurn =
+            nextState.viewerSeat != null &&
+            nextState.viewerSeat == diff.turnChangedToSeat;
+        final subtitle = switch (nextState.phase) {
+          'play_when' => 'Reaktionsfenster (Play When)',
+          'prompt' => 'Entscheidung erforderlich',
+          _ => null,
+        };
+        _trackOverlay(
+          showDoomlingsTurnOverlay(
+            context,
+            players: nextState.players,
+            previousSeat: diff.turnChangedFromSeat,
+            activeSeat: diff.turnChangedToSeat!,
+            isViewer: isViewerTurn,
+            subtitle: subtitle,
+          ),
+        );
+      }
+    });
   }
 
   Future<void> _sendAction({
@@ -174,6 +425,7 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
         _resetPromptSelections();
         _submitting = false;
       });
+      _scheduleTransitionAnimations(m, updated);
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
@@ -297,33 +549,16 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
                             linkify: false,
                           ),
                         )
-                      : GridView.builder(
+                      : SingleChildScrollView(
                           padding: EdgeInsets.only(bottom: tokens.spaceXl),
-                          gridDelegate:
-                              SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 145,
-                                mainAxisSpacing: tokens.spaceSm,
-                                crossAxisSpacing: tokens.spaceSm,
-                                childAspectRatio: 1 / 1.4,
-                              ),
-                          itemCount: player.traitPile.length,
-                          itemBuilder: (ctx, i) {
-                            final key = player.traitPile[i];
-                            final card = byKey[key];
-                            if (card == null) {
-                              return DesignBadge(label: key);
-                            }
-                            return DoomlingsCardTile(
-                              card: card,
-                              cache: dl.cardCache,
-                              width: 130,
-                              onTap: () => showDoomlingsCardDetailSheet(
-                                ctx,
-                                card: card,
-                                cache: dl.cardCache,
-                              ),
-                            );
-                          },
+                          child: DoomlingsColorTraitPiles(
+                            traitKeys: player.traitPile,
+                            byKey: byKey,
+                            cache: dl.cardCache,
+                            cardWidth: 112,
+                            overlapStep: 36,
+                            padding: EdgeInsets.zero,
+                          ),
                         ),
                 ),
               ],
@@ -487,6 +722,7 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
                                   _match = updated;
                                   _submitting = false;
                                 });
+                                unawaited(_restartWatch());
                               }
                             } catch (e) {
                               if (mounted) {
@@ -691,6 +927,12 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
                     color: tokens.warning,
                   ),
                 ],
+                SizedBox(height: tokens.spaceMd),
+                DoomlingsEraTracker(
+                  state: state,
+                  byKey: byKey,
+                  cache: dl.cardCache,
+                ),
               ],
             ),
           ),
@@ -700,6 +942,16 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
             SizedBox(height: tokens.spaceMd),
             _buildScoreboardCard(tokens, state),
           ],
+
+          // Kompaktes Spieltisch-Feld: Nachziehstapel & Ablagestapel
+          SizedBox(height: tokens.spaceMd),
+          DoomlingsTablePilesCard(
+            state: state,
+            byKey: byKey,
+            cache: dl.cardCache,
+            deckKey: _deckKey,
+            discardKey: _discardKey,
+          ),
 
           // Spieler-Leiste (horizontal, clipBehavior: Clip.none!)
           SizedBox(height: tokens.spaceMd),
@@ -766,13 +1018,20 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
           // Play-When Reaktionsfenster (Chromatophores / Parasitic)
           if (state.playWhenWindow != null) ...[
             SizedBox(height: tokens.spaceMd),
-            _buildPlayWhenCard(tokens, state.playWhenWindow!, byKey, lang),
+            _buildPlayWhenCard(tokens, dl, state.playWhenWindow!, byKey, lang),
           ],
 
           // Interaktiver Effekt- / Stabilisieren-Prompt
           if (state.pendingPrompt != null) ...[
             SizedBox(height: tokens.spaceMd),
-            _buildPromptCard(tokens, state, state.pendingPrompt!, byKey, lang),
+            _buildPromptCard(
+              tokens,
+              dl,
+              state,
+              state.pendingPrompt!,
+              byKey,
+              lang,
+            ),
           ],
 
           // Eigene Hand (falls aktiver Teilnehmer)
@@ -847,46 +1106,12 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
                   ],
                 ),
               ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.none,
-              padding: EdgeInsets.symmetric(
-                horizontal: tokens.spaceLg,
-                vertical: tokens.spaceXs,
-              ),
-              child: Row(
-                children: [
-                  for (final (idx, key) in viewer.hand!.indexed) ...[
-                    if (idx > 0) SizedBox(width: tokens.spaceMd),
-                    if (byKey[key] != null)
-                      DoomlingsCardTile(
-                        card: byKey[key]!,
-                        cache: dl.cardCache,
-                        width: 136,
-                        highlighted: state.playableCardKeys.contains(key),
-                        disabled:
-                            state.phase == 'player_turn' &&
-                            state.activePlayerSeat == state.viewerSeat &&
-                            !state.playableCardKeys.contains(key),
-                        onTap: state.playableCardKeys.contains(key)
-                            ? () => _confirmAndPlayTrait(byKey[key]!)
-                            : () => showDoomlingsCardDetailSheet(
-                                context,
-                                card: byKey[key]!,
-                                cache: dl.cardCache,
-                              ),
-                        onLongPress: () => showDoomlingsCardDetailSheet(
-                          context,
-                          card: byKey[key]!,
-                          cache: dl.cardCache,
-                        ),
-                      ),
-                  ],
-                ],
-              ),
+            KeyedSubtree(
+              key: _handKey,
+              child: _buildHandStrip(tokens, dl, state, viewer, byKey),
             ),
 
-            // Eigener Eigenschaftsstapel
+            // Eigener Eigenschaftsstapel (farblich getrennte Stapel)
             SizedBox(height: tokens.spaceLg),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: tokens.spaceLg),
@@ -897,42 +1122,124 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
               ),
             ),
             SizedBox(height: tokens.spaceSm),
-            if (viewer.traitPile.isEmpty)
-              DesignCard(
-                child: DesignText(
-                  'Tippe eine hervorgehobene Handkarte an, um sie auszuspielen (lange drücken für Details).',
-                  style: DesignTextStyle.body,
-                  color: tokens.textLow,
-                  linkify: false,
-                ),
-              )
-            else
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                clipBehavior: Clip.none,
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.spaceLg,
-                  vertical: tokens.spaceXs,
-                ),
-                child: Row(
-                  children: [
-                    for (final (idx, key) in viewer.traitPile.indexed) ...[
-                      if (idx > 0) SizedBox(width: tokens.spaceSm),
-                      if (byKey[key] != null)
-                        DoomlingsCardTile(
+            KeyedSubtree(
+              key: _traitPileKey,
+              child: DoomlingsColorTraitPiles(
+                traitKeys: viewer.traitPile,
+                byKey: byKey,
+                cache: dl.cardCache,
+                cardWidth: 108,
+                overlapStep: 36,
+                highlightedCardKey: _recentlyPlayedCardKey,
+                emptyText:
+                    'Tippe eine hervorgehobene Handkarte an, um sie auszuspielen (lange drücken für Details).',
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHandStrip(
+    dynamic tokens,
+    DoomlingsService dl,
+    DoomlingsGameState state,
+    DoomlingsPlayerState viewer,
+    Map<String, DoomlingsCard> byKey,
+  ) {
+    final hand = viewer.hand ?? const <String>[];
+    final prompt = state.pendingPrompt;
+    final ownHandSelection = isDoomlingsOwnHandPrompt(prompt);
+
+    final eligibleKeys = <String>{};
+    var maxSelect = 1;
+    if (ownHandSelection && prompt != null) {
+      final options = (prompt['options'] as List<dynamic>? ?? const []);
+      for (final raw in options) {
+        if (raw is Map) {
+          final k = (raw['cardKey'] ?? raw['id'])?.toString();
+          if (k != null && k.isNotEmpty) eligibleKeys.add(k);
+        }
+      }
+      final minSel = (prompt['minSelect'] as num?)?.toInt() ?? 1;
+      maxSelect = (prompt['maxSelect'] as num?)?.toInt() ?? minSel;
+      if (prompt['kind'] == 'select_hand_and_opponent') {
+        maxSelect = 1;
+      }
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      padding: EdgeInsets.fromLTRB(
+        tokens.spaceLg,
+        ownHandSelection ? tokens.spaceMd : tokens.spaceXs,
+        tokens.spaceLg,
+        tokens.spaceXs,
+      ),
+      child: Row(
+        children: [
+          for (final (idx, key) in hand.indexed) ...[
+            if (idx > 0) SizedBox(width: tokens.spaceMd),
+            if (byKey[key] != null)
+              if (ownHandSelection)
+                _SelectableCardTile(
+                  card: byKey[key]!,
+                  cache: dl.cardCache,
+                  width: 136,
+                  selected: _selectedHandIndices.contains(idx),
+                  eligible: eligibleKeys.contains(key),
+                  onTap: () {
+                    if (!eligibleKeys.contains(key)) {
+                      showDoomlingsCardDetailSheet(
+                        context,
+                        card: byKey[key]!,
+                        cache: dl.cardCache,
+                      );
+                      return;
+                    }
+                    setState(() {
+                      if (_selectedHandIndices.contains(idx)) {
+                        _selectedHandIndices.remove(idx);
+                      } else if (maxSelect == 1) {
+                        _selectedHandIndices
+                          ..clear()
+                          ..add(idx);
+                      } else if (_selectedHandIndices.length < maxSelect) {
+                        _selectedHandIndices.add(idx);
+                      }
+                    });
+                  },
+                  onLongPress: () => showDoomlingsCardDetailSheet(
+                    context,
+                    card: byKey[key]!,
+                    cache: dl.cardCache,
+                  ),
+                )
+              else
+                DoomlingsCardTile(
+                  card: byKey[key]!,
+                  cache: dl.cardCache,
+                  width: 136,
+                  highlighted: state.playableCardKeys.contains(key),
+                  disabled:
+                      state.phase == 'player_turn' &&
+                      state.activePlayerSeat == state.viewerSeat &&
+                      !state.playableCardKeys.contains(key),
+                  onTap: state.playableCardKeys.contains(key)
+                      ? () => _confirmAndPlayTrait(byKey[key]!)
+                      : () => showDoomlingsCardDetailSheet(
+                          context,
                           card: byKey[key]!,
                           cache: dl.cardCache,
-                          width: 108,
-                          onTap: () => showDoomlingsCardDetailSheet(
-                            context,
-                            card: byKey[key]!,
-                            cache: dl.cardCache,
-                          ),
                         ),
-                    ],
-                  ],
+                  onLongPress: () => showDoomlingsCardDetailSheet(
+                    context,
+                    card: byKey[key]!,
+                    cache: dl.cardCache,
+                  ),
                 ),
-              ),
           ],
         ],
       ),
@@ -941,11 +1248,13 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
 
   Widget _buildPlayWhenCard(
     dynamic tokens,
+    DoomlingsService dl,
     Map<String, dynamic> pw,
     Map<String, DoomlingsCard> byKey,
     DoomlingsCardLanguage lang,
   ) {
     final playedKey = pw['cardKey'] as String? ?? '';
+    final playedCard = byKey[playedKey];
     final options = (pw['options'] as List<dynamic>? ?? const [])
         .map((e) => e.toString())
         .toList();
@@ -960,25 +1269,79 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
             style: DesignTextStyle.subtitle,
             linkify: false,
           ),
-          SizedBox(height: tokens.spaceXs),
-          DesignText(
-            'Gespielt wird: ${byKey[playedKey]?.name(lang) ?? playedKey}. Möchtest du reagieren?',
-            style: DesignTextStyle.body,
-            color: tokens.textLow,
-            linkify: false,
+          SizedBox(height: tokens.spaceSm),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (playedCard != null) ...[
+                DoomlingsCardTile(
+                  card: playedCard,
+                  cache: dl.cardCache,
+                  width: 78,
+                  onTap: () => showDoomlingsCardDetailSheet(
+                    context,
+                    card: playedCard,
+                    cache: dl.cardCache,
+                  ),
+                ),
+                SizedBox(width: tokens.spaceMd),
+              ],
+              Expanded(
+                child: DesignText(
+                  'Gespielt wird: ${playedCard?.name(lang) ?? playedKey}. Möchtest du reagieren?',
+                  style: DesignTextStyle.body,
+                  color: tokens.textLow,
+                  linkify: false,
+                ),
+              ),
+            ],
           ),
           SizedBox(height: tokens.spaceMd),
-          for (final opt in options) ...[
-            DesignButton(
-              label: '${byKey[opt]?.name(lang) ?? opt} spielen',
-              fullWidth: true,
-              loading: _submitting,
-              onPressed: _submitting
-                  ? null
-                  : () => _sendAction(type: 'play_when', cardKey: opt),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              children: [
+                for (final (idx, opt) in options.indexed) ...[
+                  if (idx > 0) SizedBox(width: tokens.spaceMd),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (byKey[opt] != null) ...[
+                        DoomlingsCardTile(
+                          card: byKey[opt]!,
+                          cache: dl.cardCache,
+                          width: 108,
+                          highlighted: true,
+                          onTap: _submitting
+                              ? null
+                              : () => _sendAction(
+                                  type: 'play_when',
+                                  cardKey: opt,
+                                ),
+                          onLongPress: () => showDoomlingsCardDetailSheet(
+                            context,
+                            card: byKey[opt]!,
+                            cache: dl.cardCache,
+                          ),
+                        ),
+                        SizedBox(height: tokens.spaceXs),
+                      ],
+                      DesignButton(
+                        label: '${byKey[opt]?.name(lang) ?? opt} spielen',
+                        loading: _submitting,
+                        onPressed: _submitting
+                            ? null
+                            : () =>
+                                  _sendAction(type: 'play_when', cardKey: opt),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
             ),
-            SizedBox(height: tokens.spaceSm),
-          ],
+          ),
+          SizedBox(height: tokens.spaceSm),
           DesignButton(
             label: 'Passen',
             variant: DesignButtonVariant.outlined,
@@ -995,12 +1358,14 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
 
   Widget _buildPromptCard(
     dynamic tokens,
+    DoomlingsService dl,
     DoomlingsGameState state,
     Map<String, dynamic> prompt,
     Map<String, DoomlingsCard> byKey,
     DoomlingsCardLanguage lang,
   ) {
     final kind = prompt['kind'] as String? ?? '';
+    final op = prompt['op'] as String? ?? '';
     final title = prompt['titleDe'] as String? ?? 'Entscheidung erforderlich';
     final options = (prompt['options'] as List<dynamic>? ?? const [])
         .map((e) => Map<String, dynamic>.from(e as Map))
@@ -1084,6 +1449,10 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
                 for (final opt in options)
                   DesignChip(
                     label: optionLabel(opt),
+                    dotColor: doomlingsBucketAccentColor(
+                      opt['id'].toString(),
+                      tokens,
+                    ),
                     selected: fromColor == opt['id'],
                     onTap: () => setState(() {
                       _promptMultiSelection
@@ -1108,6 +1477,10 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
                 for (final opt in options)
                   DesignChip(
                     label: optionLabel(opt),
+                    dotColor: doomlingsBucketAccentColor(
+                      opt['id'].toString(),
+                      tokens,
+                    ),
                     selected: _promptSecondaryChoice == opt['id'],
                     onTap: () => setState(
                       () => _promptSecondaryChoice = opt['id'].toString(),
@@ -1157,13 +1530,110 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
       );
     }
 
-    if (kind == 'select_own_trait_and_opponent' ||
-        kind == 'select_hand_and_opponent') {
+    // Direkte Auswahl auf der eigenen Hand (Abwerfen, Stabilisieren, Weitergeben, Ausspielen)
+    if (isDoomlingsOwnHandPrompt(prompt) && state.viewerPlayer?.hand != null) {
+      final hand = state.viewerPlayer!.hand!;
+      final isGiveWithOpponent = kind == 'select_hand_and_opponent';
       final oppSeats = (prompt['opponentSeats'] as List<dynamic>? ?? const [])
           .map((e) => (e as num).toInt())
           .toList();
-      final selectedCard = _promptMultiSelection.isNotEmpty
-          ? _promptMultiSelection.first
+      final effectiveMin = isGiveWithOpponent ? 1 : minSelect;
+      final effectiveMax = isGiveWithOpponent ? 1 : maxSelect;
+      final selectedKeys = [
+        for (final idx in _selectedHandIndices)
+          if (idx >= 0 && idx < hand.length) hand[idx],
+      ];
+      final countOk =
+          selectedKeys.length >= effectiveMin &&
+          selectedKeys.length <= effectiveMax;
+      final canSubmit =
+          !_submitting &&
+          countOk &&
+          (!isGiveWithOpponent || _promptOpponentChoice != null);
+
+      final actionLabel = _ownHandActionLabel(op, selectedKeys.length);
+
+      return DesignCard(
+        pulseColor: tokens.accentA,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DesignText(title, style: DesignTextStyle.subtitle, linkify: false),
+            SizedBox(height: tokens.spaceXs),
+            DesignText(
+              effectiveMin == effectiveMax
+                  ? 'Direkt in deiner Hand antippen · Gewählt: ${selectedKeys.length} / $effectiveMin'
+                  : 'Direkt in deiner Hand antippen · Gewählt: ${selectedKeys.length} ($effectiveMin–$effectiveMax)',
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
+              linkify: false,
+            ),
+            if (isGiveWithOpponent) ...[
+              SizedBox(height: tokens.spaceMd),
+              DesignText(
+                'Gegner wählen:',
+                style: DesignTextStyle.label,
+                color: tokens.textLow,
+                linkify: false,
+              ),
+              SizedBox(height: tokens.spaceXs),
+              Wrap(
+                spacing: tokens.spaceXs,
+                runSpacing: tokens.spaceXs,
+                children: [
+                  for (final s in oppSeats)
+                    DesignChip(
+                      label:
+                          state.players
+                              .where((p) => p.seatIndex == s)
+                              .firstOrNull
+                              ?.displayName ??
+                          'Spieler $s',
+                      selected: _promptOpponentChoice == s,
+                      onTap: () => setState(() => _promptOpponentChoice = s),
+                    ),
+                ],
+              ),
+            ],
+            SizedBox(height: tokens.spaceMd),
+            DesignButton(
+              label: actionLabel,
+              fullWidth: true,
+              loading: _submitting,
+              onPressed: canSubmit
+                  ? () {
+                      final dynamic payload;
+                      if (isGiveWithOpponent) {
+                        payload = {
+                          'cardKey': selectedKeys.first,
+                          'targetSeat': _promptOpponentChoice,
+                        };
+                      } else if (effectiveMax == 1 &&
+                          selectedKeys.length == 1) {
+                        payload = selectedKeys.first;
+                      } else {
+                        payload = selectedKeys;
+                      }
+                      unawaited(
+                        _sendAction(type: 'resolve_prompt', selection: payload),
+                      );
+                    }
+                  : null,
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (kind == 'select_own_trait_and_opponent') {
+      final oppSeats = (prompt['opponentSeats'] as List<dynamic>? ?? const [])
+          .map((e) => (e as num).toInt())
+          .toList();
+      final selectedIdx = _selectedOptionIndices.isNotEmpty
+          ? _selectedOptionIndices.first
+          : null;
+      final selectedCard = selectedIdx != null && selectedIdx < options.length
+          ? options[selectedIdx]['id'].toString()
           : null;
       return DesignCard(
         pulseColor: tokens.accentA,
@@ -1172,21 +1642,13 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
           children: [
             DesignText(title, style: DesignTextStyle.subtitle, linkify: false),
             SizedBox(height: tokens.spaceSm),
-            Wrap(
-              spacing: tokens.spaceXs,
-              runSpacing: tokens.spaceXs,
-              children: [
-                for (final opt in options)
-                  DesignChip(
-                    label: optionLabel(opt),
-                    selected: selectedCard == opt['id'],
-                    onTap: () => setState(() {
-                      _promptMultiSelection
-                        ..clear()
-                        ..add(opt['id'].toString());
-                    }),
-                  ),
-              ],
+            _buildCardOptionGallery(
+              tokens: tokens,
+              dl: dl,
+              state: state,
+              options: options,
+              byKey: byKey,
+              maxSelect: 1,
             ),
             SizedBox(height: tokens.spaceMd),
             DesignText(
@@ -1236,7 +1698,62 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
       );
     }
 
-    // Standard single or multi-select prompt
+    final hasCardOptions = options.any((o) => o['cardKey'] is String);
+    if (hasCardOptions) {
+      final selectedIds = [
+        for (final idx in _selectedOptionIndices)
+          if (idx >= 0 && idx < options.length) options[idx]['id'].toString(),
+      ];
+      return DesignCard(
+        pulseColor: tokens.accentA,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DesignText(title, style: DesignTextStyle.subtitle, linkify: false),
+            SizedBox(height: tokens.spaceXs),
+            DesignText(
+              minSelect == maxSelect
+                  ? 'Gewählt: ${selectedIds.length} / $minSelect (lange drücken für Details)'
+                  : 'Gewählt: ${selectedIds.length} ($minSelect–$maxSelect · lange drücken für Details)',
+              style: DesignTextStyle.label,
+              color: tokens.textLow,
+              linkify: false,
+            ),
+            SizedBox(height: tokens.spaceSm),
+            _buildCardOptionGallery(
+              tokens: tokens,
+              dl: dl,
+              state: state,
+              options: options,
+              byKey: byKey,
+              maxSelect: maxSelect,
+            ),
+            SizedBox(height: tokens.spaceMd),
+            DesignButton(
+              label: selectedIds.isEmpty && minSelect == 0
+                  ? 'Überspringen'
+                  : 'Auswahl bestätigen',
+              fullWidth: true,
+              loading: _submitting,
+              onPressed:
+                  !_submitting &&
+                      selectedIds.length >= minSelect &&
+                      selectedIds.length <= maxSelect
+                  ? () => _sendAction(
+                      type: 'resolve_prompt',
+                      selection: maxSelect == 1 && selectedIds.length == 1
+                          ? selectedIds.first
+                          : selectedIds,
+                    )
+                  : null,
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Nicht-Karten-Auswahl (Farben, Gegner)
+    final isColorPrompt = kind == 'select_color';
     return DesignCard(
       pulseColor: tokens.accentA,
       child: Column(
@@ -1260,6 +1777,9 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
               for (final opt in options)
                 DesignChip(
                   label: optionLabel(opt),
+                  dotColor: isColorPrompt
+                      ? doomlingsBucketAccentColor(opt['id'].toString(), tokens)
+                      : null,
                   selected: _promptMultiSelection.contains(
                     opt['id'].toString(),
                   ),
@@ -1301,6 +1821,132 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildCardOptionGallery({
+    required dynamic tokens,
+    required DoomlingsService dl,
+    required DoomlingsGameState state,
+    required List<Map<String, dynamic>> options,
+    required Map<String, DoomlingsCard> byKey,
+    required int maxSelect,
+  }) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      padding: EdgeInsets.only(top: tokens.spaceSm, bottom: tokens.spaceXs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final (idx, opt) in options.indexed) ...[
+            if (idx > 0) SizedBox(width: tokens.spaceSm),
+            Builder(
+              builder: (_) {
+                final cardKey = opt['cardKey'] as String?;
+                final card = cardKey != null ? byKey[cardKey] : null;
+                final seat = (opt['seat'] as num?)?.toInt();
+                final owner = seat != null
+                    ? state.players
+                          .where((p) => p.seatIndex == seat)
+                          .firstOrNull
+                    : null;
+                final selected = _selectedOptionIndices.contains(idx);
+
+                void toggle() {
+                  setState(() {
+                    if (_selectedOptionIndices.contains(idx)) {
+                      _selectedOptionIndices.remove(idx);
+                    } else if (maxSelect == 1) {
+                      _selectedOptionIndices
+                        ..clear()
+                        ..add(idx);
+                    } else if (_selectedOptionIndices.length < maxSelect) {
+                      _selectedOptionIndices.add(idx);
+                    }
+                  });
+                }
+
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (owner != null) ...[
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          DesignAvatar(
+                            imageUrl: owner.avatarUrl,
+                            name: owner.displayName,
+                            size: 18,
+                          ),
+                          SizedBox(width: tokens.spaceXs / 2),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 88),
+                            child: DesignText(
+                              owner.displayName,
+                              style: DesignTextStyle.label,
+                              color: tokens.textLow,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              linkify: false,
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: tokens.spaceXs),
+                    ],
+                    if (card != null)
+                      _SelectableCardTile(
+                        card: card,
+                        cache: dl.cardCache,
+                        width: 112,
+                        selected: selected,
+                        eligible: true,
+                        onTap: toggle,
+                        onLongPress: () => showDoomlingsCardDetailSheet(
+                          context,
+                          card: card,
+                          cache: dl.cardCache,
+                        ),
+                      )
+                    else
+                      DesignChip(
+                        label:
+                            opt['labelDe']?.toString() ??
+                            cardKey ??
+                            opt['id'].toString(),
+                        selected: selected,
+                        onTap: toggle,
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _ownHandActionLabel(String op, int selectedCount) {
+    if (selectedCount == 0 &&
+        (op == 'age_enlightenment_discard' ||
+            op == 'age_alien_terraform' ||
+            op == 'play_hand_card_now' ||
+            op == 'we_eloquence')) {
+      return 'Überspringen';
+    }
+    return switch (op) {
+      'discard_hand' || 'age_enlightenment_discard' =>
+        selectedCount > 1 ? '$selectedCount Karten abwerfen' : 'Abwerfen',
+      'stabilize_discard' || 'age_alien_terraform' =>
+        selectedCount > 1
+            ? '$selectedCount abwerfen & stabilisieren'
+            : 'Abwerfen & stabilisieren',
+      'give_hand_card' || 'give_hand_card_to_seat' => 'Karte weitergeben',
+      'age_of_reason_keep' => 'Karte behalten',
+      'play_hand_card_now' || 'we_eloquence' => 'Karte ausspielen',
+      _ => 'Auswahl bestätigen',
+    };
   }
 
   Widget _buildScoreboardCard(dynamic tokens, DoomlingsGameState state) {
@@ -1371,6 +2017,73 @@ class _DoomlingsMatchScreenState extends State<DoomlingsMatchScreen> {
               },
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Auswahlkarte mit sanftem Anheben & Häkchen-Badge für Hand- und Prompt-Auswahl.
+class _SelectableCardTile extends StatelessWidget {
+  const _SelectableCardTile({
+    required this.card,
+    required this.cache,
+    required this.width,
+    required this.selected,
+    required this.eligible,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  final DoomlingsCard card;
+  final DoomlingsCardCacheService cache;
+  final double width;
+  final bool selected;
+  final bool eligible;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesignTheme.of(context);
+    final disableAnim = MediaQuery.disableAnimationsOf(context);
+
+    return AnimatedContainer(
+      duration: disableAnim ? Duration.zero : tokens.durationFast,
+      curve: Curves.easeOutCubic,
+      transform: Matrix4.translationValues(0, selected ? -10 : 0, 0),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          DoomlingsCardTile(
+            card: card,
+            cache: cache,
+            width: width,
+            highlighted: selected,
+            disabled: !eligible,
+            onTap: onTap,
+            onLongPress: onLongPress,
+          ),
+          if (selected)
+            Positioned(
+              top: -6,
+              right: -6,
+              child: Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: tokens.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: tokens.surface, width: 2),
+                  boxShadow: tokens.surfaceShadow,
+                ),
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 16,
+                  color: tokens.onPrimary,
+                ),
+              ),
+            ),
         ],
       ),
     );

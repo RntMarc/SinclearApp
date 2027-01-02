@@ -335,6 +335,7 @@ class DoomlingsGameState {
     required this.phase,
     required this.currentEra,
     required this.currentAgeKey,
+    this.eras = const <List<String>>[],
     required this.catastrophesRevealed,
     this.effectiveFinalCatastropheKey,
     required this.traitDeckCount,
@@ -360,6 +361,7 @@ class DoomlingsGameState {
   final String phase;
   final int currentEra;
   final String currentAgeKey;
+  final List<List<String>> eras;
   final List<String> catastrophesRevealed;
   final String? effectiveFinalCatastropheKey;
   final int traitDeckCount;
@@ -391,10 +393,20 @@ class DoomlingsGameState {
   }
 
   factory DoomlingsGameState.fromJson(Map<String, dynamic> json) {
+    final rawEras = json['eras'] as List<dynamic>? ?? const [];
+    final parsedEras = rawEras
+        .map(
+          (era) => era is List
+              ? era.map((e) => e.toString()).toList()
+              : const <String>[],
+        )
+        .toList();
+
     return DoomlingsGameState(
       phase: json['phase'] as String? ?? 'player_turn',
       currentEra: (json['currentEra'] as num?)?.toInt() ?? 1,
       currentAgeKey: json['currentAgeKey'] as String? ?? '',
+      eras: parsedEras,
       catastrophesRevealed:
           (json['catastrophesRevealed'] as List<dynamic>? ?? const [])
               .map((e) => e.toString())
